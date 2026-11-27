@@ -90,6 +90,13 @@
   width: calc((100% - 16px) / 2);
 }
 
+.identity-verification input:not([type='file']):focus {
+  border-color: transparent;
+  outline: 2px solid var(--identity-green);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
 .identity-verification__group > button {
   justify-self: start;
 }

@@ -22,8 +22,8 @@ const filtros = [
 ] as const;
 
 const edades = [
-  { campo: 'edad_min_meses', etiqueta: 'Edad mínima (meses)' },
-  { campo: 'edad_max_meses', etiqueta: 'Edad máxima (meses)' },
+  { campo: 'edad_min_meses', etiqueta: 'Desde' },
+  { campo: 'edad_max_meses', etiqueta: 'Hasta' },
 ] as const;
 
 export default function CriteriosAvisoMascotas() {
@@ -72,18 +72,18 @@ export default function CriteriosAvisoMascotas() {
   }
 
   return (
-    <section className="card" aria-labelledby="aviso-mascotas">
+    <section className="notification-settings__panel" aria-labelledby="aviso-mascotas">
       <h2 id="aviso-mascotas">Avisos de nuevas mascotas</h2>
-      <p>Con los avisos activos, las nuevas mascotas aparecen en tu bandeja. Puedes elegir filtros para recibir solo las que cumplan todos tus criterios.</p>
+      <p>Recibe en tu bandeja avisos de nuevas mascotas que cumplan todos los filtros que elijas.</p>
       <Feedback error={error} success={success} />
       {criterios ? (
         <form onSubmit={evento => void guardar(evento)}>
           <fieldset disabled={busy}>
-            <label>
+            <label className="notification-settings__choice notification-settings__choice--featured">
+              <span>Activar avisos de nuevas mascotas</span>
               <input type="checkbox" checked={criterios.activo} onChange={e => editar({ activo: e.target.checked })} />
-              Activar avisos de nuevas mascotas
             </label>
-            <div className="grid">
+            <div className="notification-settings__filters">
               {filtros.map(({ campo, etiqueta, opciones }) => (
                 <label key={campo}>
                   {etiqueta}
@@ -93,15 +93,20 @@ export default function CriteriosAvisoMascotas() {
                   </select>
                 </label>
               ))}
-              {edades.map(({ campo, etiqueta }) => (
-                <label key={campo}>
-                  {etiqueta}
-                  <input type="number" min={0} max={600} step={1} value={criterios[campo] ?? ''}
-                    onChange={e => editar({ [campo]: e.target.value === '' ? null : e.target.valueAsNumber })} />
-                </label>
-              ))}
             </div>
-            <button type="submit">Guardar criterios</button>
+            <fieldset className="notification-settings__age">
+              <legend>Edad en meses</legend>
+              <div className="notification-settings__range">
+                {edades.map(({ campo, etiqueta }) => (
+                  <label key={campo}>
+                    {etiqueta}
+                    <input type="number" min={0} max={600} step={1} value={criterios[campo] ?? ''}
+                      onChange={e => editar({ [campo]: e.target.value === '' ? null : e.target.valueAsNumber })} />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <button type="submit">Guardar avisos</button>
           </fieldset>
         </form>
       ) : error ? (

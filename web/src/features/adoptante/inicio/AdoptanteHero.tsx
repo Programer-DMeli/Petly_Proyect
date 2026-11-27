@@ -38,11 +38,10 @@ export default function AdoptanteHero() {
   const banner = useRef<HTMLElement>(null);
   const [enVista, setEnVista] = useState(false);
   const [paginaVisible, setPaginaVisible] = useState(() => !document.hidden);
-  const [pausado, setPausado] = useState(false);
   const [reposoCargado, setReposoCargado] = useState(false);
   const [usarGatoLocal, setUsarGatoLocal] = useState(true);
   const [usarPerroLocal, setUsarPerroLocal] = useState(true);
-  const movimientoActivo = enVista && paginaVisible && !pausado;
+  const movimientoActivo = enVista && paginaVisible;
 
   useEffect(() => {
     const elemento = banner.current;
@@ -129,20 +128,6 @@ export default function AdoptanteHero() {
         <svg viewBox="0 0 1440 105" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 16C104 56 147 84 235 74 373 59 466 20 592 13s225 23 325 37 153 9 249-10 180-46 274-10v75H0Z" />
         </svg>
-        <a href="#catalogo" className="adoptante-hero__bajar" aria-label="Ir al catálogo de mascotas">
-          <Icono tipo="flecha" />
-        </a>
-        <button
-          type="button"
-          className="adoptante-hero__movimiento"
-          aria-label={pausado ? 'Reanudar animaciones del banner' : 'Pausar animaciones del banner'}
-          title={pausado ? 'Reanudar animaciones' : 'Pausar animaciones'}
-          onClick={() => setPausado(anterior => !anterior)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={pausado ? 'M8 5v14l11-7Z' : 'M7 5h3v14H7zm7 0h3v14h-3z'} />
-          </svg>
-        </button>
         <h2><span aria-hidden="true" />Tus amigos te esperan<span aria-hidden="true" /></h2>
       </div>
     </section>
