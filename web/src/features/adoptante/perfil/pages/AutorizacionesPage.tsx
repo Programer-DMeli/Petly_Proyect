@@ -19,6 +19,21 @@ function searchable(text: string) {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
 }
 
+function PermissionIcon({ name }: { name: 'shelter' | 'open' | 'closed' | 'search' | 'location' | 'add' | 'remove' }) {
+  const paths = {
+    shelter: 'M2 11 12 3l10 8M5 10v10h5v-4h4v4h5V10M9 11h.01M12 9h.01M15 11h.01',
+    open: 'M7 11V8a5 5 0 0 1 10 0M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Zm5 4v2',
+    closed: 'M7 11V8a5 5 0 0 1 10 0v3M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Zm5 4v2',
+    search: 'M15.5 15.5 21 21M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+    location: 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Zm-5.5 0a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z',
+    add: 'M16 21H3v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2ZM13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm6 1v8m-4-4h8',
+    remove: 'M16 21H3v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2ZM13 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm3 5h7',
+  };
+
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
+}
+
 export default function AutorizacionesPage() {
   const [shelters, setShelters] = useState<Shelter[]>([]);
   const [access, setAccess] = useState<Set<number>>(() => new Set());
@@ -33,6 +48,7 @@ export default function AutorizacionesPage() {
   const [selected, setSelected] = useState<Shelter | null>(null);
   const [result, setResult] = useState<{ shelter: Shelter; allowed: boolean } | null>(null);
   const filters = useRef<HTMLDivElement>(null);
+  const privacy = useRef<HTMLDivElement>(null);
   const busy = pending !== null;
   const privacyOpen = privacyHovered || privacyPinned;
 
@@ -46,8 +62,15 @@ export default function AutorizacionesPage() {
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closePrivacy();
     };
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !privacy.current?.contains(event.target)) closePrivacy();
+    };
     document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => {
+      document.removeEventListener('keydown', dismiss);
+      document.removeEventListener('pointerdown', dismissOutside);
+    };
   }, [privacyOpen, closePrivacy]);
 
   function closeDialog() {
@@ -108,6 +131,11 @@ export default function AutorizacionesPage() {
   }
 
   const activeCount = shelters.filter(shelter => access.has(shelter.id)).length;
+  const availableCount = shelters.length - activeCount;
+  const groups = [
+    { value: 'active', label: 'Con acceso', count: activeCount, icon: 'open' },
+    { value: 'available', label: 'Sin acceso', count: availableCount, icon: 'closed' },
+  ] as const;
   const search = searchable(query.trim());
   const visible = shelters.filter(shelter =>
     access.has(shelter.id) === (view === 'active')
@@ -116,17 +144,20 @@ export default function AutorizacionesPage() {
   return (
     <section className="profile-permissions" aria-labelledby="permissions-title">
       <header className="profile-permissions__intro">
-        <div>
-          <h1 id="permissions-title">Permisos de mi perfil</h1>
-          <p>Decide qué albergues pueden consultar tu cuestionario.</p>
+        <div className="profile-permissions__heading">
+          <span className="profile-permissions__heading-icon"><PermissionIcon name="shelter" /></span>
+          <div>
+            <h1 id="permissions-title">Mis permisos de albergues</h1>
+            <p>Decide qué albergues pueden consultar tu cuestionario.</p>
+          </div>
         </div>
-        <div className="profile-permissions__privacy"
+        <div ref={privacy} className="profile-permissions__privacy"
           onPointerEnter={event => { if (event.pointerType === 'mouse') setPrivacyHovered(true); }}
-          onPointerLeave={() => setPrivacyHovered(false)}
+          onPointerLeave={event => { if (event.pointerType === 'mouse') closePrivacy(); }}
           onBlur={closePrivacy}>
           <button type="button" className="profile-permissions__info-trigger"
             aria-expanded={privacyOpen} aria-controls="permissions-privacy-info"
-            onClick={() => (privacyPinned ? closePrivacy() : setPrivacyPinned(true))}>
+            onClick={() => { if (!privacyHovered) setPrivacyPinned(open => !open); }}>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3 5 6v5c0 4.5 2.7 7.7 7 10 4.3-2.3 7-5.5 7-10V6l-7-3Z" />
@@ -145,15 +176,18 @@ export default function AutorizacionesPage() {
 
       <div className="profile-permissions__panel">
         <div className="profile-permissions__toolbar" ref={filters} tabIndex={-1}>
-          <div className="profile-permissions__tabs" role="group" aria-label="Filtrar por permiso">
-            <button type="button" aria-pressed={view === 'active'} onClick={() => setView('active')}>
-              Con acceso{status === 'ready' && <span className="profile-permissions__count">{activeCount}</span>}
-            </button>
-            <button type="button" aria-pressed={view === 'available'} onClick={() => setView('available')}>Sin acceso</button>
+          <div className="profile-permissions__summary" role="group" aria-label="Filtrar por permiso">
+            {groups.map(({ value, label, count, icon }) => (
+              <button key={value} type="button" className="profile-permissions__metric"
+                aria-pressed={view === value} onClick={() => setView(value)}>
+                <PermissionIcon name={icon} />
+                <span>{label}{status === 'ready' && ` (${count})`}</span>
+              </button>
+            ))}
           </div>
           <label className="profile-permissions__search">
-            <span>Buscar albergue</span>
-            <input type="search" value={query} placeholder="Nombre o ubicación"
+            <PermissionIcon name="search" />
+            <input type="search" aria-label="Buscar albergue" value={query} placeholder="Buscar albergue..."
               onChange={event => setQuery(event.target.value)} />
           </label>
         </div>
@@ -200,15 +234,20 @@ export default function AutorizacionesPage() {
               return (
                 <li className="profile-permissions__row" key={shelter.id}>
                   <div className="profile-permissions__shelter">
-                    <h2>{shelter.nombre}</h2>
-                    {shelter.direccion && <p>{shelter.direccion}</p>}
+                    <span className="profile-permissions__thumbnail"><PermissionIcon name="shelter" /></span>
+                    <div>
+                      <h2>{shelter.nombre}</h2>
+                      {shelter.direccion && <p><PermissionIcon name="location" />{shelter.direccion}</p>}
+                    </div>
                   </div>
                   <span className="profile-permissions__badge" data-active={allowed}>
+                    <PermissionIcon name={allowed ? 'open' : 'closed'} />
                     {allowed ? 'Tiene acceso' : 'Sin acceso'}
                   </span>
                   <button type="button"
                     disabled={busy} aria-label={saving ? undefined : `${allowed ? 'Quitar acceso a' : 'Dar acceso a'} ${shelter.nombre}`}
                     onClick={() => (allowed ? void change(shelter, false) : openDialog(shelter))}>
+                    <PermissionIcon name={allowed ? 'remove' : 'add'} />
                     {saving ? 'Guardando…' : allowed ? 'Quitar acceso' : 'Dar acceso'}
                   </button>
                 </li>
