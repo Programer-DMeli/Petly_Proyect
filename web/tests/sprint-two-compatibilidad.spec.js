@@ -49,9 +49,13 @@ test('Simulada: desglose, reintento IA sin cambiar puntaje y recálculo tras gua
  await expect(page.getByText('Coordina paseos.')).toBeVisible();
  await expect(detail.getByText('100%',{exact:true})).toBeVisible();
  await nav(page,'/adoptante/cuestionario');
- await page.getByRole('textbox',{name:/^Vivienda/}).fill('Departamento');
+ await page.getByRole('button',{name:'Revisar mis respuestas',exact:true}).click();
+ await page.getByRole('textbox',{name:'Describe tu vivienda',exact:true}).fill('Departamento');
+ for (let step = 1; step < 5; step++) {
+  await page.getByRole('button',{name:'Siguiente',exact:true}).click();
+ }
  await page.getByRole('button',{name:'Finalizar cuestionario',exact:true}).click();
- await expect(page.getByText('Cuestionario finalizado.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'¡Cuestionario completado!',exact:true})).toBeVisible();
  await nav(page,'/adoptante/catalogo');
  await expect(page.getByText('88% compatible',{exact:true})).toBeVisible();
 });
@@ -63,7 +67,11 @@ test('Simulada: ADMIN valida suma de pesos y recupera versión guardada',async({
   if(route.request().method()==='PUT'){writes++;rules={...route.request().postDataJSON(),versionReglas:'petly-compat-v2'};}
   await route.fulfill({json:rules});return true;
  });
- await page.getByRole('link',{name:'Configurar pesos de compatibilidad'}).click();
+ const abrirReglas = async () => {
+  await page.locator('summary').filter({ hasText: /^Configuración/ }).click();
+  await page.getByRole('link',{name:'Configurar pesos de compatibilidad'}).click();
+ };
+ await abrirReglas();
  await page.getByLabel('vivienda',{exact:true}).fill('40');
  await expect(page.getByRole('button',{name:'Guardar pesos',exact:true})).toBeDisabled();
  await page.getByLabel('rutina',{exact:true}).fill('30');
@@ -71,7 +79,7 @@ test('Simulada: ADMIN valida suma de pesos y recupera versión guardada',async({
  await page.getByRole('button',{name:'Guardar pesos',exact:true}).click();
  await expect(page.getByText('petly-compat-v2',{exact:true})).toBeVisible();
  await nav(page,'/administracion/albergues');
- await page.getByRole('link',{name:'Configurar pesos de compatibilidad'}).click();
+ await abrirReglas();
  await expect(page.getByLabel('vivienda',{exact:true})).toHaveValue('40');expect(writes).toBe(1);
 });
 

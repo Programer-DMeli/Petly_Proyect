@@ -2,10 +2,15 @@ import AyudaParaAdoptar from '../components/AyudaParaAdoptar';
 import ConsejosCompatibilidad from '../../../../components/ConsejosCompatibilidad';
 import PetCard from '../../../../components/PetCard';
 import { FavoriteHeart } from '../../../../components/FavoritesProvider';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import { spring, mediaUrl, errorMessage } from '../../../../services/http';
+import { getSession, subscribe } from '../../../../services/session';
+import {
+  catalogRevision, lastCatalogQuery, readCatalogResult, rememberCatalogQuery, saveCatalogResult,
+  subscribeToCatalog,
+} from '../catalogCache';
 import type { Pet } from '../../../../services/types';
 interface Filters {
   search: string;
@@ -23,6 +28,19 @@ const empty: Filters = {
   edadMinimaMeses: '',
   edadMaximaMeses: '',
 };
+const pageSize = 12;
+const resultLifetime = 60_000;
+type FilterOptions = { especies: string[]; tamanos: string[]; temperamentos: string[] };
+
+function getAppliedSearch() {
+  const query = new URLSearchParams(lastCatalogQuery);
+  const filters = { ...empty };
+  for (const key of Object.keys(filters) as (keyof Filters)[]) {
+    filters[key] = query.get(key) ?? '';
+  }
+  return { filters, page: Number(query.get('page') ?? 1) };
+}
+
 const filterLabels: Record<Exclude<keyof Filters, 'search'>, string> = {
   especie: 'Especie',
   tamano: 'Tamaño',
@@ -30,8 +48,8 @@ const filterLabels: Record<Exclude<keyof Filters, 'search'>, string> = {
   edadMinimaMeses: 'Edad mínima',
   edadMaximaMeses: 'Edad máxima',
 };
+
 export default function CatalogoPage() {
-  const pageSize = 12;
   const [filtersOpen, setFiltersOpen] = useState(
     () => window.matchMedia('(min-width: 960px)').matches
   );
@@ -41,19 +59,29 @@ export default function CatalogoPage() {
     media.addEventListener('change', resize);
     return () => media.removeEventListener('change', resize);
   }, []);
-  const [draft, setDraft] = useState(empty);
-  const [filters, setFilters] = useState(empty);
-  const [page, setPage] = useState(1);
-  const [options, setOptions] = useState<{
-    especies: string[];
-    tamanos: string[];
-    temperamentos: string[];
-  } | null>(null);
-  const [items, setItems] = useState<Pet[]>([]);
-  const [total, setTotal] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [refresh, setRefresh] = useState(0);
+  const [initial] = useState(getAppliedSearch);
+  const [draft, setDraft] = useState(initial.filters);
+  const [filters, setFilters] = useState(initial.filters);
+  const [page, setPage] = useState(initial.page);
+  const [options, setOptions] = useState<FilterOptions | null>(null);
+  const [optionsError, setOptionsError] = useState('');
+  const [optionsRetry, setOptionsRetry] = useState(0);
+  const userId = useSyncExternalStore(subscribe, () => getSession()?.identity.id);
+  const revision = useSyncExternalStore(subscribeToCatalog, catalogRevision);
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  for (const key of Object.keys(filters) as (keyof Filters)[]) {
+    if (filters[key]) query.set(key, filters[key]);
+  }
+  const search = query.toString();
+  const key = JSON.stringify([userId, search]);
+  const result = useSyncExternalStore(subscribeToCatalog, () => readCatalogResult(key));
+  const [failure, setFailure] = useState<{ key: string; revision: number; message: string }>();
+  const error = failure?.key === key && failure.revision === revision ? failure.message : '';
+  const reload = useRef<() => void>(() => {});
+  const busy = userId != null && !result && !error;
+  const items = result?.items ?? [];
+  const total = result?.total ?? 0;
+
   const activeFilters = (Object.keys(filters) as (keyof Filters)[])
     .filter(key => Boolean(filters[key]))
     .map(key => ({
@@ -75,44 +103,49 @@ export default function CatalogoPage() {
     setFilters({ ...empty });
     setPage(1);
   }
+
   useEffect(() => {
+    if (!userId) return;
+    rememberCatalogQuery(search);
     const controller = new AbortController();
-    setBusy(true);
-    setError('');
-    const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-    (Object.keys(filters) as (keyof Filters)[]).forEach(k => {
-      const value = filters[k];
-      if (value) query.set(k, value);
-    });
-    void Promise.all([
-      spring<{ items: Pet[]; total: number }>('/api/catalogo?' + query.toString(), {
-        signal: controller.signal,
-      }),
-      spring<{ especies: string[]; tamanos: string[]; temperamentos: string[] }>(
-        '/api/catalogo/opciones',
-        { signal: controller.signal }
-      ),
-    ])
-      .then(([result, opts]) => {
-        if (!controller.signal.aborted) {
-          setItems(result.items);
-          setTotal(result.total);
-          setOptions(opts);
-        }
-      })
-      .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(errorMessage(e));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
-    return () => controller.abort();
-  }, [filters, page, refresh]);
-  useEffect(() => {
-    const focus = () => setRefresh(v => v + 1);
+    let pending = false;
+    async function load(force = false) {
+      const saved = readCatalogResult(key);
+      if (pending || (!force && saved && Date.now() - saved.savedAt < resultLifetime)) return;
+      pending = true;
+      setFailure(undefined);
+      try {
+        const response = await spring<{ items: Pet[]; total: number }>('/api/catalogo?' + search, {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) saveCatalogResult(key, response, revision);
+      } catch (cause) {
+        if (!controller.signal.aborted) setFailure({ key, revision, message: errorMessage(cause) });
+      } finally {
+        pending = false;
+      }
+    }
+    const focus = () => { void load(); };
+    reload.current = () => { void load(true); };
+    focus();
     window.addEventListener('focus', focus);
-    return () => window.removeEventListener('focus', focus);
-  }, []);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', focus);
+      reload.current = () => {};
+    };
+  }, [key, revision, search, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    setOptionsError('');
+    void spring<FilterOptions>('/api/catalogo/opciones', { signal: controller.signal })
+      .then(value => { if (!controller.signal.aborted) setOptions(value); })
+      .catch(cause => { if (!controller.signal.aborted) setOptionsError(errorMessage(cause)); });
+    return () => controller.abort();
+  }, [optionsRetry, userId]);
+
   return (
     <section className="catalog-page" id="catalogo" aria-labelledby="catalog-title">
 
@@ -136,7 +169,7 @@ export default function CatalogoPage() {
                 setPage(1);
               }}
             >
-              <fieldset disabled={busy}>
+              <fieldset>
                 <div className="catalog-filter-fields">
                   <label>
                     Buscar mascota o albergue
@@ -157,6 +190,7 @@ export default function CatalogoPage() {
                               ? 'Especie'
                               : 'Temperamento'
                         }
+                        disabled={!options}
                         value={draft[key]}
                         onChange={e => setDraft({ ...draft, [key]: e.target.value })}
                       >
@@ -208,6 +242,10 @@ export default function CatalogoPage() {
                 </div>
               </fieldset>
             </form>
+            {optionsError && <>
+              <Feedback error={optionsError} />
+              <button type="button" onClick={() => setOptionsRetry(value => value + 1)}>Reintentar filtros</button>
+            </>}
           </details>
           <div className="catalog-care-note">
             <span aria-hidden="true">♡</span>
@@ -240,13 +278,12 @@ export default function CatalogoPage() {
             </div>
           )}
           <Feedback error={error} />
+          {error && <button type="button" onClick={() => reload.current()}>Reintentar</button>}
           {busy ? (
             <div className="catalog-loading" role="status">
               Cargando mascotas…
             </div>
-          ) : error ? (
-            <button onClick={() => setRefresh(v => v + 1)}>Reintentar</button>
-          ) : (
+          ) : result && (
             <>
               {items.length === 0 && (
                 <div className="workspace-empty">
@@ -280,7 +317,7 @@ export default function CatalogoPage() {
                 </button>
                 <button
                   className="catalog-refresh secondary"
-                  onClick={() => setRefresh(v => v + 1)}
+                  onClick={() => reload.current()}
                 >
                   Actualizar
                 </button>

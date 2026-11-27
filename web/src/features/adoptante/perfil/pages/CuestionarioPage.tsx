@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import { spring, json, errorMessage } from '../../../../services/http';
+import { invalidateCatalogResults } from '../../catalogo/catalogCache';
 import type { Profile } from '../../../../services/types';
 
 type QuestionnaireGuide = { campo: string; pregunta: string; orientacion: string; orden: number };
@@ -114,6 +115,8 @@ export default function CuestionarioPage() {
       });
       setProfile(updated);
       setDirty(false);
+      if (finalizado) setEditingFinalized(false);
+      invalidateCatalogResults();
       setSuccess(finalizado ? 'Cuestionario finalizado.' : 'Borrador guardado. Puedes continuar después.');
     } catch (e) {
       setError(errorMessage(e));
