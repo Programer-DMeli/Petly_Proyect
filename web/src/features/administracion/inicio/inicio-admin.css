@@ -1,0 +1,181 @@
+.admin-home {
+  --home-ink: #134f41;
+  --home-mint: #e2f6ed;
+  display: grid;
+  gap: 1.15rem;
+  color: var(--home-ink);
+  padding: clamp(0.8rem, 2vw, 1.6rem);
+  border-radius: 1.65rem;
+  background: radial-gradient(ellipse at 93% 105%, #d6f2e7, transparent 56%), #f9fcfa;
+}
+
+.admin-home__top,
+.admin-home__bottom {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.admin-home__intro {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+}
+
+.admin-home__intro > svg {
+  flex: none;
+  width: clamp(1.7rem, 4vw, 3rem);
+  height: auto;
+  fill: currentColor;
+}
+
+.admin-home :is(h1, h2, p, dl, dd, ol, ul) { margin: 0; }
+.admin-home h1 { font-size: clamp(1.6rem, 2.8vw, 2.55rem); line-height: 1.09; }
+.admin-home__intro p { margin-top: 0.35rem; color: var(--petly-text-secondary); }
+
+.admin-home__metrics {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-home__metric {
+  min-width: 0;
+  border: 1px solid #daf0e5;
+  border-radius: 1.25rem;
+  padding: clamp(0.65rem, 1.4vw, 1.15rem);
+  background: var(--home-mint);
+  overflow-wrap: anywhere;
+}
+
+.admin-home__metric dt { display: grid; gap: 0.3rem; font-weight: 800; line-height: 1.2; }
+.admin-home__metric svg { width: 1.65rem; height: 1.65rem; }
+.admin-home__metric dd { font-size: clamp(1rem, 1.8vw, 1.85rem); font-weight: 900; }
+.admin-home__metric .admin-home__metric-note { font-size: 0.75rem; font-weight: 600; color: var(--petly-text-secondary); }
+
+.admin-home__card {
+  min-width: 0;
+  height: 100%;
+  padding: clamp(0.85rem, 1.6vw, 1.25rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 1.25rem;
+  background: var(--petly-surface);
+}
+
+.admin-home__card-heading,
+.admin-home__card-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.admin-home__card-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--petly-border);
+}
+
+.admin-home__card-heading h2 { font-size: clamp(1rem, 1.45vw, 1.22rem); line-height: 1.2; }
+.admin-home__card-heading svg { flex: none; }
+.admin-home__ranking h2 svg { color: #956119; }
+.admin-home :is(a, button, .admin-home__scroll):focus-visible { outline: 3px solid var(--home-ink); outline-offset: 4px; }
+
+.admin-home__scroll {
+  block-size: 9.75rem;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #657c70 #edf5ef;
+  padding-inline-end: 0.35rem;
+}
+
+.admin-home__ranking .admin-home__scroll { block-size: 16.5rem; }
+.admin-home__scroll-end { block-size: 1px; }
+
+.admin-home__rows { padding: 0; list-style: none; }
+.admin-home__rows li { display: flex; gap: 0.6rem; align-items: center; min-width: 0; padding: 0.5rem 0; }
+.admin-home__scroll .admin-home__rows li { min-height: 3.4rem; }
+.admin-home__rows li + li { border-top: 1px solid #edf3ef; }
+.admin-home__rows li > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.admin-home__rows strong { display: block; color: var(--petly-text); line-height: 1.2; }
+.admin-home__rows :is(time, li > div > span) { display: block; font-size: 0.82rem; color: var(--petly-text-secondary); }
+.admin-home__place,
+.admin-home__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.4rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--home-mint);
+}
+
+.admin-home__place { width: 1.85rem; font-weight: 900; }
+.admin-home__rows li:first-child .admin-home__place { background: #f7d18d; }
+.admin-home__rows li:nth-child(2) .admin-home__place { background: #e1ebe6; }
+.admin-home__rows li:nth-child(3) .admin-home__place { background: #f6dfcc; }
+.admin-home__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.admin-home__badge { padding: 0.25rem 0.5rem; border-radius: 1rem; background: var(--home-mint); font-size: 0.7rem; font-weight: 800; text-align: center; }
+.admin-home .admin-home__status { margin-top: 0.7rem; color: var(--petly-text-secondary); }
+.admin-home__error { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between; }
+
+.admin-home__banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1.3rem;
+  background: #d3f2e5;
+}
+
+.admin-home__banner-copy { align-self: center; display: grid; justify-items: start; gap: 0.9rem; padding: clamp(0.9rem, 2.5vw, 1.8rem); }
+.admin-home__banner h2 { max-width: 24ch; font-size: clamp(1.25rem, 2.6vw, 2.2rem); line-height: 1.13; }
+.admin-home__banner .button { min-height: 2.75rem; gap: 0.4rem; border-radius: 2rem; background: var(--home-ink); }
+.admin-home__banner img { width: 100%; height: 100%; min-height: 11rem; object-fit: cover; object-position: center 38%; }
+.admin-home__brand {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.5rem;
+  min-height: 10rem;
+  padding: 1rem;
+  border-radius: 1.25rem;
+  background: radial-gradient(ellipse at top right, #237761, #114b3e 72%);
+  color: #fff;
+  text-align: center;
+}
+
+.admin-home__brand img { width: min(100%, 8rem); max-height: 8rem; object-fit: contain; }
+.admin-home__brand p { font-weight: 700; }
+
+@media (min-width: 1024px) {
+  .admin-home__top {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+  .admin-home__intro, .admin-home__metrics, .admin-home__banner { grid-column: 1; }
+  .admin-home__ranking { grid-column: 2; grid-row: 1 / span 3; min-block-size: 0; }
+  .admin-home__ranking .admin-home__card {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .admin-home__ranking .admin-home__card-body {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .admin-home__ranking .admin-home__scroll {
+    flex: 1 1 0;
+    min-block-size: 0;
+    block-size: auto;
+  }
+  .admin-home__bottom { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) minmax(0, 0.76fr); }
+}
+
+@media (max-width: 480px) {
+  .admin-home__metrics { grid-template-columns: minmax(0, 1fr); }
+  .admin-home__banner { grid-template-columns: minmax(0, 1fr); }
+  .admin-home__banner img { max-height: 14rem; }
+}

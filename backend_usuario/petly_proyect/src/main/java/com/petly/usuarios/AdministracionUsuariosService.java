@@ -2,6 +2,7 @@ package com.petly.usuarios;
 
 import java.util.List;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,6 +12,7 @@ import com.petly.auditoria.AuditoriaService;
 import com.petly.usuarios.dto.ActualizarRolRequest;
 import com.petly.usuarios.dto.AplicarSuspensionRequest;
 import com.petly.usuarios.dto.UsuarioAdministracionResponse;
+import com.petly.usuarios.dto.ResumenUsuariosResponse;
 
 @Service
 public class AdministracionUsuariosService {
@@ -36,6 +38,23 @@ public class AdministracionUsuariosService {
         return usuarios.findAllByOrderByIdAsc().stream()
                 .map(UsuarioAdministracionResponse::desde)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ResumenUsuariosResponse resumen(int pagina) {
+        if (pagina < 1 || pagina > 1_000_000) {
+            throw new ApiException(400, "El número de página no es válido.");
+        }
+        int tamano = 3;
+        var recientes = usuarios.findByOrderByCreatedAtDescIdDesc(PageRequest.of(pagina - 1, tamano)).stream()
+                .map(usuario -> {
+                    String nombres = usuario.getFirstName() == null ? "" : usuario.getFirstName();
+                    String apellidos = usuario.getLastName() == null ? "" : usuario.getLastName();
+                    String nombre = (nombres.strip() + " " + apellidos.strip()).strip();
+                    return new ResumenUsuariosResponse.UsuarioReciente(usuario.getId(), nombre, usuario.getCreatedAt());
+                })
+                .toList();
+        return new ResumenUsuariosResponse(usuarios.count(), recientes);
     }
 
     @Transactional

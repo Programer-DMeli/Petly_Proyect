@@ -87,14 +87,14 @@ test('restaura al recargar y comparte una renovación entre peticiones y pestañ
   await expect(second.getByRole('heading', { name: 'Tu próximo mejor amigo te espera', level: 1 })).toBeVisible();
   await second.getByRole('link', { name: 'Ir a iniciar sesión' }).last().click();
   await ready(second);
-  await expect(second).toHaveURL('/administracion/albergues');
+  await expect(second).toHaveURL('/administracion');
   expect(calls.refresh).toHaveLength(2);
   const nearExpiry = new Date(initialTime.getTime() + 3_550_000);
   await Promise.all([page.clock.setFixedTime(nearExpiry), second.clock.setFixedTime(nearExpiry)]);
   expect(await Promise.all([perform(page), perform(page), perform(second)])).toEqual([true, true, true]);
   expect(calls.refresh).toHaveLength(3);
   expect(calls.actions.map(action => action.authorization)).toEqual(Array(3).fill('Bearer access-3'));
-  await expect(page).toHaveURL('/administracion/albergues');
+  await expect(page).toHaveURL('/administracion');
   expect(await page.evaluate(() => Object.values(localStorage).some(value => value.includes('access-')))).toBe(false);
   expect((await context.cookies()).find(cookie => cookie.name === 'petly_refresh')?.httpOnly).toBe(true);
 });

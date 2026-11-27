@@ -299,13 +299,14 @@ export default function WorkspaceHeader({
   const matchesPath = (path: string) => currentPath === path || currentPath.startsWith(`${path}/`);
   const home =
     role === 'ADMIN'
-      ? '/administracion/albergues'
+      ? '/administracion'
       : role === 'ALBERGUE'
         ? '/albergue'
         : '/adoptante/catalogo';
   const sidebarHomeCurrent = shelterWorkspace
     ? isShelterHome(location.pathname, location.search)
-    : matchesPath(home) || (adopterWorkspace && currentPath === '/adoptante');
+    : adminWorkspace ? currentPath === home
+      : matchesPath(home) || (adopterWorkspace && currentPath === '/adoptante');
   useLayoutEffect(() => {
     setOpen(null);
     setMobile(false);
@@ -418,8 +419,8 @@ export default function WorkspaceHeader({
             aria-label={sidebarLabel}>
             <Link to={home} aria-current={sidebarHomeCurrent ? 'page' : undefined}
               onClick={closeSidebar}>
-              <PetlyIcon name={shelterWorkspace ? 'home' : adminWorkspace ? 'building' : 'paw'} />
-              <span>{shelterWorkspace ? 'Inicio' : adminWorkspace ? 'Albergues y responsables' : 'Explorar mascotas'}</span>
+              <PetlyIcon name={shelterWorkspace || adminWorkspace ? 'home' : 'paw'} />
+              <span>{shelterWorkspace || adminWorkspace ? 'Inicio' : 'Explorar mascotas'}</span>
             </Link>
             {groups[role].map(group => (
               <div className="shelter-sidebar__group" key={group.label} role="group" aria-label={group.label}>

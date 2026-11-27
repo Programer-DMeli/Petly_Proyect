@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
-from django.db.models import OuterRef, Subquery
+from django.db.models import Count, OuterRef, Subquery
 from django.utils import timezone
 from rest_framework import permissions, serializers
 from rest_framework.response import Response
@@ -14,7 +14,7 @@ from .models import User
 
 
 class FiltroRankingAdopcionesSerializer(FiltroRangoAnaliticaSerializer):
-    agrupacion = serializers.ChoiceField(choices=("especie", "raza"), default="especie")
+    agrupacion = serializers.ChoiceField(choices=("especie", "raza", "albergue"), default="especie")
 
 
 class EsAdministradorRanking(permissions.BasePermission):
@@ -83,6 +83,14 @@ def ranking_adopciones(*, agrupacion, desde, hasta):
     }
 
 
+def ranking_albergues(entregas):
+    return (
+        entregas.values("albergue_id", "albergue__nombre")
+        .annotate(total=Count("mascota_id", distinct=True))
+        .order_by("-total", "albergue__nombre", "albergue_id")
+    )
+
+
 class RankingAdopcionesView(APIView):
     permission_classes = [permissions.IsAuthenticated, EsAdministradorRanking]
 
@@ -90,6 +98,10 @@ class RankingAdopcionesView(APIView):
         filtros = FiltroRankingAdopcionesSerializer(data=request.query_params)
         filtros.is_valid(raise_exception=True)
         rango = filtros.validated_data
+        if rango["agrupacion"] == "albergue":
+            return Response({"albergues": list(ranking_albergues(
+                entregas_adopcion(desde=rango.get("desde"), hasta=rango.get("hasta")),
+            ))})
         return Response(ranking_adopciones(
             agrupacion=rango["agrupacion"], desde=rango.get("desde"),
             hasta=rango.get("hasta") or timezone.localdate(),

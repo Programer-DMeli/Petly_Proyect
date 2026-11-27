@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const sizes = [{ name: 'escritorio', width: 1440, height: 1000, columns: 4 }, { name: 'tableta', width: 834, height: 1112, columns: 2 }, { name: 'movil', width: 390, height: 844, columns: 1 }];
-const roleHome = { ADOPTANTE: '/adoptante/catalogo', ALBERGUE: '/albergue', ADMIN: '/administracion/albergues' };
+const roleHome = { ADOPTANTE: '/adoptante/catalogo', ALBERGUE: '/albergue', ADMIN: '/administracion' };
 const initialShelter = { id: 1, nombre: 'Refugio Esperanza', direccion: 'Lima, Perú', descripcion: 'Una nueva oportunidad para cada compañero.', telefono: '999111222', email: 'refugio@example.test', sitio_web: '', horario_atencion: '09:00–17:00', capacidad_maxima: 30, responsable_nombre: 'Responsable de prueba', responsable_email: 'responsable@example.test', responsable_telefono: '999111222', propietario_spring_id: 8, propietario_correo: 'albergue@example.test', activo: true, infraestructura: [] };
 const profile = { vivienda: 'Casa', horasFuera: 4, presupuesto: 250, tieneNinos: false, tieneOtrasMascotas: false, finalizado: true };
 const pets = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, nombre: ['Luna', 'Toby', 'Nube', 'Miel', 'Simba', 'Bruno', 'Domi', 'Copito'][index % 8] + (index > 7 ? ' II' : ''), especie: index % 2 ? 'Gato' : 'Perro', tamano: 'Mediano', edadMeses: 24, temperamento: 'Sociable', energia: 'Media', descripcion: 'Compañero de prueba para revisar la interfaz.', albergue: 'Refugio Esperanza', albergueId: 1, ubicacion: 'Lima', estado: 'Disponible', fotografiaUrl: '/images/mascotas-portada.webp', compatibilidad: { porcentaje: 85, puntaje: 85, cobertura: 100, datosInsuficientes: false, mensaje: 'Compatibilidad orientativa.', versionReglas: 'v1', criterios: [] } }));
@@ -55,6 +55,14 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
         user: { id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role } });
     }
     if (path === '/api/admin/usuarios') return send([]);
+    if (path === '/api/admin/usuarios/resumen') return send({
+      total: 20, recientes: [{ id: 9, nombre: 'Cuenta de prueba', creadoEn: today + 'T12:00:00' }],
+    });
+    if (path === '/api/acceso/administracion/inicio/') return send({
+      total_adopciones: 2, total_albergues: 1,
+      albergues: [{ albergue_id: shelter.id, albergue__nombre: shelter.nombre, total: 2 }],
+      adopciones_recientes: [{ id: 1, mascota: 'Copito', fecha: today, foto: null }],
+    });
     if (path === '/api/admin/auditoria') return send({ content: [], number: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true, empty: true });
     if (path === '/api/admin/compatibilidad/reglas') return send({ pesos: { vivienda: 40, rutina: 30, convivencia: 30 }, versionReglas: 'v1' });
     if (path === '/api/admin/configuracion-global') return send({ maxImagenMb: 5, expiracionSesionDias: 30, actualizadoEn: null });
@@ -171,7 +179,59 @@ async function login(page, role) {
   await page.goto('/acceso'); await page.getByLabel('Correo electrónico', { exact: true }).fill(`${role.toLowerCase()}@example.test`); await page.getByLabel('Contraseña', { exact: true }).fill('password-ui-test'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(roleHome[role]);
 }
 const adminNav = page => page.locator('#workspace-navigation[aria-label="Navegación de administración"]');
+for (const width of [390, 1440]) test(`el inicio ADMIN carga más registros en ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await mockApis(page, 'ADMIN');
+  const albergues = Array.from({ length: 6 }, (_, i) => ({
+    albergue_id: i + 1, albergue__nombre: `Refugio ${i + 1}`, total: 10 - i,
+  }));
+  const adopciones = Array.from({ length: 4 }, (_, i) => ({
+    id: i + 1, mascota: `Mascota ${i + 1}`, fecha: '2026-11-25', foto: null,
+  }));
+  const usuarios = Array.from({ length: 4 }, (_, i) => ({
+    id: i + 1, nombre: `Usuario ${i + 1}`, creadoEn: '2026-11-25T12:00:00',
+  }));
+  await page.route('**/api/acceso/administracion/inicio/**', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const masAdopciones = !params.has('pagina_adopciones');
+    const masAlbergues = !params.has('pagina_ranking');
+    return route.fulfill({ json: {
+      total_adopciones: 4, total_albergues: 6,
+      adopciones_recientes: masAdopciones ? adopciones.slice(0, 3) : adopciones.slice(3),
+      albergues: masAlbergues ? albergues.slice(0, 5) : albergues.slice(5),
+      mas_adopciones: masAdopciones, mas_albergues: masAlbergues,
+    } });
+  });
+  await page.route('**/api/admin/usuarios/resumen*', route => {
+    const segunda = new URL(route.request().url()).searchParams.has('pagina');
+    return route.fulfill({ json: { total: 4, recientes: segunda ? usuarios.slice(3) : usuarios.slice(0, 3) } });
+  });
+  await login(page, 'ADMIN');
+  const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
+  await expect(home.getByRole('link', { name: /Ver todas|Ver ranking/ })).toHaveCount(0);
+  for (const [nombre, iniciales, siguiente] of [
+    ['Ranking de albergues', 5, 'Refugio 6'],
+    ['Adopciones recientes', 3, 'Mascota 4'],
+    ['Usuarios recientes', 3, 'Usuario 4'],
+  ]) {
+    const lista = home.getByRole('group', { name: nombre });
+    await expect(lista).toHaveCSS('overflow-y', 'scroll');
+    if (width === 1440 && nombre === 'Ranking de albergues') {
+      await expect(lista.locator('li')).toHaveCount(iniciales + 1);
+      continue;
+    }
+    await expect(lista.locator('li')).toHaveCount(iniciales);
+    await lista.focus();
+    await lista.press('End');
+    await expect(lista.locator('li')).toHaveCount(iniciales + 1);
+    await lista.press('End');
+    await expect(lista.getByText(siguiente, { exact: true })).toBeInViewport();
+    await lista.press('Home');
+    await expect.poll(() => lista.evaluate(element => element.scrollTop)).toBe(0);
+  }
+});
 const adminDestinations = [
+  ['Inicio', '/administracion', 'Bienvenido al Panel de Control'],
   ['Albergues y responsables', '/administracion/albergues', 'Albergues y responsables'],
   ['Roles y cuentas', '/administracion/usuarios', 'Roles y cuentas'],
   ['Registro de actividad', '/administracion/auditoria', 'Registro de actividad'],
@@ -301,11 +361,27 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await page.getByLabel('Título del evento').fill('Evento de interfaz');await page.getByLabel('Descripción del evento').fill('Prueba de publicación sin escribir datos reales.');await page.getByLabel('Inicio del evento').fill('2040-11-01T10:00');await page.getByLabel('Fin del evento').fill('2040-11-01T12:00');await page.getByLabel('Ubicación del evento').fill('Lima');await page.getByLabel('Contacto público del evento').fill('refugio@example.test');await page.getByRole('button',{name:'Publicar evento',exact:true}).click();
       const eventCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Evento de interfaz',exact:true})});await expect(eventCard).toBeVisible();page.on('dialog',dialog=>dialog.accept());await eventCard.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(eventCard.getByText('CANCELADO',{exact:true})).toBeVisible();await fits(page);
     } else {
+      const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
+      await expect(home.locator('.admin-home__metric dd:first-of-type')).toHaveText(['2', '1', '20']);
+      await expect(home.getByRole('region', { name: 'Ranking de albergues' })).toContainText('Refugio Esperanza');
+      await expect(home.getByRole('region', { name: 'Adopciones recientes' })).toContainText('Copito');
+      for (const nombre of ['Ranking de albergues', 'Adopciones recientes']) {
+        await expect(home.getByRole('group', { name: nombre })).toHaveCSS('overflow-y', 'scroll');
+      }
+      if (size.width >= 1024) {
+        const ranking = home.getByRole('region', { name: 'Ranking de albergues' });
+        const [card, scroll] = await Promise.all([
+          ranking.boundingBox(), ranking.getByRole('group').boundingBox(),
+        ]);
+        expect(card.y + card.height - (scroll.y + scroll.height)).toBeLessThan(25);
+      }
+      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+      const mobile = size.width < 1180;
+      if (mobile) await toggle.click();
+      await adminNav(page).getByRole('link', { name: 'Albergues y responsables', exact: true }).click();
       await page.getByRole('button', { name: '+ Registrar albergue', exact: true }).click(); await expect(page.getByRole('region', { name: 'Formulario de albergue' })).toBeVisible(); await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await page.locator('.shelter-card').first().getByRole('button', { name: 'Ver', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Refugio Esperanza', exact: true })).toBeVisible(); await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
       const nav = adminNav(page);
-      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
-      const mobile = size.width < 1180;
       await expect(page.locator('.workspace-header .workspace-nav')).toHaveCount(0);
       await expect(page.locator('#herramientas-admin nav')).toHaveCount(0);
       await expect(nav.locator('a')).toHaveCount(adminDestinations.length);
