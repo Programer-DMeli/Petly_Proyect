@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-type SlideDirection = 'next' | 'previous';
+const rotationInterval = 6000;
 const messages = {
   adoptante: [
     {
@@ -70,18 +70,25 @@ const messages = {
 };
 export default function AdoptionCarousel({ role }: { role: 'adoptante' | 'albergue' }) {
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState<SlideDirection>('next');
+  const carouselRef = useRef<HTMLElement>(null);
   const slides = messages[role];
   const slide = slides[index];
-  function move(next: number, requestedDirection?: SlideDirection) {
-    const nextIndex = (next + slides.length) % slides.length;
-    if (nextIndex === index) return;
-    const forwardDistance = (nextIndex - index + slides.length) % slides.length;
-    setDirection(requestedDirection ?? (forwardDistance <= slides.length / 2 ? 'next' : 'previous'));
-    setIndex(nextIndex);
-  }
+
+  useEffect(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const canHover = window.matchMedia('(hover: hover)');
+    const timer = window.setInterval(() => {
+      const carousel = carouselRef.current;
+      if (!carousel || document.hidden || reducedMotion.matches || carousel.matches(':focus-within')) return;
+      if (canHover.matches && carousel.matches(':hover')) return;
+      setIndex(current => (current + 1) % slides.length);
+    }, rotationInterval);
+    return () => window.clearInterval(timer);
+  }, [slides.length]);
+
   return (
     <section
+      ref={carouselRef}
       className="adoption-carousel"
       role="region"
       aria-roledescription="carrusel"
@@ -89,9 +96,7 @@ export default function AdoptionCarousel({ role }: { role: 'adoptante' | 'alberg
     >
       <div
         key={`content-${index}`}
-        className={`adoption-carousel__content is-entering-${direction}`}
-        aria-live="polite"
-        aria-atomic="true"
+        className="adoption-carousel__content"
       >
         <span className="workspace-eyebrow">
           <span aria-hidden="true">✦</span> {slide.tag}
@@ -116,7 +121,6 @@ export default function AdoptionCarousel({ role }: { role: 'adoptante' | 'alberg
       <div className="adoption-carousel__visual">
         <img
           key={`image-${index}`}
-          className={`is-entering-${direction}`}
           src={`/images/carruseles/${slide.image}`}
           alt={slide.imageAlt}
           fetchPriority="high"
@@ -124,33 +128,6 @@ export default function AdoptionCarousel({ role }: { role: 'adoptante' | 'alberg
         <span className="carousel-note">
           <span aria-hidden="true">♥</span> Un vínculo para toda la vida.
         </span>
-      </div>
-      <div className="carousel-controls">
-        <span className="carousel-counter">
-          0{index + 1}
-          <span> / 0{slides.length}</span>
-        </span>
-        <div className="carousel-dots">
-          {slides.map((item, n) => (
-            <button
-              type="button"
-              key={item.tag}
-              aria-label={`Ver mensaje ${n + 1}: ${item.tag}`}
-              aria-pressed={n === index}
-              onClick={() => move(n)}
-            >
-              <span />
-            </button>
-          ))}
-        </div>
-        <div className="carousel-arrows">
-          <button type="button" aria-label="Mensaje anterior" onClick={() => move(index - 1, 'previous')}>
-            ←
-          </button>
-          <button type="button" aria-label="Mensaje siguiente" onClick={() => move(index + 1, 'next')}>
-            →
-          </button>
-        </div>
       </div>
     </section>
   );

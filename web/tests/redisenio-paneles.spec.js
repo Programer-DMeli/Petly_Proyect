@@ -82,26 +82,50 @@ async function menu(page, group) {
 }
 async function fits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const small = await page.locator('.workspace-header button:visible, .favorite-heart:visible, .carousel-arrows button:visible').evaluateAll(nodes => nodes.filter(n => n.getBoundingClientRect().height < 43).length);
+  const small = await page.locator('.workspace-header button:visible, .favorite-heart:visible').evaluateAll(nodes => nodes.filter(n => n.getBoundingClientRect().height < 43).length);
   expect(small).toBe(0);
 }
+
+for (const [role, images, viewport] of [
+  ['ADOPTANTE', [1, 2, 3], { width: 1440, height: 1000 }],
+  ['ALBERGUE', [6, 5, 4], { width: 390, height: 844 }],
+]) {
+  test(`carrusel automático de ${role}: rota sin controles y respeta el foco y el movimiento reducido`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.install();
+    await mockApis(page, role);
+    await login(page, role);
+    const carousel = page.getByRole('region', { name: 'Mensajes de adopción responsable' });
+    const image = carousel.getByRole('img');
+    await expect(carousel.getByRole('button')).toHaveCount(0);
+    for (const number of images) {
+      await expect(image).toHaveAttribute('src', `/images/carruseles/imagen_${number}.png`);
+      await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+      await page.clock.runFor(6000);
+    }
+
+    const firstImage = `/images/carruseles/imagen_${images[0]}.png`;
+    await expect(image).toHaveAttribute('src', firstImage);
+    const action = carousel.getByRole('link');
+    await action.focus();
+    await page.clock.runFor(6000);
+    await expect(image).toHaveAttribute('src', firstImage);
+    await expect(action).toBeFocused();
+    await action.blur();
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.runFor(12000);
+    await expect(image).toHaveAttribute('src', firstImage);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.clock.runFor(6000);
+    await expect(image).toHaveAttribute('src', `/images/carruseles/imagen_${images[1]}.png`);
+  });
+}
+
 for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN']) {
   test(`${role} · ${size.name}: navegación, funciones y teclado`, async ({ page }) => {
     await page.setViewportSize(size); const state = await mockApis(page, role); const errors = [];
     page.on('pageerror', e => errors.push(e.message)); await login(page, role); await fits(page);
-    if (role !== 'ADMIN') {
-      const image = page.locator('.adoption-carousel__visual img');
-      const images = role === 'ADOPTANTE' ? [1, 2, 3] : [6, 5, 4];
-      for (const number of images) {
-        await expect(image).toHaveAttribute('src', `/images/carruseles/imagen_${number}.png`);
-        await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-        await expect(image).toHaveAttribute('alt', /.+/);
-        await page.getByRole('button', { name: 'Mensaje siguiente', exact: true }).click();
-      }
-      const title = await page.locator('.adoption-carousel h2').textContent();
-      await page.getByRole('button', { name: 'Mensaje siguiente', exact: true }).click(); await expect(page.locator('.adoption-carousel h2')).not.toHaveText(title);
-      await page.getByRole('button', { name: 'Mensaje anterior', exact: true }).click(); await expect(page.locator('.adoption-carousel h2')).toHaveText(title);
-    }
     await page.screenshot({ path: `output/redisenio/${role.toLowerCase()}-${size.name}.png`, fullPage: true });
     if (role === 'ADOPTANTE') {
       await expect(page.locator('article.pet')).toHaveCount(12);
