@@ -458,9 +458,24 @@ for (const size of [sizes[0], sizes[2]]) {
     await expect(nav.getByRole('link', { name: 'Mensajes', exact: true })).toHaveAccessibleDescription('3 sin leer');
     await expect(nav.getByRole('link', { name: 'Revisar historias de adopción', exact: true }))
       .toHaveAccessibleDescription('2 pendientes de revisión');
-    if (!mobile) {
-      await nav.screenshot({ path: testInfo.outputPath('indicador-inicio.png') });
+    const menuSurface = mobile ? nav : page.getByRole('banner');
+    const selection = nav.locator('[aria-current="page"]');
+    await expect(menuSurface).toHaveCSS('background-color', 'rgb(15, 81, 50)');
+    const inactive = nav.getByRole('link', { name: 'Datos del albergue' });
+    await expect(inactive).toHaveCSS('color', 'rgb(244, 250, 246)');
+    await expect(inactive.locator('svg')).toHaveCSS('stroke', 'rgb(244, 250, 246)');
+    await expect(selection).toHaveCSS('background-color', 'rgb(223, 240, 229)');
+    await expect(selection).toHaveCSS('color', 'rgb(15, 81, 50)');
+    await expect(selection.locator('svg')).toHaveCSS('stroke', 'rgb(15, 81, 50)');
+    await expect(selection).toHaveCSS('font-weight', '600');
+    await expect(selection).toHaveCSS('border-radius', '9999px 0px 0px 9999px');
+    for (const pseudo of ['before', 'after']) {
+      await expect(selection).toHaveCSS('width', '20px', { pseudo });
+      await expect(selection).toHaveCSS('height', '20px', { pseudo });
+      await expect(selection).toHaveCSS('right', '0px', { pseudo });
+      await expect(selection).toHaveCSS('background-image', /^radial-gradient.*rgb\(223, 240, 229\)/, { pseudo });
     }
+    await page.screenshot({ path: testInfo.outputPath(`albergue-menu-${size.name}.png`) });
     if (mobile) await page.keyboard.press('Escape');
     for (const [link, path, heading] of shelterDestinations) {
       await shelterLink(page, link);
@@ -492,7 +507,9 @@ for (const size of [sizes[0], sizes[2]]) {
       await fits(page);
       await openShelterMenu(page);
       await expect(nav.getByRole('link')).toHaveCount(shelterDestinations.length);
-      await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName(link);
+      await expect(selection).toHaveAccessibleName(link);
+      const [selected, surface] = await Promise.all([selection.boundingBox(), menuSurface.boundingBox()]);
+      expect(Math.abs((selected.x + selected.width) - (surface.x + surface.width))).toBeLessThan(0.5);
       if (mobile) {
         await page.keyboard.press('Escape');
         await expect(toggle).toBeFocused();
@@ -536,7 +553,8 @@ for (const size of [sizes[0], sizes[2]]) {
     if (mobile) {
       await toggle.focus();
       await page.keyboard.press('ArrowDown');
-      await expect(nav.getByRole('link', { name: 'Seguimiento posadopción' })).toBeFocused();
+      await expect(selection).toBeFocused();
+      await expect(selection).toHaveCSS('outline-color', 'rgb(15, 81, 50)');
       await page.keyboard.press('Escape');
       await expect(toggle).toBeFocused();
       await expect(nav).toBeHidden();
@@ -550,15 +568,8 @@ for (const size of [sizes[0], sizes[2]]) {
       await page.keyboard.press('Tab');
       await expect(active).toBeFocused();
       await expect(active).toHaveCSS('outline-style', 'solid');
-      await expect(active).toHaveCSS('outline-color', 'rgb(22, 102, 83)');
-      await expect(active).toHaveCSS('clip-path', /^shape\(/, { pseudo: 'before' });
-      const lineCount = await active.locator('span').first().evaluate(label => {
-        const range = document.createRange();
-        range.selectNodeContents(label);
-        return range.getClientRects().length;
-      });
-      expect(lineCount).toBe(2);
-      await nav.screenshot({ path: testInfo.outputPath('indicador-dos-lineas-foco.png') });
+      await expect(active).toHaveCSS('outline-color', 'rgb(15, 81, 50)');
+      await nav.screenshot({ path: testInfo.outputPath('indicador-foco.png') });
       await page.setViewportSize({ width: size.width, height: 450 });
       await expect(nav).toBeVisible();
       expect(await nav.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
