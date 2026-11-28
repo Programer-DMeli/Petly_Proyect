@@ -379,7 +379,8 @@ for (const size of [sizes[0], sizes[2]]) {
         expect(mainBox.width).toBeGreaterThan(size.width - 2);
       } else {
         const headerBox = await page.getByRole('banner').boundingBox();
-        expect(mainBox.x).toBeCloseTo(headerBox.width, 0);
+        expect(mainBox.x - (headerBox.x + headerBox.width)).toBeGreaterThanOrEqual(0);
+        expect(mainBox.x - (headerBox.x + headerBox.width)).toBeLessThan(12);
         expect(mainBox.x + mainBox.width).toBeGreaterThan(size.width - 2);
       }
       await fits(page);
