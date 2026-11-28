@@ -23,7 +23,7 @@ import SeguimientoSolicitudPage from '../features/adoptante/solicitudes/pages/Se
 import ReportesPostAdopcionPage from '../features/adoptante/solicitudes/pages/ReportesPostAdopcionPage';
 import CasosExitoPage from '../features/adoptante/solicitudes/pages/CasosExitoPage';
 import SolicitudesAdoptantePage from '../features/adoptante/solicitudes/pages/SolicitudesAdoptantePage';
-import PanelAlberguePage from '../features/albergue/perfil/pages/PanelAlberguePage';
+import ShelterIndexPage from '../features/albergue/perfil/pages/ShelterIndexPage';
 import MascotasPanel from '../features/albergue/perfil/pages/MascotasPanel';
 import SolicitudesPage from '../features/albergue/perfil/pages/SolicitudesPage';
 import SeguimientosPage from '../features/albergue/perfil/pages/SeguimientosPage';
@@ -103,7 +103,7 @@ export const router = createBrowserRouter([
           </ProtectedRoute>
         ),
         children: [
-          { index: true, element: <PanelAlberguePage /> },
+          { index: true, element: <ShelterIndexPage /> },
           {
             path: 'mascotas',
             element: (

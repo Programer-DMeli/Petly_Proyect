@@ -1,0 +1,421 @@
+.app--shelter {
+  --shelter-ink: #092f29;
+  --shelter-green: #166653;
+  --shelter-soft: #e7f4ec;
+  --shelter-line: #dce8e0;
+  --shelter-paper: #fbfdfb;
+  --shelter-shadow: 0 7px 18px rgb(18 86 67 / 7%);
+  --shelter-space: clamp(1rem, 2.45vw, 2.65rem);
+  background: #e8f5ec;
+  color: var(--shelter-ink);
+}
+.app--shelter > .app__main {
+  max-width: none;
+  min-width: 0;
+  padding: var(--shelter-space);
+}
+.app--shelter-home > .app__main { padding: 0; }
+.app--shelter > .app__footer {
+  grid-column: 1 / -1;
+}
+.app--shelter .workspace--albergue { min-height: 100%; }
+.app--shelter .workspace-header {
+  border-color: var(--shelter-line);
+  background: var(--shelter-paper);
+  color: var(--shelter-ink);
+}
+.app--shelter .workspace-header :where(button, a):focus-visible {
+  outline-color: var(--shelter-green);
+}
+.app--shelter .workspace-brand {
+  color: var(--shelter-ink);
+}
+.shelter-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.85rem;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-weight: 900;
+}
+.shelter-brand svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  fill: var(--shelter-green);
+  color: var(--shelter-green);
+}
+.app--shelter .workspace-brand > span {
+  padding: 0;
+  max-width: none;
+  border: 0;
+  letter-spacing: 0;
+}
+.app--shelter .workspace-header__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.app--shelter .workspace-account {
+  border: 0;
+  padding: 0;
+}
+.app--shelter .workspace-account__trigger {
+  min-width: 44px;
+  padding: 0;
+}
+.app--shelter .workspace-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 42%;
+  background: #c5ead8;
+}
+.app--shelter .workspace-account__label,
+.app--shelter .workspace-account__trigger .nav-chevron {
+  display: none;
+}
+.app--shelter .workspace-notifications__trigger {
+  position: relative;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--shelter-line);
+  border-radius: 15px;
+  background: #fff;
+  color: var(--shelter-green);
+  box-shadow: 0 3px 8px rgb(9 47 41 / 6%);
+}
+.app--shelter .workspace-notifications__count {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.18rem;
+  min-width: 0.9rem;
+  height: 0.9rem;
+  padding: 0 0.14rem;
+  font-size: 0.58rem;
+  background: #ffd7a6;
+  color: #723b07;
+}
+.shelter-sidebar {
+  display: none;
+  gap: 0.25rem;
+}
+.shelter-sidebar__group { display: grid; gap: 0.1rem; }
+.shelter-sidebar__group p {
+  margin: 0.48rem 0 0.2rem;
+  padding-inline: 0.58rem;
+  color: #46625b;
+  font-size: 0.71rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+.shelter-sidebar a {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.4rem 0.57rem;
+  border-radius: 0.7rem;
+  color: var(--shelter-ink);
+  font-size: clamp(0.76rem, 0.8vw, 0.84rem);
+  line-height: 1.18;
+  font-weight: 850;
+  text-decoration: none;
+}
+.shelter-sidebar a svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--shelter-green);
+}
+.shelter-sidebar a:hover { background: var(--shelter-soft); }
+.shelter-sidebar a[aria-current="page"] { background: var(--shelter-green); color: white; }
+.shelter-sidebar a[aria-current="page"] svg { color: inherit; }
+
+@media (min-width: 1180px) {
+  .app.app--shelter {
+    --shelter-sidebar: clamp(11.2rem, 13.7vw, 14.5rem);
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--shelter-sidebar) minmax(0, 1fr);
+    grid-template-rows: minmax(100svh, auto) auto;
+  }
+  .app--shelter .workspace-header {
+    position: static;
+    border: 0;
+    border-right: 1px solid var(--shelter-line);
+    box-shadow: none;
+  }
+  .app--shelter .workspace-header__inner {
+    display: block;
+    height: 100%;
+    padding: 1.45rem clamp(0.85rem, 1.3vw, 1.4rem);
+  }
+  .app--shelter .workspace-brand {
+    display: grid;
+    justify-items: start;
+    gap: 0.28rem;
+    padding-inline: 0.55rem;
+  }
+  .app--shelter .workspace-brand > span { display: block; }
+  .app--shelter .workspace-mobile-toggle { display: none; }
+  .app--shelter .workspace-header__tools {
+    position: absolute;
+    top: 1.5rem;
+    right: var(--shelter-space);
+    z-index: 5;
+  }
+  .app--shelter:not(.app--shelter-home) > .app__main { padding-top: 5.1rem; }
+  .app--shelter-home .workspace-header__tools {
+    right: calc(clamp(16rem, 20.6vw, 21.5rem) + var(--shelter-space));
+  }
+  .shelter-sidebar {
+    position: sticky;
+    top: 1rem;
+    display: grid;
+    align-content: start;
+    max-height: calc(100dvh - 2rem);
+    margin-top: 1rem;
+    margin-inline: -0.35rem;
+    padding: 0.35rem;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 1179px) {
+  .app--shelter .workspace-header__inner {
+    min-height: 66px;
+    flex-wrap: nowrap;
+    gap: 0.6rem;
+    padding: 0.55rem var(--shelter-space);
+  }
+  .app--shelter .workspace-brand > span { display: none; }
+  .app--shelter .workspace-mobile-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    margin-inline-start: auto;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid #86ada0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--shelter-ink);
+  }
+  .app--shelter .workspace-mobile-toggle[aria-expanded='true'],
+  .app--shelter .workspace-mobile-toggle:hover { background: var(--shelter-soft); }
+  .shelter-sidebar.is-open {
+    position: absolute;
+    inset: 100% auto auto 0;
+    display: grid;
+    align-content: start;
+    width: min(19rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem var(--shelter-space) 1rem;
+    border: 1px solid var(--shelter-line);
+    border-radius: 0 0 18px 0;
+    background: var(--shelter-paper);
+    box-shadow: 0 14px 32px rgb(9 47 41 / 16%);
+  }
+  .shelter-sidebar a { font-size: 0.9rem; }
+  .app--shelter .workspace-notifications .workspace-menu {
+    right: -3.35rem;
+    width: min(370px, calc(100vw - 2rem));
+  }
+}
+
+@media (max-width: 360px) {
+  .app--shelter .workspace-header__inner { gap: 0.35rem; padding-inline: 0.6rem; }
+  .shelter-brand { font-size: 1.6rem; gap: 0.35rem; }
+}
+
+/* Shared management forms and the controls used by inline editing and dialogs. */
+.app--shelter .workspace--albergue {
+  --shelter-field: #f7fbf8;
+  --shelter-field-line: #aec8bc;
+  --shelter-label: #22493e;
+}
+
+.app--shelter:not(.app--shelter-home) {
+  background: linear-gradient(155deg, #f2f8f3, #e8f5ed);
+}
+.app--shelter:not(.app--shelter-home) .workspace--albergue { align-content: start; }
+.app--shelter .workspace--albergue > .card {
+  padding: clamp(1rem, 2.25vw, 2rem);
+  border: 1px solid var(--shelter-line);
+  border-radius: clamp(1.25rem, 1.65vw, 1.75rem);
+  background: var(--petly-surface);
+  box-shadow: var(--shelter-shadow);
+}
+.app--shelter .workspace--albergue > .card h1 {
+  margin-top: 0;
+  color: var(--shelter-ink);
+  font-size: clamp(1.8rem, 2.45vw, 2.7rem);
+  font-weight: 800;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+.app--shelter .workspace--albergue > .card :is(h2, h3, h4) {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.shelter-form {
+  min-width: 0;
+  margin-block: 1rem;
+  padding: clamp(0.9rem, 1.8vw, 1.5rem);
+  border: 1px solid var(--shelter-line);
+  border-radius: clamp(1.1rem, 1.55vw, 1.5rem);
+  background: var(--shelter-paper);
+}
+.shelter-form > :is(h2, h3, h4) {
+  margin-top: 0;
+}
+.shelter-form__section + .shelter-form__section {
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--shelter-line);
+}
+.shelter-form__section h3 {
+  margin: 0 0 0.7rem;
+  color: var(--shelter-ink);
+  font-size: 1.08rem;
+}
+.shelter-form__grid,
+.shelter-form .grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem clamp(0.75rem, 1.5vw, 1.3rem);
+}
+.shelter-form__grid > :is(h2, h3, h4, .actions, .shelter-form__wide) {
+  grid-column: 1 / -1;
+}
+.shelter-form__section .grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.shelter-form__grid > label,
+.shelter-form .grid > label {
+  margin: 0;
+}
+.shelter-form__actions {
+  gap: 0.55rem;
+  margin: 0.8rem 0 0;
+}
+.shelter-profile-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+  gap: 0.9rem;
+  margin-top: 1.4rem;
+}
+.workspace--albergue .shelter-profile-metrics > .card {
+  display: grid;
+  align-content: start;
+  margin: 0;
+  justify-content: stretch;
+  gap: 0.55rem;
+}
+.shelter-profile-metrics .shelter-stay-metric h2,
+.shelter-profile-metrics .shelter-conversion-metric h2 {
+  margin-top: 0;
+}
+
+.app--shelter .workspace--albergue label {
+  min-width: 0;
+  color: var(--shelter-label);
+  font-weight: 700;
+}
+.app--shelter .workspace--albergue :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  border-color: var(--shelter-field-line);
+  border-radius: 12px;
+  background: var(--shelter-field);
+  color: var(--shelter-ink);
+}
+.app--shelter .workspace--albergue :is(input:not([type='checkbox'], [type='radio']), select) {
+  min-height: 44px;
+}
+.app--shelter .workspace--albergue textarea {
+  resize: vertical;
+}
+.app--shelter .workspace--albergue :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--shelter-green);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.app--shelter .workspace--albergue :is(input, select, textarea):disabled {
+  background: #eef3ef;
+  cursor: not-allowed;
+}
+.app--shelter .workspace--albergue :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--shelter-green);
+}
+.app--shelter .workspace--albergue :is(form, .adoption-dialog, .shelter-reviews-management, .testimonials-management) button {
+  min-height: 44px;
+}
+.app--shelter .workspace--albergue :is(.shelter-form, .pet-edit-form, .chat-directo-thread form) button:not(.secondary, .danger) {
+  border-color: var(--shelter-green);
+  border-radius: 12px;
+  background: var(--shelter-green);
+}
+.app--shelter .workspace--albergue :is(.shelter-form, .pet-edit-form, .chat-directo-thread form) button:not(.secondary, .danger):hover:enabled {
+  background: var(--petly-primary-dark);
+}
+.app--shelter .workspace--albergue .chat-directo-thread form {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: stretch;
+  padding: 0.85rem;
+  border: 1px solid var(--shelter-line);
+  border-radius: 16px;
+  background: var(--shelter-paper);
+}
+.app--shelter .workspace--albergue .chat-directo-thread form label {
+  margin: 0;
+}
+.app--shelter .workspace--albergue .chat-directo-thread form button {
+  justify-self: end;
+}
+.shelter-workspace__support {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  justify-self: end;
+  align-items: center;
+  gap: 0.5rem;
+}
+.shelter-workspace__support .shelter-quick__link {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding-inline: 0.8rem;
+  border: 1px solid var(--shelter-line);
+}
+.shelter-workspace__support .shelter-quick__count {
+  position: static;
+}
+
+@media (min-width: 601px) and (max-width: 1000px) {
+  .shelter-form__section .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .shelter-form__grid,
+  .shelter-form .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shelter-form__actions button {
+    flex: 1 1 auto;
+  }
+  .app--shelter .workspace--albergue :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    font-size: max(1rem, 16px);
+  }
+}

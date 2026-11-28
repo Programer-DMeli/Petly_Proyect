@@ -1,15 +1,20 @@
 import MensajesFlotante from '../components/MensajesFlotante';
 import AsistenteChat from '../components/AsistenteChat';
 import { Outlet, useLocation } from 'react-router-dom';
-import AdoptionCarousel from '../components/AdoptionCarousel';
+import { isShelterHome } from '../features/albergue/perfil/shelterHomeRoute';
+
 export default function AlbergueLayout() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const home = isShelterHome(pathname, search);
   return (
     <div className="workspace workspace--albergue">
-      {pathname === '/albergue' && <AdoptionCarousel role="albergue" />}
       <Outlet />
-      <MensajesFlotante espacio="albergue" />
-      <AsistenteChat />
+      {!home && (
+        <div className="shelter-workspace__support">
+          <MensajesFlotante espacio="albergue" inline />
+          <AsistenteChat inline />
+        </div>
+      )}
     </div>
   );
 }

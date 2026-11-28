@@ -210,7 +210,7 @@ function Programar({ expedienteId, editing, busy, ejecutar, limpiar }: {
     if (guardado) { setDia(''); setNotas(''); limpiar(); }
   }
 
-  return <form onSubmit={event => void guardar(event)}>
+  return <form className="shelter-form shelter-form__grid" onSubmit={event => void guardar(event)}>
     <h4>{editing ? 'Editar actividad' : 'Programar actividad'}</h4>
     <label>Tipo de actividad
       <select value={tipo} disabled={Boolean(editing)} onChange={event => setTipo(event.target.value as Seguimiento['modalidad'])}>
@@ -220,7 +220,7 @@ function Programar({ expedienteId, editing, busy, ejecutar, limpiar }: {
     <label>{tipo === 'REPORTE' ? 'Fecha y hora límite (Lima)' : 'Fecha y hora (Lima)'}
       <input required type="datetime-local" value={dia} onChange={event => setDia(event.target.value)} />
     </label>
-    <label>{tipo === 'REPORTE' ? 'Qué debe incluir el reporte' : 'Notas'}
+    <label className="shelter-form__wide">{tipo === 'REPORTE' ? 'Qué debe incluir el reporte' : 'Notas'}
       <textarea required={tipo === 'REPORTE'} placeholder={tipo === 'REPORTE' ? 'Ej. Describe su apetito y añade una foto de su lugar de descanso.' : undefined}
         maxLength={500} value={notas} onChange={event => setNotas(event.target.value)} /></label>
     <div className="actions">
@@ -255,7 +255,7 @@ function Evaluar({ expediente, primerReporte, busy, ejecutar }: {
   return <section>
     <h3>Evaluación y cierre</h3>
     {!primerReporte && <p>La evaluación se habilita cuando el adoptante envíe el primer reporte.</p>}
-    <form onSubmit={event => {
+    <form className="shelter-form" onSubmit={event => {
       event.preventDefault();
       void ejecutar(() => django(`${destino}evaluar-expediente/`, {
         method: 'POST', body: json({ calificacion_adaptacion: Number(rating), observaciones_cierre: notas.trim() }),

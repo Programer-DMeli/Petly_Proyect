@@ -7,6 +7,7 @@ import MascotasPanel from './MascotasPanel';
 import InfraestructuraPanel from './InfraestructuraPanel';
 import PermanenciaMetricCard from './PermanenciaMetricCard';
 import ConversionMetricCard from './ConversionMetricCard';
+import { getShelterSection, shelterSections } from '../shelterHomeRoute';
 type ShelterDraft = Pick<
   Shelter,
   | 'nombre'
@@ -30,11 +31,20 @@ const initial: ShelterDraft = {
   responsable_email: '',
   responsable_telefono: '',
 };
+const profileFields = {
+  nombre: 'Nombre del albergue',
+  direccion: 'Dirección',
+  telefono: 'Teléfono público',
+  email: 'Correo de contacto público',
+  responsable_nombre: 'Nombre del responsable',
+  responsable_telefono: 'Teléfono del responsable',
+  responsable_email: 'Correo del responsable',
+};
+
 export default function PanelAlberguePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const sections = ['datos', 'infraestructura', 'mascotas', 'perfiles'];
-  const step = Math.max(0, sections.indexOf(searchParams.get('seccion') ?? 'datos'));
-  function setStep(index: number) { setSearchParams({ seccion: sections[index] ?? 'datos' }); }
+  const step = shelterSections.indexOf(getShelterSection(searchParams));
+  function setStep(index: number) { setSearchParams({ seccion: shelterSections[index] ?? 'datos' }); }
   const [shelter, setShelter] = useState<Shelter | null>(null);
   const [draft, setDraft] = useState(initial);
   const [loaded, setLoaded] = useState(false);
@@ -83,6 +93,22 @@ export default function PanelAlberguePage() {
       setBusy(false);
     }
   }
+  function profileField(key: keyof typeof profileFields) {
+    return (
+      <label key={key}>
+        {profileFields[key]}
+        <input
+          id={key === 'telefono' ? 'contacto-publico' : undefined}
+          type={key.includes('email') ? 'email' : key.includes('telefono') ? 'tel' : 'text'}
+          required={key === 'nombre' || key === 'direccion'}
+          maxLength={key === 'direccion' ? 255 : key.includes('telefono') ? 20 : 150}
+          value={draft[key]}
+          onChange={e => setDraft({ ...draft, [key]: e.target.value })}
+        />
+      </label>
+    );
+  }
+
   const steps = ['Datos del albergue', 'Infraestructura', 'Mascotas', 'Perfiles autorizados'];
   return (
     <section className="card shelter-wizard">
@@ -104,10 +130,6 @@ export default function PanelAlberguePage() {
           ))}
         </nav>
       )}
-      {shelter && <>
-        <PermanenciaMetricCard />
-        <ConversionMetricCard />
-      </>}
       {step === 0 && (
         <>
           <h2>Mi albergue</h2>
@@ -115,71 +137,50 @@ export default function PanelAlberguePage() {
           {!loaded ? (
             <button onClick={() => void load()}>Cargar información</button>
           ) : (
-            <form
+            <form className="shelter-form"
               onSubmit={e => {
                 e.preventDefault();
                 void save();
               }}
             >
               <fieldset disabled={busy}>
-                <div className="grid">
-                  {(
-                    [
-                      'nombre',
-                      'direccion',
-                      'telefono',
-                      'email',
-                      'responsable_nombre',
-                      'responsable_telefono',
-                      'responsable_email',
-                    ] as const
-                  ).map(key => (
-                    <label key={key}>
-                      {
-                        {
-                          nombre: 'Nombre del albergue',
-                          direccion: 'Dirección',
-                          telefono: 'Teléfono público',
-                          email: 'Correo de contacto público',
-                          responsable_nombre: 'Nombre del responsable',
-                          responsable_telefono: 'Teléfono del responsable',
-                          responsable_email: 'Correo del responsable',
-                        }[key]
-                      }
+                <section className="shelter-form__section" aria-labelledby="shelter-public-fields">
+                  <h3 id="shelter-public-fields">Información pública</h3>
+                  <div className="grid">
+                    {(['nombre', 'direccion', 'telefono', 'email'] as const).map(profileField)}
+                    <label>
+                      Capacidad máxima
                       <input
-                        id={key === 'telefono' ? 'contacto-publico' : undefined}
-                        type={key.includes('email') ? 'email' : 'text'}
-                        required={key === 'nombre' || key === 'direccion'}
-                        maxLength={key === 'direccion' ? 255 : key.includes('telefono') ? 20 : 150}
-                        value={draft[key]}
-                        onChange={e => setDraft({ ...draft, [key]: e.target.value })}
+                        type="number"
+                        required
+                        min={0}
+                        step={1}
+                        value={draft.capacidad_maxima}
+                        onChange={e =>
+                          setDraft({ ...draft, capacidad_maxima: Number(e.target.value) })
+                        }
                       />
                     </label>
-                  ))}
+                  </div>
                   <label>
-                    Capacidad máxima
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      step={1}
-                      value={draft.capacidad_maxima}
-                      onChange={e =>
-                        setDraft({ ...draft, capacidad_maxima: Number(e.target.value) })
-                      }
+                    Descripción
+                    <textarea
+                      value={draft.descripcion}
+                      onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
                     />
                   </label>
+                </section>
+                <section className="shelter-form__section" aria-labelledby="shelter-contact-fields">
+                  <h3 id="shelter-contact-fields">Contacto del responsable</h3>
+                  <div className="grid">
+                    {(['responsable_nombre', 'responsable_telefono', 'responsable_email'] as const).map(profileField)}
+                  </div>
+                </section>
+                <div className="actions shelter-form__actions">
+                  <button>
+                    {busy ? 'Guardando…' : shelter ? 'Actualizar albergue' : 'Registrar albergue'}
+                  </button>
                 </div>
-                <label>
-                  Descripción
-                  <textarea
-                    value={draft.descripcion}
-                    onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-                  />
-                </label>
-                <button>
-                  {busy ? 'Guardando…' : shelter ? 'Actualizar albergue' : 'Registrar albergue'}
-                </button>
               </fieldset>
             </form>
           )}
@@ -227,6 +228,12 @@ export default function PanelAlberguePage() {
             </button>
           </div>
         </>
+      )}
+      {shelter && (
+        <div className="shelter-profile-metrics">
+          <PermanenciaMetricCard />
+          <ConversionMetricCard />
+        </div>
       )}
     </section>
   );

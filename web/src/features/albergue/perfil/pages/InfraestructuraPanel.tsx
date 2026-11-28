@@ -87,7 +87,7 @@ export default function InfraestructuraPanel({ shelterId }: { shelterId: number 
     <section className="card">
       <h2>Infraestructura</h2>
       <Feedback error={error} success={success} />
-      <form
+      <form className="shelter-form"
         onSubmit={e => {
           e.preventDefault();
           void save();
@@ -161,7 +161,7 @@ export default function InfraestructuraPanel({ shelterId }: { shelterId: number 
             />{' '}
             Área activa
           </label>
-          <div className="actions">
+          <div className="actions shelter-form__actions">
             <button>{id ? 'Actualizar área' : 'Agregar área'}</button>
             {id && (
               <button

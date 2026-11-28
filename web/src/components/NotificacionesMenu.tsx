@@ -13,6 +13,7 @@ import {
 } from '../services/notificacionesApi';
 import { fecha as fechaSeguimiento } from '../features/seguimiento/cronogramaDatos';
 import type { AvisoAdoptante } from '../services/types';
+import PetlyIcon from './PetlyIcon';
 
 type AvisoBandeja = Pick<AvisoAdoptante, 'id' | 'solicitud_id' | 'mascota_id' | 'mascota_nombre' |
   'tipo' | 'titulo' | 'mensaje' | 'ocurrido_en' | 'leido_en' | 'seguimiento_id' | 'programado_para' | 'fecha_limite'> &
@@ -22,13 +23,14 @@ type Props = {
   role: 'ADOPTANTE' | 'ALBERGUE';
   open: boolean;
   onToggle: (button: HTMLButtonElement) => void;
+  compact?: boolean;
 };
 
 function fecha(value: string) {
   return new Date(value).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export default function NotificacionesMenu({ role, open, onToggle }: Props) {
+export default function NotificacionesMenu({ role, open, onToggle, compact = false }: Props) {
   const navigate = useNavigate();
   const [bandeja, setBandeja] = useState<{ results: AvisoBandeja[]; no_leidas: number } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -127,8 +129,10 @@ export default function NotificacionesMenu({ role, open, onToggle }: Props) {
         aria-controls="workspace-notifications-menu"
         onClick={event => onToggle(event.currentTarget)}
       >
-        <span aria-hidden="true">🔔</span>
-        <span>Avisos</span>
+        {compact ? <PetlyIcon name="bell" /> : <>
+          <span aria-hidden="true">🔔</span>
+          <span>Avisos</span>
+        </>}
         {noLeidas > 0 && <span className="workspace-notifications__count" aria-label={`${noLeidas} sin leer`}>{noLeidas}</span>}
       </button>
       {open && (

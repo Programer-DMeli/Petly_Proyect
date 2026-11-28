@@ -817,6 +817,9 @@
   min-height: 94px;
   padding: 0.65rem 2.25rem;
 }
+.workspace-header__tools {
+  display: contents;
+}
 .workspace-brand {
   display: inline-flex;
   align-items: center;

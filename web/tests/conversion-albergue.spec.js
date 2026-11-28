@@ -30,6 +30,8 @@ async function abrirPanel(page, responderConversion) {
   await page.getByLabel('Contraseña', { exact: true }).fill('clave-de-prueba');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/albergue$/);
+  await page.getByRole('link', { name: 'Mi albergue', exact: true }).click();
+  await expect(page).toHaveURL('/albergue?seccion=datos');
   return page.getByRole('region', { name: 'Conversión de solicitudes' });
 }
 

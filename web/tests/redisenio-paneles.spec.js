@@ -6,10 +6,34 @@ const initialShelter = { id: 1, nombre: 'Refugio Esperanza', direccion: 'Lima, P
 const profile = { vivienda: 'Casa', horasFuera: 4, presupuesto: 250, tieneNinos: false, tieneOtrasMascotas: false, finalizado: true };
 const pets = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, nombre: ['Luna', 'Toby', 'Nube', 'Miel', 'Simba', 'Bruno', 'Domi', 'Copito'][index % 8] + (index > 7 ? ' II' : ''), especie: index % 2 ? 'Gato' : 'Perro', tamano: 'Mediano', edadMeses: 24, temperamento: 'Sociable', energia: 'Media', descripcion: 'Compañero de prueba para revisar la interfaz.', albergue: 'Refugio Esperanza', albergueId: 1, ubicacion: 'Lima', estado: 'Disponible', fotografiaUrl: '/images/mascotas-portada.webp', compatibilidad: { porcentaje: 85, puntaje: 85, cobertura: 100, datosInsuficientes: false, mensaje: 'Compatibilidad orientativa.', versionReglas: 'v1', criterios: [] } }));
 
-async function mockApis(page, role) {
+async function mockApis(page, role, dashboard = false) {
   let favorites = [], shelter = { ...initialShelter }, currentProfile = { ...profile };
   let solicitudes = [{ id: 1, mascota: 1, mascota_nombre: 'Luna', postulante_nombre: 'Adoptante de prueba', estado: 'PENDIENTE', fecha_solicitud: '2026-10-27T10:00:00Z', mensaje_postulante: 'Quiero conocer a Luna.', observaciones_revision: '', respuestas_cuestionario: {} }];
   let events = [{ id: 1, titulo: 'Encuentro de adopción', descripcion: 'Conoce a los compañeros del albergue.', inicio: '2026-11-15T15:00:00Z', fin: '2026-11-15T18:00:00Z', ubicacion: 'Lima', contacto_publico: 'refugio@example.test', cancelado: false, albergue_nombre: 'Refugio Esperanza' }];
+  const today = '2026-11-27';
+  const stories = ['Bruno', 'Luna', 'Milo'].map((mascota_nombre, index) => ({
+    id: index + 1, mascota_nombre, historia: ['De albergue a hogar', 'Una nueva familia', 'Una historia de segunda oportunidad'][index],
+    publicado_en: today, destacado: true, fotos: [{ id: index + 1, descarga_url: `http://localhost:5173/images/carruseles/imagen_${4 + index}.png` }],
+  }));
+  const caseDates = [...Array(12).fill(today), ...Array(9).fill('2026-10-15')];
+  const cases = caseDates.map((fecha_entrega, index) => ({
+    id: index + 1, fecha_entrega, cronograma: index ? [] : [{
+      id: 14, mascota_nombre: 'Bruno', programado_para: `${today}T15:30:00Z`,
+      modalidad: 'REPORTE', estado_entrega: 'ENVIADA', reporte_bienestar: { id: 11 },
+    }],
+  }));
+  if (dashboard) {
+    shelter.nombre = 'Huellitas Verdes';
+    solicitudes = [
+      { id: 24, mascota_nombre: 'Nube', estado: 'PENDIENTE', fecha_solicitud: `${today}T16:00:00Z` },
+      { id: 23, mascota_nombre: 'Milo', estado: 'APROBADA', fecha_solicitud: `${today}T15:00:00Z` },
+      { id: 22, mascota_nombre: 'Luna', estado: 'OBSERVADA', fecha_solicitud: `${today}T14:00:00Z` },
+      ...Array.from({ length: 7 }, (_, i) => ({ id: 21 - i, mascota_nombre: 'Nube', estado: 'PENDIENTE', fecha_solicitud: '2026-11-22T15:00:00Z' })),
+      ...Array.from({ length: 5 }, (_, i) => ({ id: 14 - i, mascota_nombre: 'Milo', estado: 'APROBADA', fecha_solicitud: '2026-11-20T15:00:00Z' })),
+      { id: 8, mascota_nombre: 'Milo', estado: 'APROBADA', fecha_recojo_programado: today, fecha_solicitud: '2026-11-20T14:00:00Z' },
+    ];
+    events = [{ ...events[0], titulo: 'Jornada de adopción', inicio: `${today}T21:00:00Z` }];
+  }
   let horarios = [], areas = [], consents = [{ albergueId: 1, estado: 'ACTIVA' }];
   const unknown = [], writes = [];
   const paged = values => ({ results: values, count: values.length, next: null, previous: null });
@@ -26,6 +50,15 @@ async function mockApis(page, role) {
     if (path === '/api/acceso/notificaciones/') return send({ ...paged([]), no_leidas: 0 });
     if (path === '/api/albergue/alertas-compatibilidad') return send({ results: [], no_leidas: 0 });
     if (path === '/api/mensajeria/conversaciones/no-leidos/') return send({ no_leidos: 0 });
+    if (path === '/api/mensajeria/conversaciones/') return send([]);
+    if (path === '/api/mensajeria/bienvenida/') return send({ texto: '' });
+    if (path === '/api/albergues/respuestas-chatbot/') return send(paged([]));
+    if (path === '/api/albergues/respuestas-chatbot/metricas/') return send({
+      desde: url.searchParams.get('desde'), hasta: url.searchParams.get('hasta'), total_consultas: 0, preguntas: [],
+    });
+    if (path === '/api/albergue/resenas') return send([]);
+    if (path === '/api/necesidades/' || path === '/api/donaciones/') return send(paged([]));
+    if (path === '/api/configuracion/limite-imagen') return send({ maxImagenMb: 5 });
     if (path === '/api/asistente/cuestionario/guia') return send([]);
     if (path === '/api/asistente/preguntas-frecuentes') return send([]);
     if (path === '/api/perfil/favoritos') return send(favorites);
@@ -48,6 +81,8 @@ async function mockApis(page, role) {
     if (path === '/api/autorizaciones') { if(method === 'POST') consents = [{albergueId:1,estado:'ACTIVA'}]; return send(method === 'POST' ? consents[0] : consents, method === 'POST' ? 201 : 200); }
     if (/^\/api\/autorizaciones\/\d+$/.test(path)) { consents=[]; return send({ detail: 'Autorización revocada.' }); }
     if (path === '/api/albergues/mi-perfil/') return send(shelter);
+    if (path === '/api/albergues/mi-perfil/metricas/permanencia/') return send({ dias_promedio: null, mascotas_entregadas: 0 });
+    if (path === '/api/albergues/mi-perfil/metricas/conversion/') return send({ solicitudes_recibidas: 1, solicitudes_aprobadas: 0, tasa_conversion: 0 });
     if (path === '/api/albergues/cuentas-disponibles/') return send([{ id: 8, correo: 'albergue@example.test', asignada: true }, { id: 9, correo: 'otro@example.test', asignada: false }]);
     if (path === '/api/albergues/') return send(paged([shelter]));
     if (/^\/api\/albergues\/\d+\/$/.test(path)) { if (method === 'PATCH') shelter = { ...shelter, ...body() }; return send(shelter); }
@@ -56,6 +91,15 @@ async function mockApis(page, role) {
     if (/^\/api\/acceso\/perfiles-compartidos\/\d+\/$/.test(path)) return send({ ...profile, disponibilidad: horarios, solicitudesPrevias: [] });
     if (path === '/api/acceso/solicitudes/' || path === '/api/solicitudes') {
       if (method === 'POST') { const created = { ...solicitudes[0], id: 2, mascota: body().mascotaId, mensaje_postulante: body().mensajePostulante }; solicitudes.push(created); return send(created, 201); }
+      if (dashboard) {
+        const page = Number(url.searchParams.get('page') ?? '1');
+        const offset = (page - 1) * 10;
+        return send({
+          ...paged(solicitudes.slice(offset, offset + 10)),
+          count: solicitudes.length,
+          next: offset + 10 < solicitudes.length ? `${url.pathname}?page=${page + 1}` : null,
+        });
+      }
       return send(paged(solicitudes));
     }
     if (path.includes('/cambiar-estado/')) { solicitudes[0] = { ...solicitudes[0], ...body() }; return send(solicitudes[0]); }
@@ -63,6 +107,11 @@ async function mockApis(page, role) {
     if (path.endsWith('/cancelar')) { solicitudes[0].estado = 'CANCELADA'; return send(solicitudes[0]); }
     if (path.endsWith('/seguimiento')) return send({ solicitudId: 1, estadoActual: solicitudes[0].estado, eventos: [] });
     if (path.includes('/fotos-hogar/')) return send([]);
+    if (path === '/api/contratos/expedientes/' && dashboard) return send(paged(cases));
+    if (path === '/api/contratos/casos-exito/publicados/' && dashboard) {
+      expect(url.searchParams.get('albergue_id')).toBe(String(shelter.id));
+      return send(paged(stories));
+    }
     if (path.startsWith('/api/contratos/')) return send(paged([]));
     if (path.startsWith('/api/acceso/verificaciones-kyc/')) return send(paged([]));
     if (path === '/api/eventos/') { if (method === 'POST') { events.push({ ...body(), id: events.length + 1, albergue_nombre: shelter.nombre }); return send(events.at(-1), 201); } return send(paged(events)); }
@@ -80,6 +129,16 @@ async function menu(page, group) {
   if (await page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }).isVisible()) await page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }).click();
   await page.getByRole('button', { name: group, exact: true }).click();
 }
+const shelterNav = page => page.getByRole('navigation', { name: 'Navegación del albergue', includeHidden: true });
+async function openShelterMenu(page) {
+  const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+  if (await toggle.isVisible()) await toggle.click();
+  await expect(shelterNav(page)).toBeVisible();
+}
+async function shelterLink(page, name) {
+  await openShelterMenu(page);
+  await shelterNav(page).getByRole('link', { name, exact: true }).click();
+}
 async function fits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const small = await page.locator('.workspace-header button:visible, .favorite-heart:visible').evaluateAll(nodes => nodes.filter(n => n.getBoundingClientRect().height < 43).length);
@@ -88,13 +147,13 @@ async function fits(page) {
 
 for (const [role, images, viewport] of [
   ['ADOPTANTE', [1, 2, 3], { width: 1440, height: 1000 }],
-  ['ALBERGUE', [6, 5, 4], { width: 390, height: 844 }],
 ]) {
   test(`carrusel automático de ${role}: rota sin controles y respeta el foco y el movimiento reducido`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.clock.install();
     await mockApis(page, role);
     await login(page, role);
+    await page.mouse.move(0, 0);
     const carousel = page.getByRole('region', { name: 'Mensajes de adopción responsable' });
     const image = carousel.getByRole('img');
     await expect(carousel.getByRole('button')).toHaveCount(0);
@@ -123,10 +182,14 @@ for (const [role, images, viewport] of [
 }
 
 for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN']) {
-  test(`${role} · ${size.name}: navegación, funciones y teclado`, async ({ page }) => {
+  test(`${role} · ${size.name}: navegación, funciones y teclado`, async ({ page }, testInfo) => {
     await page.setViewportSize(size); const state = await mockApis(page, role); const errors = [];
     page.on('pageerror', e => errors.push(e.message)); await login(page, role); await fits(page);
-    await page.screenshot({ path: `output/redisenio/${role.toLowerCase()}-${size.name}.png`, fullPage: true });
+    if (role === 'ALBERGUE') {
+      await page.screenshot({ path: testInfo.outputPath('albergue.png'), fullPage: true });
+    } else {
+      await page.screenshot({ path: `output/redisenio/${role.toLowerCase()}-${size.name}.png`, fullPage: true });
+    }
     if (role === 'ADOPTANTE') {
       await expect(page.locator('article.pet')).toHaveCount(12);
       expect(await page.locator('.pet-card-grid').evaluate(n => getComputedStyle(n).gridTemplateColumns.split(' ').length)).toBe(size.columns);
@@ -150,18 +213,19 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await menu(page, 'Mi adopción'); await page.getByRole('link', { name: /^Mis solicitudes/ }).click();
       page.on('dialog', d => d.accept()); await page.getByRole('button', { name: 'Cancelar solicitud', exact: true }).click(); await expect(page.getByText(/Estado: CANCELADA/)).toBeVisible();
     } else if (role === 'ALBERGUE') {
+      await shelterLink(page, 'Datos del albergue');
       await page.getByLabel('Nombre del albergue', { exact: true }).fill('Refugio Esperanza actualizado'); await page.getByRole('button', { name: 'Actualizar albergue', exact: true }).click(); await expect(page.getByText('Información del albergue guardada.', { exact: true })).toBeVisible();
-      await menu(page, 'Mi albergue'); await page.getByRole('link', { name: /^Infraestructura Organiza/ }).click(); await expect(page.getByRole('heading', { name: 'Infraestructura', exact: true })).toBeVisible();
-      await menu(page, 'Adopciones'); await page.getByRole('link', { name: /^Solicitudes Acompaña/ }).click();
+      await shelterLink(page, 'Infraestructura'); await expect(page.getByRole('heading', { name: 'Infraestructura', exact: true })).toBeVisible();
+      await shelterLink(page, 'Solicitudes');
       await page.getByRole('button', { name: 'Ver solicitud de adopción' }).click();
       const solicitud = page.getByRole('dialog', { name: 'Solicitud de adopción' });
       await solicitud.getByRole('button', { name: 'Observar', exact: true }).click();
-      await expect(solicitud.getByRole('alert')).toContainText('Escribe el motivo');
+      await expect(solicitud.locator('footer').getByRole('alert')).toContainText('Escribe el motivo');
       await solicitud.getByLabel('Motivo de la decisión').fill('Coordinar visita.');
       await solicitud.getByRole('button', { name: 'Observar', exact: true }).click();
       await expect(solicitud.getByText('OBSERVADA', { exact: true })).toBeVisible();
       await solicitud.getByRole('button', { name: 'Cerrar', exact: true }).click();
-      await menu(page, 'Comunidad'); await page.getByRole('link', { name: /^Eventos Publica/ }).click(); await expect(page.getByRole('button', { name: 'Publicar evento', exact: true })).toBeVisible();
+      await shelterLink(page, 'Eventos de adopción'); await expect(page.getByRole('button', { name: 'Publicar evento', exact: true })).toBeVisible();
       await page.getByLabel('Título del evento').fill('Evento de interfaz');await page.getByLabel('Descripción del evento').fill('Prueba de publicación sin escribir datos reales.');await page.getByLabel('Inicio del evento').fill('2040-11-01T10:00');await page.getByLabel('Fin del evento').fill('2040-11-01T12:00');await page.getByLabel('Ubicación del evento').fill('Lima');await page.getByLabel('Contacto público del evento').fill('refugio@example.test');await page.getByRole('button',{name:'Publicar evento',exact:true}).click();
       const eventCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Evento de interfaz',exact:true})});await expect(eventCard).toBeVisible();page.on('dialog',dialog=>dialog.accept());await eventCard.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(eventCard.getByText('CANCELADO',{exact:true})).toBeVisible();await fits(page);
     } else {
@@ -169,13 +233,193 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await page.locator('.shelter-card').first().getByRole('button', { name: 'Ver', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Refugio Esperanza', exact: true })).toBeVisible(); await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
       await menu(page, 'Gestión'); await page.getByRole('link', { name: /^Revisión de identidad Revisa/ }).click(); await expect(page.getByRole('heading', { name: 'Revisión de identidad', exact: true })).toBeVisible(); await fits(page);
     }
-    // Disclosure keyboard behavior: ArrowDown enters the links; Escape restores focus.
-    const group = role === 'ADOPTANTE' ? 'Mi perfil' : role === 'ALBERGUE' ? 'Adopciones' : 'Gestión';
-    const mobile = page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }); if (await mobile.isVisible()) await mobile.click();
-    const trigger = page.getByRole('button', { name: group, exact: true }); await trigger.focus(); await page.keyboard.press('ArrowDown'); await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('A'); await page.keyboard.press('Escape'); await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    // On mobile Escape closes the whole disclosure; focus returns to the mobile trigger.
-    if (size.width >= 960) await expect(trigger).toBeFocused();
+    if (role === 'ALBERGUE') {
+      await openShelterMenu(page);
+      await expect(shelterNav(page).locator('[aria-current="page"]')).toHaveText('Eventos de adopción');
+      if (size.width < 1180) {
+        await shelterNav(page).getByRole('link', { name: 'Inicio', exact: true }).focus();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('button', { name: 'Abrir menú de navegación' })).toBeFocused();
+      }
+    } else {
+      // Disclosure keyboard behavior: ArrowDown enters the links; Escape restores focus.
+      const group = role === 'ADOPTANTE' ? 'Mi perfil' : 'Gestión';
+      const mobile = page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }); if (await mobile.isVisible()) await mobile.click();
+      const trigger = page.getByRole('button', { name: group, exact: true }); await trigger.focus(); await page.keyboard.press('ArrowDown'); await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('A'); await page.keyboard.press('Escape'); await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      // On mobile Escape closes the whole disclosure; focus returns to the mobile trigger.
+      if (size.width >= 960) await expect(trigger).toBeFocused();
+    }
     expect(errors).toEqual([]); expect(state.unknown).toEqual([]);
+  });
+}
+
+for (const viewport of [{ width: 1672, height: 941 }, { width: 390, height: 844 }]) {
+  test(`inicio de albergue en ${viewport.width}px: historias, indicadores, agenda y atajos`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date('2026-11-27T17:00:00Z'));
+    const { unknown } = await mockApis(page, 'ALBERGUE', true);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await login(page, 'ALBERGUE');
+    const heading = page.getByRole('heading', { name: 'Panel del albergue' });
+    await expect(heading).toBeVisible();
+    const mosaic = page.getByRole('region', { name: 'Cada adopción empieza aquí.' });
+    await expect(mosaic.getByRole('heading', { level: 3 })).toHaveText(['Bruno', 'Luna', 'Milo']);
+    for (const [name, photo] of [['Bruno', 4], ['Luna', 5], ['Milo', 6]]) {
+      const image = mosaic.getByRole('img', { name: `Foto de la historia de ${name}` });
+      await expect(image).toHaveAttribute('src', new RegExp(`imagen_${photo}\.png$`));
+      await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    }
+    const summary = page.getByRole('region', { name: 'Resumen de adopciones' });
+    await expect(summary.locator('article strong')).toHaveText(['8', '6', '12']);
+    await expect(summary).toContainText('La más antigua espera hace 5 días.');
+    await expect(summary).toContainText('Mes anterior: 9');
+    const recent = page.getByRole('region', { name: 'Solicitudes recientes' });
+    await expect(recent.locator('li strong')).toHaveText(['Nube', 'Milo', 'Luna']);
+    await expect(recent.getByRole('link', { name: /Nube/ })).toHaveAttribute('href', '/albergue/solicitudes?solicitud=24');
+
+    const agenda = page.getByRole('complementary', { name: 'Agenda' });
+    const calendar = agenda.getByRole('region', { name: 'Calendario del albergue' });
+    await expect(calendar.getByRole('button', { name: /viernes, 27 de noviembre.*2 actividades/i })).toHaveAttribute('aria-pressed', 'true');
+    await expect(agenda.getByRole('link', { name: /Revisar el reporte de Bruno/ })).toContainText('10:30');
+    await expect(agenda.getByRole('link', { name: /Jornada de adopción/ })).toContainText('16:00');
+    const headingBox = await heading.boundingBox();
+    const agendaBox = await agenda.boundingBox();
+    if (viewport.width > 1180) {
+      await expect(page.getByRole('navigation', { name: 'Navegación del albergue' })).toBeVisible();
+      expect(agendaBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+    } else {
+      await expect(page.getByRole('button', { name: 'Abrir menú de navegación' })).toBeVisible();
+      expect(agendaBox.y).toBeGreaterThan(headingBox.y + headingBox.height);
+    }
+    await fits(page);
+    await page.screenshot({ path: testInfo.outputPath('inicio-albergue.png'), fullPage: true, animations: 'disabled' });
+
+    if (viewport.width < 1180) {
+      await page.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('link', { name: 'Agenda' }).click();
+      await expect(agenda.getByRole('heading', { name: 'Agenda', exact: true })).toBeInViewport();
+    }
+    const events = agenda.getByRole('button', { name: 'Eventos', exact: true });
+    await events.focus();
+    await page.keyboard.press('Enter');
+    await expect(events).toHaveAttribute('aria-pressed', 'true');
+    await expect(agenda.getByRole('link', { name: /Revisar el reporte de Bruno/ })).toHaveCount(0);
+    await expect(agenda.getByRole('link', { name: /Jornada de adopción/ })).toBeVisible();
+    await calendar.getByRole('button', { name: 'Mes siguiente' }).click();
+    await expect(calendar.getByRole('heading')).toHaveText('diciembre de 2026');
+    await expect(agenda.getByText('Sin actividades para esta fecha.')).toBeVisible();
+    await calendar.getByRole('button', { name: 'Mes anterior' }).click();
+    const assistant = agenda.getByRole('button', { name: 'Abrir asistente Petly' });
+    await assistant.click();
+    await expect(page.getByRole('dialog', { name: 'Asistente Petly' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(assistant).toBeFocused();
+    await agenda.getByRole('link', { name: /Jornada de adopción/ }).click();
+    await expect(page).toHaveURL('/albergue/eventos#evento-1');
+    await expect(page.getByRole('heading', { name: 'Jornada de adopción' })).toBeVisible();
+    await page.goBack();
+    const quick = page.getByRole('region', { name: 'Accesos rápidos' });
+    await expect(quick.getByRole('link', { name: 'Mensajes' })).toHaveAttribute('href', '/albergue/mensajes');
+    await expect(quick.getByRole('link', { name: 'Publicar evento' })).toHaveAttribute('href', '/albergue/eventos#publicar-evento');
+    await expect(quick.getByRole('link', { name: 'Publicar necesidad' })).toHaveAttribute('href', '/albergue/necesidades#publicar-necesidad');
+    await quick.getByRole('link', { name: 'Registrar mascota' }).click();
+    await expect(page).toHaveURL('/albergue/mascotas#registrar-mascota');
+    await expect(page.getByRole('heading', { name: 'Registrar mascota' })).toBeVisible();
+    expect(errors).toEqual([]);
+    expect(unknown).toEqual([]);
+  });
+}
+
+const shelterDestinations = [
+  ['Datos del albergue', '/albergue?seccion=datos', 'Información pública'],
+  ['Infraestructura', '/albergue?seccion=infraestructura', 'Infraestructura'],
+  ['Respuestas del chatbot', '/albergue/respuestas-chatbot', 'Respuestas automáticas del chatbot'],
+  ['Mascotas registradas', '/albergue/mascotas', 'Mascotas registradas'],
+  ['Solicitudes', '/albergue/solicitudes', 'Solicitudes de adopción'],
+  ['Mensajes', '/albergue/mensajes', 'Mensajes'],
+  ['Perfiles autorizados', '/albergue?seccion=perfiles', 'Perfiles autorizados'],
+  ['Seguimiento posadopción', '/albergue/seguimientos', 'Seguimiento posadopción'],
+  ['Revisar historias de adopción', '/albergue/casos-exito', 'Revisión de historias de adopción'],
+  ['Reseñas recibidas', '/albergue/resenas', 'Reseñas recibidas'],
+  ['Testimonios destacados', '/albergue/testimonios', 'Testimonios destacados'],
+  ['Eventos de adopción', '/albergue/eventos', 'Eventos de adopción'],
+  ['Necesidades y donaciones', '/albergue/necesidades', 'Necesidades y donaciones'],
+  ['Inicio', '/albergue', 'Panel del albergue'],
+];
+
+for (const size of [sizes[0], sizes[2]]) {
+  test(`menú lateral compartido en ${size.name}: todas las rutas y formularios`, async ({ page }, testInfo) => {
+    await page.setViewportSize(size);
+    const { unknown } = await mockApis(page, 'ALBERGUE');
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await login(page, 'ALBERGUE');
+    const nav = shelterNav(page);
+    const main = page.getByRole('main');
+    const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+    const mobile = size.width < 1180;
+    await expect(main.getByRole('heading', { name: 'Panel del albergue' })).toBeVisible();
+    for (const [link, path, heading] of shelterDestinations) {
+      await shelterLink(page, link);
+      await expect(page).toHaveURL(path);
+      await expect(main.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toHaveCount(0);
+      const tools = page.locator('.workspace-header__tools');
+      const toolsBox = await tools.boundingBox();
+      const mainBox = await main.boundingBox();
+      const rightEdge = !mobile && path === '/albergue'
+        ? (await page.getByRole('complementary', { name: 'Agenda' }).boundingBox()).x
+        : size.width;
+      expect(rightEdge - (toolsBox.x + toolsBox.width)).toBeLessThan(48);
+      expect(toolsBox.y).toBeLessThan(40);
+      if (mobile) {
+        await expect(nav).toBeHidden();
+        expect(mainBox.x).toBe(0);
+        expect(mainBox.width).toBeGreaterThan(size.width - 2);
+      } else {
+        const headerBox = await page.getByRole('banner').boundingBox();
+        expect(mainBox.x).toBeCloseTo(headerBox.width, 0);
+        expect(mainBox.x + mainBox.width).toBeGreaterThan(size.width - 2);
+      }
+      await fits(page);
+      await openShelterMenu(page);
+      await expect(nav.getByRole('link')).toHaveCount(shelterDestinations.length);
+      await expect(nav.locator('[aria-current="page"]')).toHaveText(link);
+      if (mobile) {
+        await page.keyboard.press('Escape');
+        await expect(toggle).toBeFocused();
+      }
+
+      if (link === 'Datos del albergue') {
+        const form = main.locator('.shelter-form');
+        const name = form.getByLabel('Nombre del albergue');
+        const address = form.getByLabel('Dirección');
+        await expect(name).toHaveCSS('border-radius', '12px');
+        const [first, second] = await Promise.all([name.boundingBox(), address.boundingBox()]);
+        if (mobile) expect(second.y).toBeGreaterThan(first.y);
+        else expect(second.x).toBeGreaterThan(first.x);
+        await page.screenshot({ path: testInfo.outputPath('datos-albergue.png'), fullPage: true });
+        if (mobile) {
+          await openShelterMenu(page);
+          await page.screenshot({ path: testInfo.outputPath('menu-albergue.png') });
+          await page.keyboard.press('Escape');
+        }
+      }
+    }
+    await page.getByRole('button', { name: 'Avisos' }).click();
+    await expect(page.getByText('Avisos de adopción', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Abrir menú de usuario' }).click();
+    await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await shelterLink(page, 'Datos del albergue');
+    await page.getByRole('navigation', { name: 'Pasos del panel del albergue' }).getByRole('button', { name: /Mascotas/ }).click();
+    await expect(page).toHaveURL('/albergue?seccion=mascotas');
+    await expect(main.getByRole('heading', { name: 'Mascotas de mi albergue' })).toBeVisible();
+    await openShelterMenu(page);
+    await expect(nav.locator('[aria-current="page"]')).toHaveText('Mascotas registradas');
+    expect(errors).toEqual([]);
+    expect(unknown).toEqual([]);
   });
 }

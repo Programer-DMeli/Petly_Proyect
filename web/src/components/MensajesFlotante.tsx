@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { django } from '../services/http';
+import PetlyIcon from './PetlyIcon';
 
-export default function MensajesFlotante({ espacio }: { espacio: 'adoptante' | 'albergue' }) {
+export default function MensajesFlotante({ espacio, inline = false }: {
+  espacio: 'adoptante' | 'albergue';
+  inline?: boolean;
+}) {
   const [total, setTotal] = useState(0);
 
   useEffect(() => {
@@ -30,6 +34,14 @@ export default function MensajesFlotante({ espacio }: { espacio: 'adoptante' | '
       document.removeEventListener('visibilitychange', consultar);
     };
   }, []);
+
+  if (inline) return (
+    <Link className="shelter-quick__link" to={`/${espacio}/mensajes`}
+      aria-label={total ? `Mensajes, ${total} sin leer` : undefined}>
+      <PetlyIcon name="message" />
+      Mensajes {total > 0 && <span className="shelter-quick__count" aria-hidden="true">{total > 99 ? '99+' : total}</span>}
+    </Link>
+  );
 
   return (
     <Link className="mensajes-flotante" to={`/${espacio}/mensajes`}

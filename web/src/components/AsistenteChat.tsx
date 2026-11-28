@@ -4,6 +4,7 @@ import { getSession, subscribe } from '../services/session';
 import { errorMessage, json, spring } from '../services/http';
 import { useDialogFocus } from '../services/useDialogFocus';
 import AsistenteRespuesta from './AsistenteRespuesta';
+import PetlyIcon from './PetlyIcon';
 import '../styles/asistente-chat.css';
 
 type Message = { role: 'user' | 'model'; text: string };
@@ -24,12 +25,12 @@ const suggestions = {
 };
 
 /** A new session mounts a new conversation; transcripts never leave memory except to answer. */
-export default function AsistenteChat() {
+export default function AsistenteChat({ inline = false }: { inline?: boolean }) {
   const session = useSyncExternalStore(subscribe, getSession);
   if (!session || !['ADOPTANTE', 'ALBERGUE'].includes(session.identity.rol)) return null;
-  return <Conversation key={session.token} shelter={session.identity.rol === 'ALBERGUE'} />;
+  return <Conversation key={session.token} shelter={session.identity.rol === 'ALBERGUE'} inline={inline} />;
 }
-function Conversation({ shelter }: { shelter: boolean }) {
+function Conversation({ shelter, inline }: { shelter: boolean; inline: boolean }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
@@ -113,13 +114,14 @@ function Conversation({ shelter }: { shelter: boolean }) {
   return (
     <>
       <button
-        className="petly-chat-launcher"
+        className={inline ? 'shelter-agenda__assistant' : 'petly-chat-launcher'}
+        type="button"
         aria-label="Abrir asistente Petly"
         aria-expanded={open}
         aria-controls="petly-chat"
         onClick={() => setOpen(true)}
       >
-        <img src={avatar} alt="" />
+        {inline ? <PetlyIcon name="sparkle" /> : <img src={avatar} alt="" />}
       </button>
       {open && (
         <div className="petly-chat-backdrop">

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { django, json, errorMessage } from '../../../../services/http';
 import Feedback from '../../../../components/Feedback';
 
@@ -31,7 +31,7 @@ export default function NecesidadesPage({ gestionar = false }: { gestionar?: boo
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const [needsResponse, donationsResponse] = await Promise.all([
         django<Necesidad[] | { results: Necesidad[] }>('/api/necesidades/'),
@@ -41,8 +41,8 @@ export default function NecesidadesPage({ gestionar = false }: { gestionar?: boo
       setDonations(Array.isArray(donationsResponse) ? donationsResponse : donationsResponse.results);
       setError('');
     } catch (e) { setError(errorMessage(e)); }
-  }
-  useEffect(() => { void load(); }, [gestionar]);
+  }, [gestionar]);
+  useEffect(() => { void load(); }, [load]);
 
   async function saveNeed(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(''); setSuccess('');
@@ -76,31 +76,37 @@ export default function NecesidadesPage({ gestionar = false }: { gestionar?: boo
     <Feedback error={error} success={success} />
     <button type="button" disabled={busy} onClick={() => void load()}>Actualizar</button>
     {gestionar && <>
-      <form onSubmit={saveNeed}>
+      <form className="shelter-form" id="publicar-necesidad" onSubmit={event => void saveNeed(event)}>
         <h2>{editing ? 'Editar necesidad' : 'Publicar necesidad'}</h2>
         <fieldset disabled={busy}>
-          <label>Título<input required maxLength={150} value={draft.titulo} onChange={e => setDraft({ ...draft, titulo: e.target.value })} /></label>
-          <label>Descripción<textarea maxLength={2000} value={draft.descripcion} onChange={e => setDraft({ ...draft, descripcion: e.target.value })} /></label>
-          <label>Cantidad objetivo<input required type="number" min="0.01" step="0.01" value={draft.cantidad_objetivo} onChange={e => setDraft({ ...draft, cantidad_objetivo: e.target.value })} /></label>
-          <label>Unidad<input required maxLength={40} placeholder="kg, unidades, soles…" value={draft.unidad} onChange={e => setDraft({ ...draft, unidad: e.target.value })} /></label>
-          <button>{editing ? 'Guardar cambios' : 'Publicar necesidad'}</button>
-          {editing && <button type="button" onClick={() => { setEditing(null); setDraft(emptyNeed); }}>Cancelar edición</button>}
+          <div className="shelter-form__grid">
+            <label className="shelter-form__wide">Título<input required maxLength={150} value={draft.titulo} onChange={e => setDraft({ ...draft, titulo: e.target.value })} /></label>
+            <label className="shelter-form__wide">Descripción<textarea maxLength={2000} value={draft.descripcion} onChange={e => setDraft({ ...draft, descripcion: e.target.value })} /></label>
+            <label>Cantidad objetivo<input required type="number" min="0.01" step="0.01" value={draft.cantidad_objetivo} onChange={e => setDraft({ ...draft, cantidad_objetivo: e.target.value })} /></label>
+            <label>Unidad<input required maxLength={40} placeholder="kg, unidades, soles…" value={draft.unidad} onChange={e => setDraft({ ...draft, unidad: e.target.value })} /></label>
+          </div>
+          <div className="actions shelter-form__actions">
+            <button>{editing ? 'Guardar cambios' : 'Publicar necesidad'}</button>
+            {editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setDraft(emptyNeed); }}>Cancelar edición</button>}
+          </div>
         </fieldset>
       </form>
-      <form onSubmit={saveDonation}>
+      <form className="shelter-form" onSubmit={event => void saveDonation(event)}>
         <h2>Registrar aporte recibido</h2>
         <p className="muted">Registro interno del albergue. No incluye ni publica nombre, correo o teléfono del donante.</p>
         <fieldset disabled={busy}>
-          <label>Necesidad relacionada<select value={donation.necesidad} onChange={e => {
-            const need = needs.find(n => n.id === Number(e.target.value));
-            setDonation({ ...donation, necesidad: e.target.value, unidad: need?.unidad ?? donation.unidad });
-          }}><option value="">Aporte general</option>{needs.filter(n => n.estado === 'ABIERTA').map(n => <option key={n.id} value={n.id}>{n.titulo}</option>)}</select></label>
-          <label>Tipo<select value={donation.tipo} onChange={e => setDonation({ ...donation, tipo: e.target.value })}><option value="DINERO">Dinero</option><option value="INSUMO">Insumo</option><option value="SERVICIO">Servicio</option><option value="OTRO">Otro</option></select></label>
-          <label>Descripción<input required maxLength={200} value={donation.descripcion} onChange={e => setDonation({ ...donation, descripcion: e.target.value })} /></label>
-          <label>Cantidad<input required type="number" min="0.01" step="0.01" value={donation.cantidad} onChange={e => setDonation({ ...donation, cantidad: e.target.value })} /></label>
-          <label>Unidad<input required maxLength={40} value={donation.unidad} onChange={e => setDonation({ ...donation, unidad: e.target.value })} /></label>
-          <label>Fecha<input required type="date" value={donation.fecha} onChange={e => setDonation({ ...donation, fecha: e.target.value })} /></label>
-          <button>Registrar aporte</button>
+          <div className="shelter-form__grid">
+            <label>Necesidad relacionada<select value={donation.necesidad} onChange={e => {
+              const need = needs.find(n => n.id === Number(e.target.value));
+              setDonation({ ...donation, necesidad: e.target.value, unidad: need?.unidad ?? donation.unidad });
+            }}><option value="">Aporte general</option>{needs.filter(n => n.estado === 'ABIERTA').map(n => <option key={n.id} value={n.id}>{n.titulo}</option>)}</select></label>
+            <label>Tipo<select value={donation.tipo} onChange={e => setDonation({ ...donation, tipo: e.target.value })}><option value="DINERO">Dinero</option><option value="INSUMO">Insumo</option><option value="SERVICIO">Servicio</option><option value="OTRO">Otro</option></select></label>
+            <label>Descripción<input required maxLength={200} value={donation.descripcion} onChange={e => setDonation({ ...donation, descripcion: e.target.value })} /></label>
+            <label>Cantidad<input required type="number" min="0.01" step="0.01" value={donation.cantidad} onChange={e => setDonation({ ...donation, cantidad: e.target.value })} /></label>
+            <label>Unidad<input required maxLength={40} value={donation.unidad} onChange={e => setDonation({ ...donation, unidad: e.target.value })} /></label>
+            <label>Fecha<input required type="date" value={donation.fecha} onChange={e => setDonation({ ...donation, fecha: e.target.value })} /></label>
+          </div>
+          <div className="actions shelter-form__actions"><button>Registrar aporte</button></div>
         </fieldset>
       </form>
     </>}

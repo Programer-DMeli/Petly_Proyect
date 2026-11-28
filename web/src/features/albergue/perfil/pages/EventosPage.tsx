@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { django, json, errorMessage } from '../../../../services/http';
 import Feedback from '../../../../components/Feedback';
 type Evento = {
@@ -36,24 +37,39 @@ const fecha = (v: string) =>
   }).format(new Date(v));
 const local = (v: string) => new Date(Date.parse(v) - 5 * 3600000).toISOString().slice(0, 16);
 export default function EventosPage({ gestionar = false }: { gestionar?: boolean }) {
+  const { hash } = useLocation();
+  const eventId = gestionar && /^#evento-[1-9]\d*$/.test(hash) ? Number(hash.slice(8)) : null;
   const [rows, setRows] = useState<Evento[]>([]),
     [draft, setDraft] = useState<Draft>(empty),
     [editing, setEditing] = useState<number | null>(null),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(''),
     [busy, setBusy] = useState(false);
-  async function load() {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await django<Evento[] | { results: Evento[] }>('/api/eventos/');
-      setRows(Array.isArray(response) ? response : response.results);
-      setError('');
+      const response = await django<Evento[] | { results: Evento[] }>('/api/eventos/', { signal });
+      const items = Array.isArray(response) ? response : response.results;
+      if (signal?.aborted) return;
+      setRows(items);
+      if (eventId && !items.some(item => item.id === eventId)) {
+        const event = await django<Evento>(`/api/eventos/${eventId}/`, { signal });
+        if (!signal?.aborted) setRows([event, ...items]);
+      }
+      if (!signal?.aborted) setError('');
     } catch (e) {
-      setError(errorMessage(e));
+      if (!signal?.aborted) setError(errorMessage(e));
     }
-  }
+  }, [eventId]);
   useEffect(() => {
-    void load();
-  }, []);
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+  useEffect(() => {
+    if (eventId) {
+      document.getElementById(`evento-${eventId}`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [eventId, rows]);
   async function save() {
     setBusy(true);
     setError('');
@@ -83,6 +99,8 @@ export default function EventosPage({ gestionar = false }: { gestionar?: boolean
       </button>
       {gestionar && (
         <form
+          id="publicar-evento"
+          className="shelter-form"
           onSubmit={e => {
             e.preventDefault();
             void save();
@@ -90,78 +108,83 @@ export default function EventosPage({ gestionar = false }: { gestionar?: boolean
         >
           <h2>{editing ? 'Editar evento' : 'Publicar evento'}</h2>
           <fieldset disabled={busy}>
-            <label>
-              Título del evento
-              <input
-                required
-                maxLength={150}
-                value={draft.titulo}
-                onChange={e => setDraft({ ...draft, titulo: e.target.value })}
-              />
-            </label>
-            <label>
-              Descripción del evento
-              <textarea
-                required
-                maxLength={3000}
-                value={draft.descripcion}
-                onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-              />
-            </label>
-            <label>
-              Inicio del evento
-              <input
-                required
-                type="datetime-local"
-                value={draft.inicio}
-                onChange={e => setDraft({ ...draft, inicio: e.target.value })}
-              />
-            </label>
-            <label>
-              Fin del evento
-              <input
-                required
-                type="datetime-local"
-                value={draft.fin}
-                onChange={e => setDraft({ ...draft, fin: e.target.value })}
-              />
-            </label>
-            <label>
-              Ubicación del evento
-              <input
-                required
-                maxLength={255}
-                value={draft.ubicacion}
-                onChange={e => setDraft({ ...draft, ubicacion: e.target.value })}
-              />
-            </label>
-            <label>
-              Contacto público del evento
-              <input
-                required
-                maxLength={150}
-                value={draft.contacto_publico}
-                onChange={e => setDraft({ ...draft, contacto_publico: e.target.value })}
-              />
-            </label>
-            <button>{editing ? 'Guardar evento' : 'Publicar evento'}</button>
-            {editing && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(null);
-                  setDraft(empty);
-                }}
-              >
-                Descartar edición
-              </button>
-            )}
+            <div className="shelter-form__grid">
+              <label className="shelter-form__wide">
+                Título del evento
+                <input
+                  required
+                  maxLength={150}
+                  value={draft.titulo}
+                  onChange={e => setDraft({ ...draft, titulo: e.target.value })}
+                />
+              </label>
+              <label className="shelter-form__wide">
+                Descripción del evento
+                <textarea
+                  required
+                  maxLength={3000}
+                  value={draft.descripcion}
+                  onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
+                />
+              </label>
+              <label>
+                Inicio del evento
+                <input
+                  required
+                  type="datetime-local"
+                  value={draft.inicio}
+                  onChange={e => setDraft({ ...draft, inicio: e.target.value })}
+                />
+              </label>
+              <label>
+                Fin del evento
+                <input
+                  required
+                  type="datetime-local"
+                  value={draft.fin}
+                  onChange={e => setDraft({ ...draft, fin: e.target.value })}
+                />
+              </label>
+              <label>
+                Ubicación del evento
+                <input
+                  required
+                  maxLength={255}
+                  value={draft.ubicacion}
+                  onChange={e => setDraft({ ...draft, ubicacion: e.target.value })}
+                />
+              </label>
+              <label>
+                Contacto público del evento
+                <input
+                  required
+                  maxLength={150}
+                  value={draft.contacto_publico}
+                  onChange={e => setDraft({ ...draft, contacto_publico: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="actions shelter-form__actions">
+              <button>{editing ? 'Guardar evento' : 'Publicar evento'}</button>
+              {editing && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setEditing(null);
+                    setDraft(empty);
+                  }}
+                >
+                  Descartar edición
+                </button>
+              )}
+            </div>
           </fieldset>
         </form>
       )}
       {!rows.length && <p>No hay próximos eventos.</p>}
       {rows.map(v => (
-        <article className="card" key={v.id}>
+        <article className="card" id={`evento-${v.id}`} key={v.id}>
           <h2>{v.titulo}</h2>
           <strong>{v.cancelado ? 'CANCELADO' : 'PROGRAMADO'}</strong>
           <p>{v.descripcion}</p>
@@ -192,7 +215,7 @@ export default function EventosPage({ gestionar = false }: { gestionar?: boolean
                     method: 'PATCH',
                     body: json({ cancelado: true }),
                   })
-                    .then(load)
+                    .then(() => load())
                     .catch(e => setError(errorMessage(e)))
                     .finally(() => setBusy(false));
                 }}

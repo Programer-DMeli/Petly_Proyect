@@ -41,6 +41,7 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   const areaRow = shelter.locator('article.list-row').filter({has: shelter.getByRole('heading', {name:area,exact:true})});
   // Albergue autentica en Spring y guarda datos institucionales/mascotas en Django.
   await login(shelter, 'ALBERGUE');
+  await shelter.getByRole('link', { name: 'Mi albergue', exact: true }).click();
   await shelter.getByLabel('Nombre del albergue', { exact: true }).fill(refuge);
   await shelter.getByLabel('Dirección', { exact: true }).fill('Lima, Perú');
   await shelter.getByLabel('Capacidad máxima', { exact: true }).fill('30');
@@ -49,6 +50,7 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   if (await createShelter.count()) await createShelter.click();
   else await shelter.getByRole('button', { name: 'Actualizar albergue', exact: true }).click();
   await expect(shelter.getByText('Información del albergue guardada.')).toBeVisible();
+  await shelter.getByRole('button', { name: 'Siguiente: Infraestructura' }).click();
   await shelter.getByLabel('Nombre del área').fill(area);
   await shelter.getByLabel('Capacidad del área').fill('10');
   await shelter.getByRole('button', { name: 'Agregar área' }).click();
@@ -59,6 +61,7 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   await shelter.getByLabel('Capacidad del área').fill('12');
   await shelter.getByRole('button', { name: 'Actualizar área', exact: true }).click();
   await expect(areaRow.getByText('PATIO · 12 · Activa')).toBeVisible();
+  await shelter.getByRole('button', { name: 'Siguiente: Mascotas' }).click();
   await shelter.getByLabel('Nombre de la mascota').fill(pet);
   await shelter.getByLabel('Edad: años', { exact: true }).fill('2');
   await shelter.getByLabel('Edad: meses adicionales').fill('3');
@@ -106,6 +109,7 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   await consentRow.getByRole('button', { name: 'Autorizar', exact: true }).click();
   await adopt.getByRole('button', { name: 'Sí, autorizo compartir' }).click();
   await expect(consentRow.getByRole('button', { name: 'Revocar' })).toBeVisible();
+  await shelter.getByRole('button', { name: 'Siguiente: Perfiles autorizados' }).click();
   await shelter.getByRole('button', { name: 'Actualizar autorizaciones' }).click();
   await shelter.getByRole('button', { name: 'Consultar perfil' }).click();
   await expect(shelter.getByText('Departamento', { exact: true })).toBeVisible();
@@ -119,6 +123,7 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   await expect(admin.getByText('Responsable de prueba', { exact: true })).toBeVisible();
   await admin.getByRole('link', { name: 'Albergues', exact: true }).click();
   // Corrección manual de estados y reflejo en catálogo web.
+  await shelter.getByRole('button', { name: 'Anterior', exact: true }).click();
   shelter.on('dialog', dialog => dialog.accept());
   await petRow.getByRole('button', { name: 'Cambiar a ADOPTADO', exact: true }).click();
   await expect(shelter.getByText('Disponibilidad actualizada.')).toBeVisible();

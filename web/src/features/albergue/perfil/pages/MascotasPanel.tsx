@@ -336,7 +336,7 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
     <section className="card">
       <h2>Mascotas de mi albergue</h2>
       <Feedback error={error} success={success} />
-      <form className="pet-edit-form"
+      <form className="pet-edit-form" id="registrar-mascota"
         onSubmit={e => {
           e.preventDefault();
           void save();

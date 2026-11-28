@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { logoutSession, type Session } from '../services/session';
 import NotificacionesMenu from './NotificacionesMenu';
+import PetlyIcon, { type PetlyIconName } from './PetlyIcon';
+import { getShelterSection, isShelterHome } from '../features/albergue/perfil/shelterHomeRoute';
 
 type Item = { label: string; to: string; description: string };
 type Group = { label: string; items: Item[] };
@@ -89,11 +91,6 @@ const groups: Record<string, Group[]> = {
       label: 'Mi albergue',
       items: [
         {
-          label: 'Respuestas del chatbot',
-          to: '/albergue/respuestas-chatbot',
-          description: 'Configura respuestas para preguntas frecuentes sobre tu albergue.',
-        },
-        {
           label: 'Datos del albergue',
           to: '/albergue?seccion=datos',
           description: 'Información institucional y contacto.',
@@ -102,6 +99,11 @@ const groups: Record<string, Group[]> = {
           label: 'Infraestructura',
           to: '/albergue?seccion=infraestructura',
           description: 'Organiza tus áreas y capacidad.',
+        },
+        {
+          label: 'Respuestas del chatbot',
+          to: '/albergue/respuestas-chatbot',
+          description: 'Configura respuestas para preguntas frecuentes sobre tu albergue.',
         },
       ],
     },
@@ -205,7 +207,27 @@ const labels: Record<string, string> = {
   ALBERGUE: 'Espacio del albergue',
   ADMIN: 'Administración',
 };
-export default function WorkspaceHeader({ session }: { session: Session }) {
+const shelterIcons: Record<string, PetlyIconName> = {
+  '/albergue?seccion=datos': 'file',
+  '/albergue?seccion=infraestructura': 'building',
+  '/albergue/respuestas-chatbot': 'sparkle',
+  '/albergue/mascotas': 'paw',
+  '/albergue/solicitudes': 'file',
+  '/albergue/mensajes': 'message',
+  '/albergue?seccion=perfiles': 'shield',
+  '/albergue/seguimientos': 'calendar',
+  '/albergue/casos-exito': 'heart',
+  '/albergue/resenas': 'star',
+  '/albergue/testimonios': 'heart',
+  '/albergue/eventos': 'calendar',
+  '/albergue/necesidades': 'gift',
+};
+const shelterLabels: Record<string, string> = {
+  '/albergue/seguimientos': 'Seguimiento posadopción',
+  '/albergue/eventos': 'Eventos de adopción',
+};
+
+export default function WorkspaceHeader({ session, shelterWorkspace = false }: { session: Session; shelterWorkspace?: boolean }) {
   const [logoutError, setLogoutError] = useState('');
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -221,7 +243,7 @@ export default function WorkspaceHeader({ session }: { session: Session }) {
       : role === 'ALBERGUE'
         ? '/albergue'
         : '/adoptante/catalogo';
-  useEffect(() => {
+  useLayoutEffect(() => {
     setOpen(null);
     setMobile(false);
   }, [location.key]);
@@ -253,6 +275,21 @@ export default function WorkspaceHeader({ session }: { session: Session }) {
   function toggle(name: string, button: HTMLButtonElement) {
     trigger.current = button;
     setOpen(current => (current === name ? null : name));
+    if (shelterWorkspace) setMobile(false);
+  }
+  function isShelterItemCurrent(to: string) {
+    const [path, query] = to.split('?');
+    const current = location.pathname.toLowerCase().replace(/\/+$/, '');
+    if (query) return current === home && location.search !== '' &&
+      new URLSearchParams(location.search).has('seccion') &&
+      getShelterSection(location.search) === new URLSearchParams(query).get('seccion');
+    return current === path || current.startsWith(`${path}/`) ||
+      (to === '/albergue/mascotas' && current === home && getShelterSection(location.search) === 'mascotas');
+  }
+  function closeShelterMenu(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!mobile || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    setMobile(false);
+    document.getElementById('contenido-principal')?.focus({ preventScroll: true });
   }
   return (
     <header
@@ -267,13 +304,19 @@ export default function WorkspaceHeader({ session }: { session: Session }) {
     >
       <div className="workspace-header__inner">
         <Link to={home} className="workspace-brand" aria-label="Petly, ir al inicio">
-          <img src="/images/petly-logo.png" alt="Petly" />
+          {shelterWorkspace ? (
+            <strong className="shelter-brand">
+              <PetlyIcon name="paw" /> Petly
+            </strong>
+          ) : (
+            <img src="/images/petly-logo.png" alt="Petly" />
+          )}
           <span>{labels[role]}</span>
         </Link>
         <button
           type="button"
           className="workspace-mobile-toggle"
-          aria-label="Abrir menú de navegación"
+          aria-label={shelterWorkspace && mobile ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
           aria-expanded={mobile}
           aria-controls="workspace-navigation"
           onClick={event => {
@@ -284,95 +327,121 @@ export default function WorkspaceHeader({ session }: { session: Session }) {
         >
           <span aria-hidden="true">☰</span> Menú
         </button>
-        <nav
-          id="workspace-navigation"
-          className={`workspace-nav${mobile ? ' is-open' : ''}`}
-          aria-label="Navegación principal"
-        >
-          <NavLink end to={home} className="workspace-nav__home">
-            {role === 'ADOPTANTE' ? 'Explorar mascotas' : 'Inicio'}
-          </NavLink>
-          {groups[role]?.map((group, index) => (
-            <div className="workspace-dropdown" key={group.label}>
-              <button
-                type="button"
-                className={`workspace-nav__trigger${group.items.some(item => location.pathname + location.search === item.to) ? ' is-current' : ''}`}
-                aria-expanded={open === group.label}
-                aria-controls={`workspace-group-${index}`}
-                onClick={event => toggle(group.label, event.currentTarget)}
-                onKeyDown={event => {
-                  if (event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    trigger.current = event.currentTarget;
-                    setOpen(group.label);
-                    requestAnimationFrame(() =>
-                      document
-                        .querySelector<HTMLAnchorElement>(`#workspace-group-${index} a`)
-                        ?.focus()
-                    );
-                  }
-                }}
-              >
-                {group.label}
-                <span className="nav-chevron" aria-hidden="true" />
-              </button>
-              {open === group.label && (
-                <div id={`workspace-group-${index}`} className="workspace-menu">
-                  <p>{group.label}</p>
-                  {group.items.map(item => (
-                    <NavLink key={item.to} to={item.to}>
-                      <strong>{item.label}</strong>
-                      <span>{item.description}</span>
-                    </NavLink>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </nav>
-        {(role === 'ADOPTANTE' || role === 'ALBERGUE') && (
-          <NotificacionesMenu
-            role={role}
-            open={open === 'avisos'}
-            onToggle={button => toggle('avisos', button)}
-          />
-        )}
-        <div className="workspace-account workspace-dropdown">
-          <button
-            type="button"
-            className="workspace-account__trigger"
-            aria-label="Abrir menú de usuario"
-            aria-expanded={open === 'cuenta'}
-            aria-controls="workspace-account-menu"
-            onClick={event => toggle('cuenta', event.currentTarget)}
+        {shelterWorkspace ? (
+          <nav id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
+            aria-label="Navegación del albergue">
+            <Link to={home} aria-current={isShelterHome(location.pathname, location.search) ? 'page' : undefined}
+              onClick={closeShelterMenu}>
+              <PetlyIcon name="home" /> Inicio
+            </Link>
+            {groups['ALBERGUE'].map(group => (
+              <div className="shelter-sidebar__group" key={group.label}>
+                <p>{group.label}</p>
+                {group.items.map(item => (
+                  <Link key={item.to} to={item.to}
+                    aria-current={isShelterItemCurrent(item.to) ? 'page' : undefined}
+                    onClick={closeShelterMenu}>
+                    <PetlyIcon name={shelterIcons[item.to] ?? 'file'} />
+                    {shelterLabels[item.to] ?? item.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+        ) : (
+          <nav
+            id="workspace-navigation"
+            className={`workspace-nav${mobile ? ' is-open' : ''}`}
+            aria-label="Navegación principal"
           >
-            <span className="workspace-avatar" aria-hidden="true">
-              {session.identity.correo.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="workspace-account__label">Mi cuenta</span>
-            <span className="nav-chevron" aria-hidden="true" />
-          </button>
-          {open === 'cuenta' && (
-            <div id="workspace-account-menu" className="workspace-menu workspace-menu--account">
-              <p>Sesión iniciada como</p>
-              <strong className="workspace-account__email">{session.identity.correo}</strong>
-              <span className="badge">{labels[role]}</span>
-              <button
-                type="button"
-                disabled={logoutBusy}
-                onClick={() => {
-                  setLogoutBusy(true);
-                  setLogoutError('');
-                  void logoutSession().then(() => navigate('/acceso'))
-                    .catch(() => setLogoutError('No se pudo cerrar la sesión. Intenta nuevamente.'))
-                    .finally(() => setLogoutBusy(false));
-                }}
-              >
-                Cerrar sesión <span aria-hidden="true">↗</span>
-              </button>
-              {logoutError && <p role="alert">{logoutError}</p>}
-            </div>
+            <NavLink end to={home} className="workspace-nav__home">
+              {role === 'ADOPTANTE' ? 'Explorar mascotas' : 'Inicio'}
+            </NavLink>
+            {groups[role]?.map((group, index) => (
+              <div className="workspace-dropdown" key={group.label}>
+                <button
+                  type="button"
+                  className={`workspace-nav__trigger${group.items.some(item => location.pathname + location.search === item.to) ? ' is-current' : ''}`}
+                  aria-expanded={open === group.label}
+                  aria-controls={`workspace-group-${index}`}
+                  onClick={event => toggle(group.label, event.currentTarget)}
+                  onKeyDown={event => {
+                    if (event.key === 'ArrowDown') {
+                      event.preventDefault();
+                      trigger.current = event.currentTarget;
+                      setOpen(group.label);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLAnchorElement>(`#workspace-group-${index} a`)
+                          ?.focus()
+                      );
+                    }
+                  }}
+                >
+                  {group.label}
+                  <span className="nav-chevron" aria-hidden="true" />
+                </button>
+                {open === group.label && (
+                  <div id={`workspace-group-${index}`} className="workspace-menu">
+                    <p>{group.label}</p>
+                    {group.items.map(item => (
+                      <NavLink key={item.to} to={item.to}>
+                        <strong>{item.label}</strong>
+                        <span>{item.description}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </nav>
+        )}
+        <div className="workspace-header__tools">
+          {(role === 'ADOPTANTE' || role === 'ALBERGUE') && (
+            <NotificacionesMenu
+              role={role}
+              open={open === 'avisos'}
+              onToggle={button => toggle('avisos', button)}
+              compact={shelterWorkspace}
+            />
           )}
+          <div className="workspace-account workspace-dropdown">
+            <button
+              type="button"
+              className="workspace-account__trigger"
+              aria-label="Abrir menú de usuario"
+              aria-expanded={open === 'cuenta'}
+              aria-controls="workspace-account-menu"
+              onClick={event => toggle('cuenta', event.currentTarget)}
+            >
+              <span className="workspace-avatar" aria-hidden="true">
+                {session.identity.correo.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="workspace-account__label">Mi cuenta</span>
+              <span className="nav-chevron" aria-hidden="true" />
+            </button>
+            {open === 'cuenta' && (
+              <div id="workspace-account-menu" className="workspace-menu workspace-menu--account">
+                <p>Sesión iniciada como</p>
+                <strong className="workspace-account__email">{session.identity.correo}</strong>
+                <span className="badge">{labels[role]}</span>
+                <button
+                  type="button"
+                  disabled={logoutBusy}
+                  onClick={() => {
+                    setLogoutBusy(true);
+                    setLogoutError('');
+                    void logoutSession().then(() => navigate('/acceso'))
+                      .catch(() => setLogoutError('No se pudo cerrar la sesión. Intenta nuevamente.'))
+                      .finally(() => setLogoutBusy(false));
+                  }}
+                >
+                  Cerrar sesión <span aria-hidden="true">↗</span>
+                </button>
+                {logoutError && <p role="alert">{logoutError}</p>}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>
