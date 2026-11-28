@@ -158,8 +158,7 @@ test('cada solicitud abre su propio chat y el albergue ve el contexto', async ({
   try {
     const conversaciones = new Set();
     for (const caso of casos) {
-      await adoptante.getByRole('button', { name: 'Mi adopción', exact: true }).click();
-      await adoptante.getByRole('link', { name: /Mis solicitudes/ }).click();
+      await adoptante.getByRole('navigation', { name: 'Navegación del adoptante' }).getByRole('link', { name: 'Mis solicitudes' }).click();
       const solicitud = adoptante.locator('article').filter({ has: adoptante.getByRole('heading', { name: caso.nombre, exact: true }) });
       await solicitud.getByRole('link', { name: 'Abrir chat con el albergue' }).click();
       await expect(adoptante).toHaveURL(new RegExp(`/adoptante/mensajes/\\d+\\?mascota=${caso.mascota}&solicitud=${caso.id}$`));

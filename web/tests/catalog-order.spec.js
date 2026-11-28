@@ -471,8 +471,7 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
   await expect(page.getByText('Catálogo temporalmente ocupado')).toHaveCount(0);
   await expect.poll(() => searches).toBe(initialSearches + 3);
 
-  await page.getByRole('button', { name: 'Mi perfil', exact: true }).click();
-  await page.getByRole('link', { name: /^Mi cuestionario/ }).click();
+  await page.getByRole('navigation', { name: 'Navegación del adoptante' }).getByRole('link', { name: 'Mi cuestionario' }).click();
   await page.getByRole('textbox', { name: 'Describe tu vivienda' }).fill('Departamento');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.getByText('Borrador guardado. Puedes continuar después.')).toBeVisible();

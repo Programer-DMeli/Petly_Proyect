@@ -14,16 +14,13 @@ async function login(page,role) {
  return (await result.json()).token;
 }
 async function nav(page,path) {
- const target=page.locator(`a[href="${path}"]`).filter({visible:true}).first();
- if(!await target.isVisible()) {
-  const mobile=page.getByRole('button',{name:'Abrir menú de navegación',exact:true});
-  if(await mobile.isVisible() && await mobile.getAttribute('aria-expanded')==='false')await mobile.click();
-  if(!await target.isVisible()) {
-   const group=path.startsWith('/albergue') ? (path.endsWith('/eventos')?'Comunidad':'Adopciones') : (path.endsWith('/disponibilidad')?'Mi perfil':'Mi adopción');
-   await page.getByRole('button',{name:group,exact:true}).click();
-  }
- }
- await target.click();await expect(page).toHaveURL(path);
+ const navigation = page.getByRole('navigation', {
+  name: path.startsWith('/albergue') ? 'Navegación del albergue' : 'Navegación del adoptante',
+ });
+ const mobile = page.getByRole('button', { name: 'Abrir menú de navegación', exact: true });
+ if (await mobile.isVisible()) await mobile.click();
+ await navigation.locator(`a[href="${path}"]`).click();
+ await expect(page).toHaveURL(path);
 }
 
 test('Sprint 2 real: favoritos, disponibilidad, fotos privadas, eventos y afiche',async({browser})=>{

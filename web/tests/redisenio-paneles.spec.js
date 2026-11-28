@@ -47,7 +47,7 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
     const send = (json, status = 200) => route.fulfill({ status, json });
     if (!['GET', 'OPTIONS'].includes(method)) writes.push({ path, method });
     if (path === '/api/auth/refresh') return sidebarCounts && signedIn
-      ? send({ token: 'token-ui-test', expiresIn: 3600, user: { id: '7', correo: 'albergue@example.test', rol: role } })
+      ? send({ token: 'token-ui-test', expiresIn: 3600, user: { id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role } })
       : send({ error: 'Sin sesión' }, 401);
     if (path === '/api/auth/login') {
       signedIn = true;
@@ -60,6 +60,12 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
     if (path === '/api/albergue/alertas-compatibilidad') return send({ results: [], no_leidas: 0 });
     if (path === '/api/mensajeria/conversaciones/no-leidos/') return send({ no_leidos: sidebarCounts ? 3 : 0 });
     if (path === '/api/mensajeria/conversaciones/') return send([]);
+    if (path === '/api/mensajeria/conversaciones/1/') return send({
+      conversacion: { id: 1, nombre_contacto: shelter.nombre, mascota: 'Luna', solicitud_id: 1,
+        no_leidos: 0, promedio_respuesta_horas: null, puede_enviar: true },
+      mensajes: [],
+    });
+    if (path === '/api/mensajeria/conversaciones/1/mensajes/') return send({ mensajes: [], leidos_hasta_id: null });
     if (path === '/api/mensajeria/bienvenida/') return send({ texto: '' });
     if (path === '/api/albergues/respuestas-chatbot/') {
       if (method === 'POST') {
@@ -80,6 +86,8 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
       }
       return send(paged(rows));
     }
+    if (path === '/api/acceso/notificaciones/criterios/') return send({ activo: false, especie: '', tamanio: '', temperamento: '', edad_min_meses: null, edad_max_meses: null });
+    if (path === '/api/notificaciones/preferencias') return send({ email: true, whatsapp: false, push: false });
     if (path === '/api/configuracion/limite-imagen') return send({ maxImagenMb: 5 });
     if (path === '/api/asistente/cuestionario/guia') return send([]);
     if (path === '/api/asistente/preguntas-frecuentes') return send([]);
@@ -142,6 +150,7 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
     if (path === '/api/contratos/casos-exito/pendientes/' && sidebarCounts) {
       return send(paged(stories.slice(0, 2).map(story => ({ ...story, fotos: [] }))));
     }
+    if (path === '/api/contratos/casos-exito/adopciones-disponibles/') return send([]);
     if (path.startsWith('/api/contratos/')) return send(paged([]));
     if (path.startsWith('/api/acceso/verificaciones-kyc/')) return send(paged([]));
     if (path === '/api/eventos/') { if (method === 'POST') { events.push({ ...body(), id: events.length + 1, albergue_nombre: shelter.nombre }); return send(events.at(-1), 201); } return send(paged(events)); }
@@ -158,6 +167,12 @@ async function login(page, role) {
 async function menu(page, group) {
   if (await page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }).isVisible()) await page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }).click();
   await page.getByRole('button', { name: group, exact: true }).click();
+}
+const adopterNav = page => page.getByRole('navigation', { name: 'Navegación del adoptante', includeHidden: true });
+async function adopterLink(page, name) {
+  const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+  if (await toggle.isVisible()) await toggle.click();
+  await adopterNav(page).getByRole('link', { name, exact: true }).click();
 }
 const shelterNav = page => page.getByRole('navigation', { name: 'Navegación del albergue', includeHidden: true });
 async function openShelterMenu(page) {
@@ -179,11 +194,7 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
   test(`${role} · ${size.name}: navegación, funciones y teclado`, async ({ page }, testInfo) => {
     await page.setViewportSize(size); const state = await mockApis(page, role); const errors = [];
     page.on('pageerror', e => errors.push(e.message)); await login(page, role); await fits(page);
-    if (role === 'ALBERGUE') {
-      await page.screenshot({ path: testInfo.outputPath('albergue.png'), fullPage: true });
-    } else {
-      await page.screenshot({ path: `output/redisenio/${role.toLowerCase()}-${size.name}.png`, fullPage: true });
-    }
+    await page.screenshot({ path: testInfo.outputPath(`${role.toLowerCase()}-${size.name}.png`), fullPage: true });
     if (role === 'ADOPTANTE') {
       const hero = page.getByRole('region', { name: 'Un hogar cambia su mundo. Y también el tuyo.' });
       await expect(hero).toBeVisible();
@@ -205,16 +216,15 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await expect(dogs.getByText('8 mascotas encontradas')).toBeVisible();
       const heart = dogs.getByRole('button', { name: 'Guardar Luna en favoritos', exact: true }); await expect(heart).toBeEnabled(); await heart.click();
       await expect(dogs.getByRole('button', { name: 'Quitar Luna de favoritos', exact: true })).toHaveAttribute('aria-pressed', 'true');
-      await menu(page, 'Mi adopción'); await page.getByRole('link', { name: 'Favoritos Los compañeros que te robaron el corazón.', exact: true }).click();
+      await adopterLink(page, 'Favoritos');
       await expect(page.getByRole('heading', { name: 'Luna', exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Quitar Luna de favoritos', exact: true }).click(); await expect(page.getByText(/Aún no tienes favoritos/)).toBeVisible();
-      await menu(page, 'Mi perfil'); await page.getByRole('link', { name: /^Mi cuestionario/ }).click();
+      await adopterLink(page, 'Mi cuestionario');
       await page.getByRole('button', { name: 'Revisar mis respuestas' }).click();
       await page.getByRole('textbox', { name: 'Describe tu vivienda' }).fill('Departamento'); await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click(); await expect(page.getByText('Borrador guardado. Puedes continuar después.', { exact: true })).toBeVisible();
-      await menu(page, 'Mi perfil'); await page.getByRole('link', { name: /^Disponibilidad/ }).click(); await expect(page.getByRole('heading', { name: 'Disponibilidad semanal', exact: true })).toBeVisible();
+      await adopterLink(page, 'Disponibilidad'); await expect(page.getByRole('heading', { name: 'Disponibilidad semanal', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Agregar mi primer horario' }).click();
       await page.getByRole('button', { name: 'Guardar franja', exact: true }).click(); await expect(page.getByText(/Franja del Lunes .* agregada correctamente./)).toBeVisible(); await fits(page);
-      await menu(page, 'Mi perfil');
-      await page.getByRole('link', { name: /^Autorizaciones/ }).click();
+      await adopterLink(page, 'Autorizaciones');
       const revoke = page.getByRole('button', { name: 'Quitar acceso a Refugio Esperanza' });
       await revoke.click();
       const allow = page.getByRole('button', { name: 'Volver a dar acceso' });
@@ -232,7 +242,7 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await confirm.click();
       await page.getByRole('button', { name: /^Con acceso/ }).click();
       await expect(revoke).toBeVisible();
-      await menu(page, 'Mi adopción'); await page.getByRole('link', { name: /^Mis solicitudes/ }).click();
+      await adopterLink(page, 'Mis solicitudes');
       page.on('dialog', d => d.accept()); await page.getByRole('button', { name: 'Cancelar solicitud', exact: true }).click(); await expect(page.getByText(/Estado: CANCELADA/)).toBeVisible();
     } else if (role === 'ALBERGUE') {
       await shelterLink(page, 'Datos del albergue');
@@ -290,9 +300,22 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
         await page.keyboard.press('Escape');
         await expect(page.getByRole('button', { name: 'Abrir menú de navegación' })).toBeFocused();
       }
+    } else if (role === 'ADOPTANTE') {
+      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+      const active = adopterNav(page).getByRole('link', { name: 'Mis solicitudes' });
+      if (size.width < 1180) {
+        await toggle.focus();
+        await page.keyboard.press('ArrowDown');
+        await expect(active).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(toggle).toBeFocused();
+        await expect(adopterNav(page)).toBeHidden();
+      } else {
+        await expect(active).toHaveAttribute('aria-current', 'page');
+      }
     } else {
       // Disclosure keyboard behavior: ArrowDown enters the links; Escape restores focus.
-      const group = role === 'ADOPTANTE' ? 'Mi perfil' : 'Gestión';
+      const group = 'Gestión';
       const mobile = page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }); if (await mobile.isVisible()) await mobile.click();
       const trigger = page.getByRole('button', { name: group, exact: true }); await trigger.focus(); await page.keyboard.press('ArrowDown'); await expect(trigger).toHaveAttribute('aria-expanded', 'true');
       await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('A'); await page.keyboard.press('Escape'); await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -544,6 +567,157 @@ for (const size of [sizes[0], sizes[2]]) {
     }
     await openShelterMenu(page);
     await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName('Seguimiento posadopción');
+    expect(errors).toEqual([]);
+    expect(unknown).toEqual([]);
+  });
+}
+
+const adopterDestinations = [
+  ['Explorar mascotas', 'catalogo', /Un hogar cambia su mundo/],
+  ['Mis solicitudes', 'solicitudes', 'Mis solicitudes'],
+  ['Mensajes', 'mensajes', 'Mensajes'],
+  ['Seguimiento postadopción', 'seguimientos-postadopcion', 'Cronograma posadopción'],
+  ['Mi historia de adopción', 'casos-exito', 'Comparte tu historia de adopción'],
+  ['Favoritos', 'favoritos', 'Mis favoritos'],
+  ['Eventos', 'eventos', 'Eventos de adopción'],
+  ['Necesidades', 'necesidades', 'Necesidades de los albergues'],
+  ['Mi cuestionario', 'cuestionario', 'Cuestionario de estilo de vida'],
+  ['Disponibilidad', 'disponibilidad', 'Disponibilidad semanal'],
+  ['Autorizaciones', 'autorizaciones', 'Mis permisos de albergues'],
+  ['Verificación de identidad', 'verificacion-identidad', 'Verificación de identidad'],
+  ['Notificaciones', 'preferencias-notificacion', 'Preferencias de notificación'],
+  ['Privacidad y datos', 'privacidad', 'Privacidad y datos personales'],
+];
+
+for (const size of [sizes[0], sizes[2]]) {
+  test(`menú del adoptante en ${size.name}: 14 destinos, enlaces directos y pestaña activa`, async ({ page }, testInfo) => {
+    await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { unknown } = await mockApis(page, 'ADOPTANTE', false, true);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await login(page, 'ADOPTANTE');
+    const mobile = size.width < 1180;
+    const nav = adopterNav(page);
+    const header = page.getByRole('banner');
+    const toggle = header.getByRole('button', { name: 'Abrir menú de navegación' });
+    const active = nav.locator('[aria-current="page"]');
+    const main = page.locator('#contenido-principal');
+    const avisos = header.getByRole('button', { name: 'Avisos' });
+    const account = header.getByRole('button', { name: 'Abrir menú de usuario' });
+    const openMenu = async () => {
+      if (mobile) await toggle.click();
+      await expect(nav).toBeVisible();
+    };
+    const closeMenu = async () => {
+      if (!mobile) return;
+      await page.keyboard.press('Escape');
+      await expect(nav).toBeHidden();
+      await expect(toggle).toBeFocused();
+    };
+
+    await expect(main.locator('.adoptante-hero')).toBeVisible();
+    for (const species of ['gatos', 'perros']) {
+      await expect(main.getByRole('region', { name: `Resultados de ${species}` })).toHaveAttribute('aria-busy', 'false');
+    }
+    await expect(main.locator('.adoptante-hero__accesos a')).toHaveCount(3);
+    await expect(header.getByRole('navigation', { name: 'Navegación principal' })).toHaveCount(0);
+    await expect(avisos).toBeVisible();
+    await expect(account).toBeVisible();
+    for (const button of [avisos, account]) {
+      const box = await button.boundingBox();
+      expect(box.y).toBeLessThan(40);
+      expect(box.x).toBeGreaterThan(size.width * 0.65);
+    }
+    if (mobile) await expect(nav).toBeHidden();
+    await page.screenshot({ path: testInfo.outputPath(`adoptante-${size.name}.png`) });
+    await openMenu();
+    await expect(nav.locator('a > span:first-of-type')).toHaveText(adopterDestinations.map(([label]) => label));
+    await expect(nav.getByRole('group', { name: 'Mi adopción' }).getByRole('link')).toHaveCount(7);
+    await expect(nav.getByRole('group', { name: 'Mi perfil' }).getByRole('link')).toHaveCount(6);
+    const menuSurface = mobile ? nav : header;
+    await expect(menuSurface).toHaveCSS('background-color', 'rgb(15, 81, 50)');
+    await expect(active).toHaveCSS('background-color', 'rgb(223, 240, 229)');
+    await expect(active).toHaveCSS('color', 'rgb(15, 81, 50)');
+    await expect(active.locator('svg')).toHaveCSS('stroke', 'rgb(15, 81, 50)');
+    await expect(active).toHaveCSS('font-weight', '600');
+    await expect(active).toHaveCSS('border-top-right-radius', '0px');
+    await expect(active).toHaveCSS('border-bottom-right-radius', '0px');
+    await expect(active).toHaveCSS('border-top-left-radius', '9999px');
+    const idle = nav.getByRole('link', { name: 'Mis solicitudes', exact: true });
+    await expect(idle).toHaveCSS('color', 'rgb(244, 250, 246)');
+    await expect(idle.locator('svg')).toHaveCSS('stroke', 'rgb(244, 250, 246)');
+    for (const [pseudo, origin] of [['before', '0% 0%'], ['after', '0% 100%']]) {
+      await expect(active).toHaveCSS('width', '20px', { pseudo });
+      await expect(active).toHaveCSS('height', '20px', { pseudo });
+      await expect(active).toHaveCSS('right', '0px', { pseudo });
+      await expect(active).toHaveCSS('background-image', new RegExp(`^radial-gradient\\(circle at ${origin}.*rgb\\(223, 240, 229\\)`), { pseudo });
+    }
+    const rowHeight = await active.evaluate(row => getComputedStyle(row).height);
+    await expect(active).toHaveCSS('bottom', rowHeight, { pseudo: 'before' });
+    await expect(active).toHaveCSS('top', rowHeight, { pseudo: 'after' });
+    const drawerRadius = mobile
+      ? parseFloat(await nav.evaluate(menu => getComputedStyle(menu).borderTopRightRadius))
+      : 0;
+    if (mobile) {
+      await page.screenshot({ path: testInfo.outputPath('adoptante-movil-menu.png') });
+      await closeMenu();
+    }
+
+    for (const [label, slug, heading] of adopterDestinations) {
+      await openMenu();
+      await nav.getByRole('link', { name: label, exact: true }).click();
+      await expect(page).toHaveURL(`/adoptante/${slug}`);
+      await expect(main.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible();
+      if (mobile) {
+        await expect(nav).toBeHidden();
+        await expect(main).toBeFocused();
+        await openMenu();
+      }
+      await expect(active).toHaveCount(1);
+      await expect(active).toHaveAccessibleName(label);
+      const [activeBox, menuBox] = await Promise.all([active.boundingBox(), menuSurface.boundingBox()]);
+      expect(Math.abs(activeBox.x + activeBox.width - menuBox.x - menuBox.width)).toBeLessThan(0.5);
+      if (mobile) {
+        expect(activeBox.y - 20).toBeGreaterThanOrEqual(menuBox.y + drawerRadius - 0.5);
+        expect(activeBox.y + activeBox.height + 20).toBeLessThanOrEqual(menuBox.y + menuBox.height - drawerRadius + 0.5);
+      }
+      await fits(page);
+      await closeMenu();
+    }
+
+    for (const [path, slug, title] of [
+      ['/adoptante', 'catalogo', /Un hogar cambia su mundo/],
+      ['/adoptante/catalogo/1', 'catalogo', 'Luna'],
+      ['/adoptante/catalogo/1/solicitud', 'catalogo', 'Formulario de adopción'],
+      ['/adoptante/solicitudes/1', 'solicitudes', 'Seguimiento de solicitud'],
+      ['/adoptante/mensajes/1?solicitud=1', 'mensajes', 'Refugio Esperanza · Luna · Solicitud #1'],
+    ]) {
+      await page.goto(path);
+      await expect(main.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      await openMenu();
+      await expect(active).toHaveAttribute('href', `/adoptante/${slug}`);
+      await closeMenu();
+    }
+
+    if (mobile) {
+      await toggle.press('ArrowDown');
+    } else {
+      await nav.getByRole('link', { name: 'Mis solicitudes' }).focus();
+      await page.keyboard.press('Tab');
+    }
+    await expect(active).toBeFocused();
+    await expect(active).toHaveCSS('outline-style', 'solid');
+    await expect(active).toHaveCSS('outline-color', 'rgb(15, 81, 50)');
+    await closeMenu();
+    await avisos.click();
+    await expect(header.getByText('Avisos de adopción', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(avisos).toBeFocused();
+    await account.click();
+    await expect(header.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(account).toBeFocused();
     expect(errors).toEqual([]);
     expect(unknown).toEqual([]);
   });

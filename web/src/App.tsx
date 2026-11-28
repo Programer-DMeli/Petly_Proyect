@@ -11,6 +11,7 @@ import { isShelterHome } from './features/albergue/perfil/shelterHomeRoute';
 import './styles/workspace.css';
 import './features/albergue/perfil/shelter-dashboard.css';
 import './features/albergue/perfil/shelter-workspace.css';
+import './features/adoptante/inicio/adoptante-sidebar.css';
 
 export default function App() {
   const session = useSyncExternalStore(subscribe, getSession);
@@ -20,10 +21,11 @@ export default function App() {
   const isHome = pathname === '/';
   const isLanding = isHome || pathname === '/acceso';
   const isWorkspace = session && !isLanding;
+  const isAdopterRoute = /^\/adoptante(?:\/|$)/.test(pathname);
   const shelterWorkspace =
     session?.identity.rol === 'ALBERGUE' && /^\/albergue(?:\/|$)/.test(pathname);
-  const cuenta = session && (shelterWorkspace ||
-    (session.identity.rol === 'ADOPTANTE' && /^\/adoptante(?:\/|$)/.test(pathname)))
+  const adopterWorkspace = session?.identity.rol === 'ADOPTANTE' && isAdopterRoute;
+  const cuenta = session && (shelterWorkspace || adopterWorkspace)
     ? `${session.identity.rol}:${session.identity.id}:${session.generation}`
     : null;
   const mensajesNoLeidos = useMensajesNoLeidos(cuenta);
@@ -59,11 +61,11 @@ export default function App() {
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>
-        <div className={`app${isLanding ? ' app--welcome' : ''}${isWorkspace ? ' app--workspace' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}`}>
+        <div className={`app${isLanding ? ' app--welcome' : ''}${isWorkspace ? ' app--workspace' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}`}>
           <a className="skip-link" href="#contenido-principal">
             Saltar al contenido principal
           </a>
-          {!isLanding && (isWorkspace ? <WorkspaceHeader session={session} shelterWorkspace={shelterWorkspace} historiasPendientes={totalHistorias} /> : <PublicHeader />)}
+          {!isLanding && (isWorkspace ? <WorkspaceHeader session={session} shelterWorkspace={shelterWorkspace} adopterWorkspace={adopterWorkspace} historiasPendientes={totalHistorias} /> : !isAdopterRoute && <PublicHeader />)}
           <main id="contenido-principal" tabIndex={-1} className="app__main">
             {isLanding && (
               <nav aria-label="Cambiar pantalla">
