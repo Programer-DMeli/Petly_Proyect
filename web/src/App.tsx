@@ -21,6 +21,8 @@ export default function App() {
   const isHome = pathname === '/';
   const isLanding = isHome || pathname === '/acceso';
   const isWorkspace = session && !isLanding;
+  const isAdminRoute = /^\/administracion(?:\/|$)/.test(pathname);
+  const adminWorkspace = session?.identity.rol === 'ADMIN' && isAdminRoute;
   const isAdopterRoute = /^\/adoptante(?:\/|$)/.test(pathname);
   const shelterWorkspace =
     session?.identity.rol === 'ALBERGUE' && /^\/albergue(?:\/|$)/.test(pathname);
@@ -61,11 +63,11 @@ export default function App() {
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>
-        <div className={`app${isLanding ? ' app--welcome' : ''}${isWorkspace ? ' app--workspace' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}`}>
+        <div className={`app${isLanding ? ' app--welcome' : ''}${isWorkspace ? ' app--workspace' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
           <a className="skip-link" href="#contenido-principal">
             Saltar al contenido principal
           </a>
-          {!isLanding && (isWorkspace ? <WorkspaceHeader session={session} shelterWorkspace={shelterWorkspace} adopterWorkspace={adopterWorkspace} historiasPendientes={totalHistorias} /> : !isAdopterRoute && <PublicHeader />)}
+          {!isLanding && (isWorkspace ? <WorkspaceHeader session={session} shelterWorkspace={shelterWorkspace} adopterWorkspace={adopterWorkspace} adminWorkspace={adminWorkspace} historiasPendientes={totalHistorias} /> : !isAdopterRoute && !isAdminRoute && <PublicHeader />)}
           <main id="contenido-principal" tabIndex={-1} className="app__main">
             {isLanding && (
               <nav aria-label="Cambiar pantalla">

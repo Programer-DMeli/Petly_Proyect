@@ -35,8 +35,8 @@ async function abrirAnalitica(page, resolverRanking, exportaciones = []) {
   await page.getByLabel('Contraseña', { exact: true }).fill('clave-de-prueba');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/administracion\/albergues$/);
-  await page.getByRole('button', { name: 'Gestión', exact: true }).click();
-  await page.getByRole('link', { name: /Analítica de adopciones/ }).click();
+  await page.getByRole('navigation', { name: 'Navegación de administración' })
+    .getByRole('link', { name: 'Analítica de adopciones', exact: true }).click();
   await expect(page).toHaveURL(/\/administracion\/analitica\/adopciones$/);
   return page.getByRole('region', { name: 'Ranking de adopción' });
 }

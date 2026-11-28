@@ -54,6 +54,12 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
       return send({ token: 'token-ui-test', expiresIn: 3600,
         user: { id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role } });
     }
+    if (path === '/api/admin/usuarios') return send([]);
+    if (path === '/api/admin/auditoria') return send({ content: [], number: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true, empty: true });
+    if (path === '/api/admin/compatibilidad/reglas') return send({ pesos: { vivienda: 40, rutina: 30, convivencia: 30 }, versionReglas: 'v1' });
+    if (path === '/api/admin/configuracion-global') return send({ maxImagenMb: 5, expiracionSesionDias: 30, actualizadoEn: null });
+    if (path === '/api/acceso/analitica/adopciones/') return send({ total_adopciones: 0, por_mes: [], por_especie: [] });
+    if (path === '/api/acceso/analitica/adopciones/ranking/') return send({ hasta: today, grupos: [] });
     if (path === '/api/auth/me') return send({ id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role });
     if (path === '/api/acceso/notificaciones/eventos/') return route.fulfill({ status: 204 });
     if (path === '/api/acceso/notificaciones/') return send({ ...paged([]), no_leidas: 0 });
@@ -164,10 +170,17 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
 async function login(page, role) {
   await page.goto('/acceso'); await page.getByLabel('Correo electrónico', { exact: true }).fill(`${role.toLowerCase()}@example.test`); await page.getByLabel('Contraseña', { exact: true }).fill('password-ui-test'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(roleHome[role]);
 }
-async function menu(page, group) {
-  if (await page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }).isVisible()) await page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }).click();
-  await page.getByRole('button', { name: group, exact: true }).click();
-}
+const adminNav = page => page.locator('#workspace-navigation[aria-label="Navegación de administración"]');
+const adminDestinations = [
+  ['Albergues y responsables', '/administracion/albergues', 'Albergues y responsables'],
+  ['Roles y cuentas', '/administracion/usuarios', 'Roles y cuentas'],
+  ['Registro de actividad', '/administracion/auditoria', 'Registro de actividad'],
+  ['Analítica de adopciones', '/administracion/analitica/adopciones', 'Adopciones'],
+  ['Revisión de identidad', '/administracion/verificaciones-kyc', 'Revisión de identidad'],
+  ['Revisión de historias', '/administracion/casos-exito', 'Revisión de historias de adopción'],
+  ['Configurar pesos de compatibilidad', '/administracion/compatibilidad', 'Pesos de compatibilidad'],
+  ['Configuración global', '/administracion/configuracion-global', 'Configuración global'],
+];
 const adopterNav = page => page.getByRole('navigation', { name: 'Navegación del adoptante', includeHidden: true });
 async function adopterLink(page, name) {
   const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
@@ -290,7 +303,28 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
     } else {
       await page.getByRole('button', { name: '+ Registrar albergue', exact: true }).click(); await expect(page.getByRole('region', { name: 'Formulario de albergue' })).toBeVisible(); await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await page.locator('.shelter-card').first().getByRole('button', { name: 'Ver', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Refugio Esperanza', exact: true })).toBeVisible(); await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
-      await menu(page, 'Gestión'); await page.getByRole('link', { name: /^Revisión de identidad Revisa/ }).click(); await expect(page.getByRole('heading', { name: 'Revisión de identidad', exact: true })).toBeVisible(); await fits(page);
+      const nav = adminNav(page);
+      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+      const mobile = size.width < 1180;
+      await expect(page.locator('.workspace-header .workspace-nav')).toHaveCount(0);
+      await expect(page.locator('#herramientas-admin nav')).toHaveCount(0);
+      await expect(nav.locator('a')).toHaveCount(adminDestinations.length);
+      for (const [label, path, heading] of adminDestinations) {
+        if (mobile) await toggle.click();
+        await nav.getByRole('link', { name: label, exact: true }).click();
+        await expect(page).toHaveURL(path);
+        await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
+        await expect(nav.locator('[aria-current="page"]')).toHaveText(label);
+        if (mobile) {
+          await expect(nav).toBeHidden();
+          await expect(page.locator('#contenido-principal')).toBeFocused();
+        }
+        await fits(page);
+      }
+
+      await page.getByRole('button', { name: 'Abrir menú de usuario' }).click();
+      await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
+      await page.keyboard.press('Escape');
     }
     if (role === 'ALBERGUE') {
       await openShelterMenu(page);
@@ -314,13 +348,22 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
         await expect(active).toHaveAttribute('aria-current', 'page');
       }
     } else {
-      // Disclosure keyboard behavior: ArrowDown enters the links; Escape restores focus.
-      const group = 'Gestión';
-      const mobile = page.getByRole('button', { name: 'Abrir menú de navegación', exact: true }); if (await mobile.isVisible()) await mobile.click();
-      const trigger = page.getByRole('button', { name: group, exact: true }); await trigger.focus(); await page.keyboard.press('ArrowDown'); await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('A'); await page.keyboard.press('Escape'); await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      // On mobile Escape closes the whole disclosure; focus returns to the mobile trigger.
-      if (size.width >= 960) await expect(trigger).toBeFocused();
+      const nav = adminNav(page);
+      const active = nav.locator('[aria-current="page"]');
+      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+      if (size.width < 1180) {
+        await toggle.press('ArrowDown');
+        await expect(active).toBeFocused();
+        await page.screenshot({ path: testInfo.outputPath(`admin-menu-${size.name}.png`) });
+        await page.keyboard.press('Escape');
+        await expect(toggle).toBeFocused();
+        await expect(nav).toBeHidden();
+      } else {
+        await nav.getByRole('link', { name: 'Configurar pesos de compatibilidad' }).focus();
+        await page.keyboard.press('Tab');
+        await expect(active).toBeFocused();
+        await expect(active).toHaveCSS('outline-style', 'solid');
+      }
     }
     expect(errors).toEqual([]); expect(state.unknown).toEqual([]);
   });

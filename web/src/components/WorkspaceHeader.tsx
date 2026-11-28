@@ -201,6 +201,21 @@ const groups: Record<string, Group[]> = {
         },
       ],
     },
+    {
+      label: 'Configuración',
+      items: [
+        {
+          label: 'Configurar pesos de compatibilidad',
+          to: '/administracion/compatibilidad',
+          description: 'Ajusta los pesos de la compatibilidad.',
+        },
+        {
+          label: 'Configuración global',
+          to: '/administracion/configuracion-global',
+          description: 'Consulta y actualiza los límites compartidos de Petly.',
+        },
+      ],
+    },
   ],
 };
 const labels: Record<string, string> = {
@@ -244,12 +259,23 @@ const adopterIcons: Record<string, PetlyIconName> = {
   '/adoptante/privacidad': 'shield',
 };
 
+const adminIcons: Record<string, PetlyIconName> = {
+  '/administracion/usuarios': 'shield',
+  '/administracion/auditoria': 'clipboard',
+  '/administracion/analitica/adopciones': 'pulse',
+  '/administracion/verificaciones-kyc': 'check',
+  '/administracion/casos-exito': 'book',
+  '/administracion/compatibilidad': 'ruler',
+  '/administracion/configuracion-global': 'file',
+};
+
 export default function WorkspaceHeader({
-  session, shelterWorkspace = false, adopterWorkspace = false, historiasPendientes = null,
+  session, shelterWorkspace = false, adopterWorkspace = false, adminWorkspace = false, historiasPendientes = null,
 }: {
   session: Session;
   shelterWorkspace?: boolean;
   adopterWorkspace?: boolean;
+  adminWorkspace?: boolean;
   historiasPendientes?: number | null;
 }) {
   const mensajesNoLeidos = useContext(MensajesNoLeidosContext);
@@ -263,10 +289,13 @@ export default function WorkspaceHeader({
   const location = useLocation();
   const navigate = useNavigate();
   const role = session.identity.rol;
-  const sidebar = shelterWorkspace || adopterWorkspace;
-  const showNavigation = sidebar || role !== 'ADOPTANTE';
+  const sidebar = shelterWorkspace || adopterWorkspace || adminWorkspace;
+  const showNavigation = sidebar || role === 'ALBERGUE';
   const currentPath = location.pathname.toLowerCase().replace(/\/+$/, '');
-  const icons = shelterWorkspace ? shelterIcons : adopterIcons;
+  const icons = shelterWorkspace ? shelterIcons : adminWorkspace ? adminIcons : adopterIcons;
+  const sidebarLabel = shelterWorkspace
+    ? 'Navegación del albergue'
+    : adminWorkspace ? 'Navegación de administración' : 'Navegación del adoptante';
   const matchesPath = (path: string) => currentPath === path || currentPath.startsWith(`${path}/`);
   const home =
     role === 'ADMIN'
@@ -274,6 +303,9 @@ export default function WorkspaceHeader({
       : role === 'ALBERGUE'
         ? '/albergue'
         : '/adoptante/catalogo';
+  const sidebarHomeCurrent = shelterWorkspace
+    ? isShelterHome(location.pathname, location.search)
+    : matchesPath(home) || (adopterWorkspace && currentPath === '/adoptante');
   useLayoutEffect(() => {
     setOpen(null);
     setMobile(false);
@@ -284,10 +316,10 @@ export default function WorkspaceHeader({
     if (!nav || !current || !nav.clientHeight) return;
     const viewport = nav.getBoundingClientRect();
     const option = current.getBoundingClientRect();
-    const inset = adopterWorkspace ? parseFloat(getComputedStyle(nav).scrollPaddingTop) : 0;
+    const inset = (adopterWorkspace || adminWorkspace) ? parseFloat(getComputedStyle(nav).scrollPaddingTop) : 0;
     if (option.top < viewport.top + inset) nav.scrollTop += option.top - viewport.top - (inset || 6);
     else if (option.bottom > viewport.bottom - inset) nav.scrollTop += option.bottom - viewport.bottom + (inset || 6);
-  }, [location.key, mobile, adopterWorkspace]);
+  }, [location.key, mobile, adopterWorkspace, adminWorkspace]);
   useEffect(() => {
     function outside(event: PointerEvent) {
       if (!ref.current?.contains(event.target as Node)) {
@@ -383,17 +415,16 @@ export default function WorkspaceHeader({
         )}
         {sidebar ? (
           <nav ref={sidebarRef} id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
-            aria-label={shelterWorkspace ? 'Navegación del albergue' : 'Navegación del adoptante'}>
-            <Link to={home} aria-current={(shelterWorkspace ? isShelterHome(location.pathname, location.search) :
-              currentPath === '/adoptante' || matchesPath(home)) ? 'page' : undefined}
+            aria-label={sidebarLabel}>
+            <Link to={home} aria-current={sidebarHomeCurrent ? 'page' : undefined}
               onClick={closeSidebar}>
-              <PetlyIcon name={shelterWorkspace ? 'home' : 'paw'} />
-              <span>{shelterWorkspace ? 'Inicio' : 'Explorar mascotas'}</span>
+              <PetlyIcon name={shelterWorkspace ? 'home' : adminWorkspace ? 'building' : 'paw'} />
+              <span>{shelterWorkspace ? 'Inicio' : adminWorkspace ? 'Albergues y responsables' : 'Explorar mascotas'}</span>
             </Link>
             {groups[role].map(group => (
               <div className="shelter-sidebar__group" key={group.label} role="group" aria-label={group.label}>
                 <p aria-hidden="true">{group.label}</p>
-                {group.items.filter(item => !adopterWorkspace || item.to !== home).map(item => {
+                {group.items.filter(item => shelterWorkspace || item.to !== home).map(item => {
                   const mensajes = item.to === '/albergue/mensajes' || item.to === '/adoptante/mensajes';
                   const count = mensajes ? mensajesNoLeidos
                     : item.to === '/albergue/casos-exito' ? historiasPendientes : null;

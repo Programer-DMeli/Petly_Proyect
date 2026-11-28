@@ -2072,51 +2072,48 @@
 #herramientas-admin {
   scroll-margin-top: 120px;
 }
-.admin-settings-actions {
-  margin-bottom: 1rem;
+.app--admin-sidebar {
+  --shelter-ink: var(--petly-primary-dark);
+  --shelter-green: var(--petly-primary);
+  --shelter-soft: var(--petly-secondary);
+  --shelter-space: clamp(1rem, 2.45vw, 2.65rem);
+  --shelter-glass-shadow: var(--workspace-shadow);
 }
-.admin-settings-actions > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  list-style: none;
-  background: var(--petly-accent);
-  border-color: #b57b2d;
-  color: var(--petly-text);
-  font-weight: var(--font-weight-bold);
-  box-shadow: 0 3px 8px rgb(102 62 15 / 14%);
+.app--admin-sidebar > .app__main {
+  min-width: 0;
 }
-.admin-settings-actions > summary::-webkit-details-marker {
-  display: none;
+.app--admin-sidebar .workspace-account__trigger:focus-visible {
+  outline-color: var(--petly-primary);
 }
-.admin-settings-actions > summary:hover {
-  background: #efab4b;
+@media (max-width: 1179px) {
+  .app--admin-sidebar .workspace-header {
+    background: var(--petly-surface);
+    border-color: var(--petly-border);
+  }
+
+  .app--admin-sidebar .workspace-brand,
+  .app--admin-sidebar .workspace-account__trigger {
+    color: var(--petly-primary-dark);
+  }
 }
-.admin-settings-actions[open] .nav-chevron {
-  transform: translateY(0.1rem) rotate(225deg);
+@media (min-width: 1180px) {
+  .app--admin-sidebar > .app__main {
+    padding-top: 5.1rem;
+  }
+
+  .app--admin-sidebar .workspace-account {
+    border: 0;
+    padding: 0;
+  }
+
+  .app--admin-sidebar .workspace-account__trigger {
+    padding-inline: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: var(--petly-surface);
+    color: var(--petly-primary-dark);
+  }
 }
-.admin-settings-actions > nav {
-  display: grid;
-  width: fit-content;
-  max-width: 100%;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-  padding: 0.35rem;
-  border: 1px solid var(--petly-border);
-  border-radius: 12px;
-  background: var(--petly-surface);
-}
-.admin-settings-actions > nav a {
-  padding: 0.65rem 0.85rem;
-  border-radius: 8px;
-  color: var(--petly-primary-dark);
-  font-weight: var(--font-weight-bold);
-  text-decoration: none;
-}
-.admin-settings-actions > nav a:hover,
-.admin-settings-actions > nav a[aria-current='page'] {
-  background: var(--petly-secondary);
-}
+
 .workspace--admin .shelter-statistics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
