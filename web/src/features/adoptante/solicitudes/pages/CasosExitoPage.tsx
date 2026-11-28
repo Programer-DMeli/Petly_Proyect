@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { django, errorMessage } from '../../../../services/http';
 import { useMaxImagenMb } from '../../../../services/useMaxImagenMb';
 import FotoCasoExitoPrivada, { type FotoCasoExito } from '../../../shared/FotoCasoExitoPrivada';
+import './casos-exito-adoptante.css';
 
 type AdopcionDisponible = {
   id: number;
@@ -60,6 +62,7 @@ export default function CasosExitoPage() {
   const [historia, setHistoria] = useState('');
   const [fotos, setFotos] = useState<File[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -74,6 +77,7 @@ export default function CasosExitoPage() {
       ]);
       setAdopciones(disponibles);
       setHistorias(propias);
+      setLoaded(true);
       setSolicitudId(current => disponibles.some(item => String(item.id) === current)
         ? current
         : String(disponibles[0]?.id ?? ''));
@@ -139,17 +143,39 @@ export default function CasosExitoPage() {
     }
   }
 
-  return <section className="card">
-    <header>
-      <p className="eyebrow">Comunidad Petly</p>
-      <h1>Comparte tu historia de adopción</h1>
-      <p className="muted">Cuéntale a la comunidad cómo es tu vida con tu nuevo compañero. Las historias se revisan antes de publicarse.</p>
-      <p><Link to="/historias-exito">Conoce las historias publicadas por la comunidad</Link></p>
+  const canShare = loaded && adopciones.length > 0;
+  return <section className="adopter-stories" aria-labelledby="adopter-stories-title">
+    <header className="adopter-stories__intro">
+      <div>
+        <div className="adopter-stories__heading">
+          <span className="adopter-stories__heading-icon"><PetlyIcon name="book" /></span>
+          <div>
+            <p className="adopter-stories__eyebrow">Comunidad Petly</p>
+            <h1 id="adopter-stories-title">Comparte tu historia de adopción</h1>
+            <p>Cuéntale a la comunidad cómo es tu vida con tu nuevo compañero.<br />Las historias se revisan antes de publicarse.</p>
+          </div>
+        </div>
+        <div className="adopter-stories__actions">
+          {canShare && <a href="#caso-exito-adopcion" className="button">Contar mi historia</a>}
+          <Link className={canShare ? 'button secondary' : 'button'} to="/historias-exito">Ver historias de la comunidad</Link>
+        </div>
+      </div>
+      <div className="adopter-stories__art" aria-hidden="true">
+        <img src="/images/historia-adopcion-mascotas.png" alt="" />
+      </div>
     </header>
 
     <Feedback error={error} success={success} />
-    {loading ? <p role="status">Cargando tus adopciones…</p> : <>
-      {adopciones.length > 0 ? <form onSubmit={event => void enviar(event)}>
+    {loading ? <p role="status">Cargando tus adopciones…</p>
+      : !loaded ? <button type="button" className="secondary" onClick={() => void cargar()}>Reintentar</button> : <>
+      {!canShare && <aside className="adopter-stories__notice">
+        <PetlyIcon name="shield" />
+        <div>
+          <h2>¿Cuándo puedo contar mi historia?</h2>
+          <p>Podrás compartir tu experiencia cuando tengas una adopción entregada para la que aún no hayas enviado una historia.</p>
+        </div>
+      </aside>}
+      {canShare && <form className="adopter-stories__panel" onSubmit={event => void enviar(event)}>
         <fieldset disabled={busy}>
           <label htmlFor="caso-exito-adopcion">Adopción entregada
             <select id="caso-exito-adopcion" required value={solicitudId}
@@ -174,11 +200,15 @@ export default function CasosExitoPage() {
             {busy ? 'Enviando…' : 'Enviar historia para revisión'}
           </button>
         </fieldset>
-      </form> : <p>No tienes adopciones entregadas disponibles para enviar otra historia.</p>}
+      </form>}
 
       <section aria-labelledby="mis-historias-titulo">
-        <h2 id="mis-historias-titulo">Mis historias enviadas</h2>
-        {historias.length === 0 ? <p>Aún no has enviado una historia de adopción.</p> : <div className="list-stack">
+        <h2 className="adopter-stories__list-title" id="mis-historias-titulo"><PetlyIcon name="file" />Mis historias enviadas</h2>
+        {historias.length === 0 ? <div className="adopter-stories__panel adopter-stories__empty">
+          <div className="adopter-stories__empty-art" aria-hidden="true"><PetlyIcon name="file" /><span><PetlyIcon name="paw" /></span></div>
+          <h3>Aún no has enviado una historia de adopción</h3>
+          <p>Cuando compartas tu experiencia, aparecerá aquí.</p>
+        </div> : <div className="list-stack">
           {historias.map(caso => <article className="card" key={caso.id}>
             <h3>{caso.mascota_nombre}</h3>
             <p className="muted">Adopción con {caso.albergue_nombre} · enviada {new Date(caso.creado_en).toLocaleDateString('es-PE')}</p>
