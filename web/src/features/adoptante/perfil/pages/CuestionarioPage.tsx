@@ -243,11 +243,8 @@ export default function CuestionarioPage() {
                 </div>
                 <p>Tus respuestas están guardadas y pueden orientar la compatibilidad con las mascotas.</p>
                 <div className="questionnaire-complete__actions">
-                  <Link className="button" to="/adoptante/catalogo"><PetlyIcon name="paw" />Explorar mascotas</Link>
+                  <Link className="button" to="/adoptante/catalogo">Explorar mascotas</Link>
                   <button type="button" className="secondary" onClick={() => setEditingFinalized(true)}>
-                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
-                      <path d="m4 16 12-12 4 4L8 20l-5 1 1-5Zm9-9 4 4" />
-                    </svg>
                     Revisar mis respuestas
                   </button>
                 </div>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { spring, json, errorMessage } from '../../../../services/http';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
+import './disponibilidad.css';
 type Franja = {
   id?: number;
   diaSemana: string;
@@ -69,22 +71,39 @@ export default function DisponibilidadPage() {
     setFormOpen(true);
     window.requestAnimationFrame(() => {
       document.getElementById('availability-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      document.getElementById('availability-day')?.focus();
+      document.querySelector<HTMLInputElement>('#availability-days input:checked')?.focus();
     });
   }
   return (
-    <section className="card availability-page">
+    <section className="availability-page" aria-labelledby="availability-title">
       <header className="availability-page__header">
-        <p className="workspace-eyebrow">MI PERFIL</p>
-        <h1>Disponibilidad semanal</h1>
-        <p>Indica los días y horas en que puedes atender visitas o entrevistas.</p>
+        <div className="availability-page__title">
+          <span><PetlyIcon name="calendar" /></span>
+          <div>
+            <h1 id="availability-title">Disponibilidad semanal</h1>
+            <p>Indica los días y horas en que puedes atender visitas o entrevistas.</p>
+          </div>
+        </div>
         <p className="availability-page__note">
           Zona horaria: America/Lima. Estas franjas sirven para coordinar; no reservan una cita automáticamente.
         </p>
       </header>
-      <Feedback error={error} success={success} />
+      <Feedback error={error} />
+      {(rows.length > 0 || success) && (
+        <section className="availability-summary" aria-labelledby="availability-summary-title">
+          <div role="status">
+            <h2 id="availability-summary-title">{success ? 'Disponibilidad actualizada' : 'Tu disponibilidad actual'}</h2>
+            {success && <p>{success}</p>}
+          </div>
+          <p className="availability-summary__count">
+            <PetlyIcon name="calendar" />
+            {rows.length === 1 ? '1 franja configurada' : `${rows.length} franjas configuradas`}
+          </p>
+        </section>
+      )}
+      <section className="availability-panel" aria-labelledby="availability-list-title">
       <div className="availability-page__toolbar">
-        <h2>Mis horarios</h2>
+        <h2 id="availability-list-title">Mis horarios</h2>
         <div className="availability-page__toolbar-actions">
           {rows.length > 0 && !formOpen && (
             <button type="button" disabled={busy} onClick={() => openForm()}>Agregar horario</button>
@@ -119,15 +138,7 @@ export default function DisponibilidadPage() {
                   type="button"
                   className="secondary"
                   disabled={busy}
-                  onClick={() => {
-                    setDraft(f);
-                    setEditing(i);
-                    setFormOpen(true);
-                    window.requestAnimationFrame(() => {
-                      document.getElementById('availability-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      document.getElementById('availability-day')?.focus();
-                    });
-                  }}
+                  onClick={() => openForm(f, i)}
                 >
                   Editar
                 </button>
@@ -147,9 +158,11 @@ export default function DisponibilidadPage() {
           ))}
         </div>
       )}
+      </section>
       {formOpen && <>
+      <section className="availability-panel availability-panel--editor" aria-labelledby="availability-form-title">
       <div className="availability-form__heading" id="availability-form">
-        <h2>{editing === null ? 'Agregar una franja' : 'Editar franja'}</h2>
+        <h2 id="availability-form-title">{editing === null ? 'Agregar una franja' : 'Editar franja'}</h2>
         <p>Elige el día y un rango de horas en que normalmente podrías atender.</p>
       </div>
       <form
@@ -183,22 +196,21 @@ export default function DisponibilidadPage() {
         }}
       >
         <fieldset disabled={busy}>
-          <label htmlFor="availability-day">
-            Día
-            <select
-              id="availability-day"
-              aria-label="Día"
-              value={draft.diaSemana}
-              onChange={e => {
-                setDraft({ ...draft, diaSemana: e.target.value });
-                setFormError('');
-              }}
-            >
-              {dias.map(d => (
-                <option key={d}>{d}</option>
+          <fieldset className="availability-form__days" id="availability-days">
+            <legend>¿Qué día estás disponible?</legend>
+            <div className="availability-form__day-options">
+              {dias.map(dia => (
+                <label key={dia}>
+                  <input type="radio" name="availability-day" value={dia} checked={draft.diaSemana === dia}
+                    onChange={() => {
+                      setDraft({ ...draft, diaSemana: dia });
+                      setFormError('');
+                    }} />
+                  {dia}
+                </label>
               ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
           <label htmlFor="availability-start">
             Hora de inicio
             <input
@@ -226,7 +238,7 @@ export default function DisponibilidadPage() {
             />
           </label>
           {formError && <p className="availability-form__error" role="alert">{formError}</p>}
-          <label htmlFor="availability-description">
+          <label className="availability-form__description" htmlFor="availability-description">
             Descripción de disponibilidad
             <input
               id="availability-description"
@@ -247,6 +259,7 @@ export default function DisponibilidadPage() {
           </div>
         </fieldset>
       </form>
+      </section>
       </>}
     </section>
   );
