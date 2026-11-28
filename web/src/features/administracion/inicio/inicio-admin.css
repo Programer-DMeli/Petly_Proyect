@@ -32,6 +32,10 @@
 .admin-home :is(h1, h2, p, dl, dd, ol, ul) { margin: 0; }
 .admin-home h1 { font-size: clamp(1.6rem, 2.8vw, 2.55rem); line-height: 1.09; }
 .admin-home__intro p { margin-top: 0.35rem; color: var(--petly-text-secondary); }
+.admin-home__demo { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.75rem; margin-top: 0.65rem; }
+.admin-home__demo button { min-height: 2.75rem; border-radius: 1.4rem; padding: 0.35rem 0.85rem; font-size: 0.85rem; }
+.admin-home__demo button[aria-pressed="true"] { color: var(--petly-surface); background: var(--home-ink); }
+.admin-home__demo p { margin: 0; font-size: 0.82rem; }
 
 .admin-home__metrics {
   display: grid;
@@ -122,33 +126,23 @@
 .admin-home__error { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; justify-content: space-between; }
 
 .admin-home__banner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   min-width: 0;
+  align-self: start;
   overflow: hidden;
   border-radius: 1.3rem;
-  background: #d3f2e5;
 }
 
-.admin-home__banner-copy { align-self: center; display: grid; justify-items: start; gap: 0.9rem; padding: clamp(0.9rem, 2.5vw, 1.8rem); }
-.admin-home__banner h2 { max-width: 24ch; font-size: clamp(1.25rem, 2.6vw, 2.2rem); line-height: 1.13; }
-.admin-home__banner .button { min-height: 2.75rem; gap: 0.4rem; border-radius: 2rem; background: var(--home-ink); }
-.admin-home__banner img { width: 100%; height: 100%; min-height: 11rem; object-fit: cover; object-position: center 38%; }
+.admin-home__banner a { display: block; }
+.admin-home__banner a:focus-visible { outline-offset: -5px; }
+.admin-home__banner img,
+.admin-home__brand img { display: block; width: 100%; height: auto; }
 .admin-home__brand {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 0.5rem;
-  min-height: 10rem;
-  padding: 1rem;
+  align-self: start;
+  justify-self: center;
+  width: 100%;
+  overflow: hidden;
   border-radius: 1.25rem;
-  background: radial-gradient(ellipse at top right, #237761, #114b3e 72%);
-  color: #fff;
-  text-align: center;
 }
-
-.admin-home__brand img { width: min(100%, 8rem); max-height: 8rem; object-fit: contain; }
-.admin-home__brand p { font-weight: 700; }
 
 @media (min-width: 1024px) {
   .admin-home__top {
@@ -176,6 +170,4 @@
 
 @media (max-width: 480px) {
   .admin-home__metrics { grid-template-columns: minmax(0, 1fr); }
-  .admin-home__banner { grid-template-columns: minmax(0, 1fr); }
-  .admin-home__banner img { max-height: 14rem; }
 }
