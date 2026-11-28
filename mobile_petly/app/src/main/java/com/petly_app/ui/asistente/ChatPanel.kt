@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.petly_app.ui.screen.HomeIcons
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,9 +40,15 @@ fun ChatPanel(
     ModalBottomSheet(
         onDismissRequest = { onOpen(false) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFFE8F8F5)
+        containerColor = PetlyPattern.Conversation.backgroundColor()
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).imePadding().padding(horizontal = 16.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .fillMaxHeight(0.9f)
+                .petlyPattern(PetlyPattern.Conversation)
+                .imePadding()
+                .padding(horizontal = 16.dp)
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Asistente Petly", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)

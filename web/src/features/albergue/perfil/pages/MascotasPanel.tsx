@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useForm, useWatch, type Control } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { contactoAfiche } from '../../../../services/afichesApi';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage, mediaUrl } from '../../../../services/http';
@@ -7,7 +9,10 @@ import { useMaxImagenMb } from '../../../../services/useMaxImagenMb';
 import type { AdminPet, Page, RegistroClinico, Shelter, TipoRegistroClinico } from '../../../../services/types';
 import PosterMascota from './PosterMascota';
 import CertificadosVeterinarios from './CertificadosVeterinarios';
-const initial = {
+import PetlyIcon from '../../../../components/PetlyIcon';
+import ShelterFormCard from '../ShelterFormCard';
+import { mascotaFormulario, type MascotaFormulario } from '../mascotaFormulario';
+const initial: MascotaFormulario = {
   nombre: '',
   especie: 'PERRO',
   raza: '',
@@ -54,14 +59,42 @@ const tiposClinicos: Record<TipoRegistroClinico, string> = {
 };
 type RegistroEnEdicion = Omit<RegistroClinico, 'id'> & { id?: number; clave: string; modificado: boolean };
 
+function SugerirDescripcion({ control, busy, onClick }: {
+  control: Control<MascotaFormulario>; busy: boolean; onClick: () => void;
+}) {
+  const nombre = useWatch({ control, name: 'nombre' });
+  return (
+    <button type="button" className="secondary" disabled={busy || !nombre.trim()} onClick={onClick}>
+      Sugerir descripción con IA
+    </button>
+  );
+}
+
+function QuitarAlertaClinica({ control, onClick }: {
+  control: Control<MascotaFormulario>; onClick: () => void;
+}) {
+  const alerta = useWatch({ control, name: 'alerta_clinica' });
+  return alerta ? (
+    <div className="actions">
+      <button type="button" className="secondary" onClick={onClick}>Quitar alerta clínica</button>
+    </div>
+  ) : null;
+}
+
 export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: Shelter }) {
   const maxImagenMb = useMaxImagenMb();
   const [items, setItems] = useState<AdminPet[]>([]);
-  const [draft, setDraft] = useState(initial);
+  const { register, control, reset: resetFields, getValues, setValue, handleSubmit,
+    formState: { errors, isSubmitting } } = useForm({
+    defaultValues: initial,
+    resolver: zodResolver(mascotaFormulario),
+  });
+  const submitting = useRef(false);
   const [registros, setRegistros] = useState<RegistroEnEdicion[]>([]);
   const siguienteRegistro = useRef(0);
   const [id, setId] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState('');
   const [fileIsImproved, setFileIsImproved] = useState(false);
   const [vaccinationFile, setVaccinationFile] = useState<File | null>(null);
   const [sterilizationFile, setSterilizationFile] = useState<File | null>(null);
@@ -113,9 +146,10 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
     setSuggestion(null);
     setDescriptionSuggestion('');
     setId(null);
-    setDraft(initial);
+    resetFields(initial);
     setRegistros([]);
     setFile(null);
+    setPhotoError('');
     setFileIsImproved(false);
     setVaccinationFile(null); setSterilizationFile(null); setEvidenceCurrent({ vacunacion: null, esterilizacion: null });
     setEvidencePreviews({});
@@ -132,10 +166,11 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
       ? { ...registro, ...cambio, modificado: true }
       : registro));
   }
-  async function save() {
+  async function save(draft: MascotaFormulario) {
     setBusy(true);
     setError('');
     setSuccess('');
+    setPhotoError('');
     try {
       if (!id && !file) throw new Error('Agrega una fotografía JPEG o PNG.');
       if (file && (!['image/jpeg', 'image/png'].includes(file.type) || file.size > maxImagenMb * 1024 * 1024))
@@ -148,12 +183,8 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
       setEvidenceErrors(invalidEvidence);
       if (Object.keys(invalidEvidence).length) throw new Error('Revisa las evidencias veterinarias indicadas.');
       const form = new FormData();
-      Object.entries(draft).forEach(([k, v]) => {
-        if (k !== 'edad_anos' && k !== 'edad_meses') form.append(k, String(v));
-      });
-      form.set('esterilizado', String(draft.esterilizado));
-      form.set('vacunas_al_dia', String(draft.vacunas_al_dia));
-      form.set('desparasitado', String(draft.desparasitado));
+      // Django convierte el multipart vacío en null, incluso al borrar una edad en edición.
+      for (const [key, value] of Object.entries(draft)) form.append(key, String(value));
       const cambiosClinicos = registros.filter(registro => registro.modificado)
         .map(({ id: registroId, tipo, fecha }) => ({ id: registroId, tipo, fecha }));
       if (cambiosClinicos.length) form.set('registros_clinicos', json(cambiosClinicos));
@@ -163,8 +194,6 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
       if (removeVaccination) form.append('eliminar_evidencia_vacunacion', 'true');
       if (removeSterilization) form.append('eliminar_evidencia_esterilizacion', 'true');
       if (fileIsImproved) form.append('foto_mejorada_confirmada', 'true');
-      form.append('edad_anos', draft.edad_anos);
-      form.append('edad_meses', draft.edad_meses);
       await django(id ? `/api/mascotas/${id}/` : '/api/mascotas/', {
         method: id ? 'PATCH' : 'POST',
         body: form,
@@ -174,6 +203,7 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
       await load();
     } catch (e) {
       const message = errorMessage(e);
+      if (/foto_principal|fotograf[ií]a/i.test(message)) setPhotoError(message);
       const nextEvidenceErrors: Record<string, string> = {};
       if (/evidencia_vacunacion|Evidencia de vacunación/i.test(message)) nextEvidenceErrors['vacunacion'] = message;
       if (/evidencia_esterilizacion|Evidencia de esterilización/i.test(message)) nextEvidenceErrors['esterilizacion'] = message;
@@ -184,6 +214,7 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
     }
   }
   async function generateDescription() {
+    const draft = getValues();
     setBusy(true); setError(''); setSuccess('');
     try {
       const result = await django<{ borrador: string }>('/api/mascotas/generar-descripcion-borrador/', {
@@ -248,7 +279,7 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
         setRegistros((pet.registros_clinicos ?? []).map(registro => ({
           ...registro, clave: `registro-${registro.id}`, modificado: false,
         })));
-        setDraft({
+        resetFields({
           nombre: pet.nombre,
           especie: pet.especie,
           raza: pet.raza ?? '',
@@ -271,7 +302,9 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
         setVaccinationFile(null); setSterilizationFile(null);
         setRemoveVaccination(false); setRemoveSterilization(false); setEvidenceErrors({});
         setFile(null);
+        setPhotoError('');
         setFileIsImproved(false);
+        setImprovedPhoto(null);
         setInputVersion(v => v + 1);
       } else setDetail(pet);
     } catch (e) {
@@ -332,205 +365,207 @@ export default function MascotasPanel({ shelter: suppliedShelter }: { shelter?: 
       setBusy(false);
     }
   }
+  function selectField(key: keyof typeof choices) {
+    return (
+      <label>
+        {labels[key]}
+        <select aria-label={labels[key]} {...register(key)}>
+          {choices[key].map(value => (
+            <option key={value} value={value}>
+              {value === '' || value === 'POR_EVAL' || value === 'POR_EVALUAR'
+                ? 'Por evaluar'
+                : value.replaceAll('_', ' ')}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
   return (
     <section className="card">
       <h2>Mascotas de mi albergue</h2>
       <Feedback error={error} success={success} />
-      <form className="pet-edit-form" id="registrar-mascota"
+      <form className="pet-edit-form shelter-form" id="registrar-mascota"
         onSubmit={e => {
           e.preventDefault();
-          void save();
+          if (submitting.current || busy) return;
+          submitting.current = true;
+          void handleSubmit(save)(e).catch(cause => setError(errorMessage(cause))).finally(() => {
+            submitting.current = false;
+          });
         }}
       >
         <fieldset disabled={busy}>
           <h3>{id ? 'Editar mascota' : 'Registrar mascota'}</h3>
-          <div className="grid">
-            <label>
-              Nombre de la mascota
-              <input
-                required
-                maxLength={100}
-                value={draft.nombre}
-                onChange={e => setDraft({ ...draft, nombre: e.target.value })}
-              />
-            </label>
-            {(Object.keys(choices) as (keyof typeof choices)[]).map(key => (
-              <label key={key}>
-                {labels[key]}
-                <select
-                  aria-label={labels[key]}
-                  value={draft[key]}
-                  onChange={e => setDraft({ ...draft, [key]: e.target.value })}
-                >
-                  {choices[key].map(v => (
-                    <option value={v} key={v}>
-                      {v === '' || v === 'POR_EVAL' ? 'Por evaluar' : v.replaceAll('_', ' ')}
-                    </option>
-                  ))}
-                </select>
+          <div className="shelter-form-cards shelter-form-cards--pet">
+            <ShelterFormCard title="Información básica" icon="clipboard">
+              <label>
+                Nombre de la mascota
+                <input required maxLength={100} placeholder="Ej. Bruno" {...register('nombre')}
+                  aria-invalid={Boolean(errors.nombre)}
+                  aria-describedby={errors.nombre ? 'pet-name-error' : undefined} />
+                {errors.nombre && <small className="shelter-field-error" id="pet-name-error">{errors.nombre.message}</small>}
               </label>
-            ))}
-            <label>
-              Edad: años
-              <input
-                type="number"
-                min={0}
-                max={50}
-                step={1}
-                value={draft.edad_anos}
-                onChange={e => setDraft({ ...draft, edad_anos: e.target.value })}
-              />
-            </label>
-            <label>
-              Edad: meses adicionales
-              <input
-                type="number"
-                min={0}
-                max={11}
-                step={1}
-                value={draft.edad_meses}
-                onChange={e => setDraft({ ...draft, edad_meses: e.target.value })}
-              />
-            </label>
+              {selectField('especie')}
+              {selectField('sexo')}
+              <label>
+                Raza (opcional)
+                <input maxLength={100} {...register('raza')} />
+              </label>
+            </ShelterFormCard>
+            <ShelterFormCard title="Características físicas" icon="ruler">
+              {selectField('tamanio')}
+              <div className="shelter-form-age">
+                <label>
+                  Edad: años
+                  <input type="number" min={0} max={50} step={1} aria-describedby={errors.edad_anos ? 'pet-age-hint pet-years-error' : 'pet-age-hint'}
+                    aria-invalid={Boolean(errors.edad_anos)} {...register('edad_anos')} />
+                  {errors.edad_anos && <small className="shelter-field-error" id="pet-years-error">{errors.edad_anos.message}</small>}
+                </label>
+                <label>
+                  Edad: meses adicionales
+                  <input type="number" min={0} max={11} step={1} aria-describedby={errors.edad_meses ? 'pet-age-hint pet-months-error' : 'pet-age-hint'}
+                    aria-invalid={Boolean(errors.edad_meses)} {...register('edad_meses')} />
+                  {errors.edad_meses && <small className="shelter-field-error" id="pet-months-error">{errors.edad_meses.message}</small>}
+                </label>
+              </div>
+              <p id="pet-age-hint" className="muted">Deja la edad vacía cuando se desconozca.</p>
+            </ShelterFormCard>
+            <ShelterFormCard title="Comportamiento" icon="pulse">
+              {selectField('temperamento')}
+              {selectField('energia')}
+              <p className="muted">Si se desconocen, selecciona «Por evaluar».</p>
+            </ShelterFormCard>
+            <ShelterFormCard title="Su historia" icon="book">
+              <label htmlFor="descripcion-mascota">
+                Descripción de la mascota
+                <textarea id="descripcion-mascota" rows={6} placeholder="Cuenta cómo es y qué hogar necesita."
+                  {...register('descripcion')} />
+              </label>
+            </ShelterFormCard>
           </div>
-          <label>
-            Raza (opcional)
-            <input maxLength={100} value={draft.raza} onChange={e => setDraft({ ...draft, raza: e.target.value })} />
-          </label>
-          <p className="muted">
-            Deja la edad vacía cuando se desconozca. El comportamiento y energía desconocidos se
-            registran como Por evaluar.
-          </p>
-          <label htmlFor="descripcion-mascota">
-            Descripción de la mascota
-            <textarea id="descripcion-mascota"
-              value={draft.descripcion}
-              onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-            />
-          </label>
-          <section className="pet-vet-card" aria-labelledby="pet-vet-title">
-            <div><h4 id="pet-vet-title">Ficha veterinaria</h4><p className="muted">Registra el estado de salud y los cuidados actuales.</p></div>
-            <label>Estado de salud general<textarea maxLength={2000} value={draft.estado_salud_general} onChange={e => setDraft({ ...draft, estado_salud_general: e.target.value })} placeholder="Describe brevemente su estado actual y observaciones relevantes" /></label>
-            <div className="grid pet-vet-checks">
-              <label><input type="checkbox" checked={draft.vacunas_al_dia} onChange={e => setDraft({ ...draft, vacunas_al_dia: e.target.checked })} /> Vacunas al día</label>
-              <label><input type="checkbox" checked={draft.esterilizado} onChange={e => setDraft({ ...draft, esterilizado: e.target.checked })} /> Esterilizada</label>
-              <label><input type="checkbox" checked={draft.desparasitado} onChange={e => setDraft({ ...draft, desparasitado: e.target.checked })} /> Desparasitada</label>
-            </div>
-            <section aria-labelledby="pet-clinical-history-title">
-              <h5 id="pet-clinical-history-title">Historial clínico</h5>
-              {registros.length === 0 && <p className="muted">Aún no hay registros con fecha.</p>}
-              {registros.map((registro, index) => (
-                <div key={registro.clave} className="grid" role="group" aria-label={`Registro clínico ${index + 1}`}>
-                  <label>
-                    Tipo de procedimiento
-                    <select value={registro.tipo} onChange={e => editarRegistro(registro.clave, { tipo: e.target.value as TipoRegistroClinico })}>
-                      {Object.entries(tiposClinicos).map(([tipo, etiqueta]) => <option key={tipo} value={tipo}>{etiqueta}</option>)}
-                    </select>
-                  </label>
-                  <label>
-                    Fecha del procedimiento
-                    <input type="date" min="1000-01-01" required value={registro.fecha}
-                      onChange={e => editarRegistro(registro.clave, { fecha: e.target.value })} />
-                  </label>
-                  {registro.id === undefined && (
-                    <div className="actions">
-                      <button type="button" className="secondary"
-                        onClick={() => setRegistros(actuales => actuales.filter(item => item.clave !== registro.clave))}>
-                        Quitar registro nuevo
-                      </button>
-                    </div>
-                  )}
+          <div className="shelter-form-cards shelter-form-cards--pet-extra">
+            <section className="pet-vet-card" aria-labelledby="pet-vet-title">
+              <div><h4 id="pet-vet-title" className="shelter-form-card__title"><PetlyIcon name="pulse" /> Ficha veterinaria</h4><p className="muted">Registra el estado de salud y los cuidados actuales.</p></div>
+              <label>Estado de salud general<textarea maxLength={2000} {...register('estado_salud_general')} placeholder="Describe brevemente su estado actual y observaciones relevantes" /></label>
+              <div className="grid pet-vet-checks">
+                <label><input type="checkbox" {...register('vacunas_al_dia')} /> Vacunas al día</label>
+                <label><input type="checkbox" {...register('esterilizado')} /> Esterilizada</label>
+                <label><input type="checkbox" {...register('desparasitado')} /> Desparasitada</label>
+              </div>
+              <section aria-labelledby="pet-clinical-history-title">
+                <h5 id="pet-clinical-history-title">Historial clínico</h5>
+                {registros.length === 0 && <p className="muted">Aún no hay registros con fecha.</p>}
+                {registros.map((registro, index) => (
+                  <div key={registro.clave} className="grid" role="group" aria-label={`Registro clínico ${index + 1}`}>
+                    <label>
+                      Tipo de procedimiento
+                      <select value={registro.tipo} onChange={e => editarRegistro(registro.clave, { tipo: e.target.value as TipoRegistroClinico })}>
+                        {Object.entries(tiposClinicos).map(([tipo, etiqueta]) => <option key={tipo} value={tipo}>{etiqueta}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      Fecha del procedimiento
+                      <input type="date" min="1000-01-01" required value={registro.fecha}
+                        onChange={e => editarRegistro(registro.clave, { fecha: e.target.value })} />
+                    </label>
+                    {registro.id === undefined && (
+                      <div className="actions">
+                        <button type="button" className="secondary"
+                          onClick={() => setRegistros(actuales => actuales.filter(item => item.clave !== registro.clave))}>
+                          Quitar registro nuevo
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <div className="actions">
+                  <button type="button" className="secondary" onClick={agregarRegistro}>Agregar registro clínico</button>
                 </div>
-              ))}
-              <div className="actions">
-                <button type="button" className="secondary" onClick={agregarRegistro}>Agregar registro clínico</button>
-              </div>
+              </section>
+              {([['vacunacion', 'Evidencia de vacunación', setVaccinationFile, evidenceCurrent.vacunacion, removeVaccination, setRemoveVaccination], ['esterilizacion', 'Evidencia de esterilización', setSterilizationFile, evidenceCurrent.esterilizacion, removeSterilization, setRemoveSterilization]] as const).map(([key, title, select, stored, removing, setRemoving]) => {
+                const preview = evidencePreviews[key] ?? (stored && !removing ? mediaUrl(stored) : null);
+                return <div className="pet-vet-evidence" key={key}>
+                  <label>{title}<input key={inputVersion} type="file" accept="image/jpeg,image/png" onChange={e => { const selectedFile = e.target.files?.[0] ?? null; select(selectedFile); setRemoving(false); setEvidenceErrors(old => ({ ...old, [key]: '' })); if (selectedFile) { const reader = new FileReader(); reader.onload = () => { if (typeof reader.result === 'string') setEvidencePreviews(old => ({ ...old, [key]: reader.result as string })); }; reader.readAsDataURL(selectedFile); } else setEvidencePreviews(old => { const next = { ...old }; delete next[key]; return next; }); }} /></label>
+                  <small className="muted">JPEG o PNG, máximo {maxImagenMb} MB.</small>
+                  {preview && <div className="pet-vet-preview"><img src={preview} alt={`Vista previa: ${title.toLowerCase()}`} /><button type="button" className="secondary" onClick={() => { select(null); setEvidencePreviews(old => { const next = { ...old }; delete next[key]; return next; }); if (stored) setRemoving(true); }}>Eliminar evidencia</button></div>}
+                  {evidenceErrors[key] && <p className="feedback error" role="alert">{evidenceErrors[key]}</p>}
+                </div>;
+              })}
+              <CertificadosVeterinarios key={id ?? 'nueva'} mascotaId={id} />
+              <label>Necesidades especiales<textarea maxLength={2000} {...register('necesidades_especiales')} placeholder="Medicación, dieta específica u otros cuidados" /></label>
+              <label>
+                Alerta clínica
+                <textarea maxLength={2000} {...register('alerta_clinica')} aria-describedby="alerta-clinica-ayuda"
+                  placeholder="Condición médica o alergia que requiere cuidados específicos" />
+              </label>
+              <small id="alerta-clinica-ayuda" className="muted">
+                El adoptante titular podrá verla después de la entrega. Guarda los cambios para actualizarla o retirarla.
+              </small>
+              <QuitarAlertaClinica control={control} onClick={() => setValue('alerta_clinica', '', { shouldDirty: true })} />
             </section>
-            {([['vacunacion', 'Evidencia de vacunación', setVaccinationFile, evidenceCurrent.vacunacion, removeVaccination, setRemoveVaccination], ['esterilizacion', 'Evidencia de esterilización', setSterilizationFile, evidenceCurrent.esterilizacion, removeSterilization, setRemoveSterilization]] as const).map(([key, title, select, stored, removing, setRemoving]) => {
-              const preview = evidencePreviews[key] ?? (stored && !removing ? mediaUrl(stored) : null);
-              return <div className="pet-vet-evidence" key={key}>
-                <label>{title}<input type="file" accept="image/jpeg,image/png" onChange={e => { const selectedFile = e.target.files?.[0] ?? null; select(selectedFile); setRemoving(false); setEvidenceErrors(old => ({ ...old, [key]: '' })); if (selectedFile) { const reader = new FileReader(); reader.onload = () => { if (typeof reader.result === 'string') setEvidencePreviews(old => ({ ...old, [key]: reader.result as string })); }; reader.readAsDataURL(selectedFile); } else setEvidencePreviews(old => { const next = { ...old }; delete next[key]; return next; }); }} /></label>
-                <small className="muted">JPEG o PNG, máximo {maxImagenMb} MB.</small>
-                {preview && <div className="pet-vet-preview"><img src={preview} alt={`Vista previa: ${title.toLowerCase()}`} /><button type="button" className="secondary" onClick={() => { select(null); setEvidencePreviews(old => { const next = { ...old }; delete next[key]; return next; }); if (stored) setRemoving(true); }}>Eliminar evidencia</button></div>}
-                {evidenceErrors[key] && <p className="feedback error" role="alert">{evidenceErrors[key]}</p>}
-              </div>;
-            })}
-            <CertificadosVeterinarios key={id ?? 'nueva'} mascotaId={id} />
-            <label>Necesidades especiales<textarea maxLength={2000} value={draft.necesidades_especiales} onChange={e => setDraft({ ...draft, necesidades_especiales: e.target.value })} placeholder="Medicación, dieta específica u otros cuidados" /></label>
-            <label>
-              Alerta clínica
-              <textarea maxLength={2000} value={draft.alerta_clinica} aria-describedby="alerta-clinica-ayuda"
-                onChange={e => setDraft({ ...draft, alerta_clinica: e.target.value })}
-                placeholder="Condición médica o alergia que requiere cuidados específicos" />
-            </label>
-            <small id="alerta-clinica-ayuda" className="muted">
-              El adoptante titular podrá verla después de la entrega. Guarda los cambios para actualizarla o retirarla.
-            </small>
-            {draft.alerta_clinica && (
-              <div className="actions">
-                <button type="button" className="secondary" onClick={() => setDraft({ ...draft, alerta_clinica: '' })}>
-                  Quitar alerta clínica
-                </button>
+            <ShelterFormCard title="Fotografía y herramientas" icon="camera">
+              <div className="pet-ai-tools">
+                <p className="muted">{id
+                  ? 'La descripción IA usa los datos actuales del formulario. Para temperamento y mejora de foto se requiere la mascota y su foto guardadas.'
+                  : 'Puedes sugerir la descripción con los datos del formulario antes de guardar. Temperamento y mejora de foto se habilitan después de guardar la mascota y su fotografía.'}</p>
+                <div className="pet-ai-tools__buttons">
+                  <SugerirDescripcion control={control} busy={busy} onClick={() => void generateDescription()} />
+                  <button type="button" disabled={busy || !id || !!file} onClick={() => void suggestTemperament()}>Sugerir temperamento con Gemini</button>
+                  <button type="button" className="secondary" disabled={busy || !id || !!file} onClick={() => void improvePhoto()}>
+                    Proponer mejora de foto con IA
+                  </button>
+                </div>
+                {descriptionSuggestion && <section className="pet-ai-result" aria-label="Borrador de descripción IA">
+                  <div className="pet-ai-result__heading"><span className="pet-ai-result__eyebrow">Borrador de IA</span><h4>Revisa la descripción sugerida</h4><p className="muted">Puedes editarla antes de aplicarla a la descripción de la mascota.</p></div>
+                  <label>Borrador editable de Gemini<textarea value={descriptionSuggestion} maxLength={500} onChange={e => setDescriptionSuggestion(e.target.value)} /></label>
+                  <div className="pet-ai-result__actions"><button type="button" onClick={() => { setValue('descripcion', descriptionSuggestion, { shouldDirty: true }); setDescriptionSuggestion(''); }}>Aplicar descripción al editor</button>
+                  <button type="button" className="secondary" onClick={() => setDescriptionSuggestion('')}>Descartar borrador</button></div>
+                </section>}
+                {suggestion && <section className="pet-ai-result" aria-label="Sugerencia de temperamento"><div className="pet-ai-result__heading"><span className="pet-ai-result__eyebrow">Sugerencia pendiente</span><h4>{suggestion.etiqueta}</h4></div><p>{suggestion.explicacion}</p><p className="muted">Observación: {suggestion.evidencia || 'Sin evidencia conductual'}</p>
+                  <div className="pet-ai-result__actions">
+                  <button type="button" onClick={() => { setValue('temperamento', suggestion.etiqueta, { shouldDirty: true }); setSuggestion(null); setSuccess('Etiqueta aplicada al editor. Revisa y guarda para confirmar.'); }}>Aplicar al editor</button>
+                  <button type="button" className="secondary" onClick={() => setSuggestion(null)}>Descartar sugerencia</button></div></section>}
+                <p className="muted pet-ai-tools__note">Las sugerencias no se guardan automáticamente. Revisa los cambios y confirma con “Guardar cambios de mascota”.</p>
               </div>
-            )}
-          </section>
-          <div className="pet-ai-tools">
-            <p className="muted">{id
-              ? 'La descripción IA usa los datos actuales del formulario. Para temperamento y mejora de foto se requiere la mascota y su foto guardadas.'
-              : 'Puedes sugerir la descripción con los datos del formulario antes de guardar. Temperamento y mejora de foto se habilitan después de guardar la mascota y su fotografía.'}</p>
-            <div className="pet-ai-tools__buttons">
-              <button type="button" className="secondary" disabled={busy || !draft.nombre.trim()} onClick={() => void generateDescription()}>
-                Sugerir descripción con IA
-              </button>
-              <button type="button" disabled={busy || !id || !!file} onClick={() => void suggestTemperament()}>Sugerir temperamento con Gemini</button>
-              <button type="button" className="secondary" disabled={busy || !id || !!file} onClick={() => void improvePhoto()}>
-                Proponer mejora de foto con IA
-              </button>
-            </div>
-            {descriptionSuggestion && <section className="pet-ai-result" aria-label="Borrador de descripción IA">
-              <div className="pet-ai-result__heading"><span className="pet-ai-result__eyebrow">Borrador de IA</span><h4>Revisa la descripción sugerida</h4><p className="muted">Puedes editarla antes de aplicarla a la descripción de la mascota.</p></div>
-              <label>Borrador editable de Gemini<textarea value={descriptionSuggestion} maxLength={500} onChange={e => setDescriptionSuggestion(e.target.value)} /></label>
-              <div className="pet-ai-result__actions"><button type="button" onClick={() => { setDraft(old => ({ ...old, descripcion: descriptionSuggestion })); setDescriptionSuggestion(''); }}>Aplicar descripción al editor</button>
-              <button type="button" className="secondary" onClick={() => setDescriptionSuggestion('')}>Descartar borrador</button></div>
-            </section>}
-            {suggestion && <section className="pet-ai-result" aria-label="Sugerencia de temperamento"><div className="pet-ai-result__heading"><span className="pet-ai-result__eyebrow">Sugerencia pendiente</span><h4>{suggestion.etiqueta}</h4></div><p>{suggestion.explicacion}</p><p className="muted">Observación: {suggestion.evidencia || 'Sin evidencia conductual'}</p>
-              <div className="pet-ai-result__actions">
-              <button type="button" onClick={() => { setDraft(old => ({ ...old, temperamento: suggestion.etiqueta })); setSuggestion(null); setSuccess('Etiqueta aplicada al editor. Revisa y guarda para confirmar.'); }}>Aplicar al editor</button>
-              <button type="button" className="secondary" onClick={() => setSuggestion(null)}>Descartar sugerencia</button></div></section>}
-            <p className="muted pet-ai-tools__note">Las sugerencias no se guardan automáticamente. Revisa los cambios y confirma con “Guardar cambios de mascota”.</p>
+              <label>
+                {id ? 'Reemplazar fotografía (opcional)' : `Fotografía JPEG/PNG, máximo ${maxImagenMb} MB`}
+                <input
+                  key={inputVersion}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  required={!id}
+                  aria-invalid={Boolean(photoError)}
+                  aria-describedby={photoError ? 'pet-photo-error' : undefined}
+                  onChange={e => { setFile(e.target.files?.[0] ?? null); setPhotoError(''); setFileIsImproved(false); setImprovedPhoto(null); }}
+                />
+                {photoError && <small className="shelter-field-error" id="pet-photo-error">{photoError}</small>}
+              </label>
+              {id && <p className="muted pet-photo-note">La mejora aparece como vista previa; la original se conserva hasta que guardes.</p>}
+              {improvedPhoto && <div className="confirmation">
+                <h4>Comparar fotografía</h4>
+                <div className="grid">
+                  {improvedPhoto.originalUrl && <figure>
+                    <figcaption>Original</figcaption>
+                    <img className="detail-photo" src={mediaUrl(improvedPhoto.originalUrl)} alt="Fotografía original" />
+                  </figure>}
+                  <figure>
+                    <figcaption>Propuesta de IA</figcaption>
+                    <img className="detail-photo" src={improvedPhoto.dataUrl} alt="Vista previa de fotografía mejorada" />
+                  </figure>
+                </div>
+                <button type="button" className="secondary" onClick={selectImprovedPhoto}>Usar esta foto</button>
+              </div>}
+            </ShelterFormCard>
           </div>
-          <label>
-            {id ? 'Reemplazar fotografía (opcional)' : `Fotografía JPEG/PNG, máximo ${maxImagenMb} MB`}
-            <input
-              key={inputVersion}
-              type="file"
-              accept="image/jpeg,image/png"
-              required={!id}
-              onChange={e => { setFile(e.target.files?.[0] ?? null); setFileIsImproved(false); setImprovedPhoto(null); }}
-            />
-          </label>
-          {id && <p className="muted pet-photo-note">La mejora aparece como vista previa; la original se conserva hasta que guardes.</p>}
-          {improvedPhoto && <div className="confirmation">
-            <h4>Comparar fotografía</h4>
-            <div className="grid">
-              {improvedPhoto.originalUrl && <figure>
-                <figcaption>Original</figcaption>
-                <img className="detail-photo" src={mediaUrl(improvedPhoto.originalUrl)} alt="Fotografía original" />
-              </figure>}
-              <figure>
-                <figcaption>Propuesta de IA</figcaption>
-                <img className="detail-photo" src={improvedPhoto.dataUrl} alt="Vista previa de fotografía mejorada" />
-              </figure>
-            </div>
-            <button type="button" className="secondary" onClick={selectImprovedPhoto}>Usar esta foto</button>
-          </div>}
-          <div className="actions">
-            <button>{id ? 'Guardar cambios de mascota' : 'Registrar mascota'}</button>
-            {id && (
-              <button type="button" className="secondary" onClick={reset}>
-                Cancelar edición
-              </button>
-            )}
+          <div className="actions shelter-form__actions">
+            <button type="button" className="secondary" onClick={reset}>
+              {id ? 'Cancelar edición' : 'Cancelar'}
+            </button>
+            <button type="submit" disabled={isSubmitting}>
+              {id ? 'Guardar cambios de mascota' : 'Registrar mascota'} <PetlyIcon name="forward" />
+            </button>
           </div>
         </fieldset>
       </form>

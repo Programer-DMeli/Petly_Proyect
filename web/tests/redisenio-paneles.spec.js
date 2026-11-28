@@ -6,7 +6,7 @@ const initialShelter = { id: 1, nombre: 'Refugio Esperanza', direccion: 'Lima, P
 const profile = { vivienda: 'Casa', horasFuera: 4, presupuesto: 250, tieneNinos: false, tieneOtrasMascotas: false, finalizado: true };
 const pets = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, nombre: ['Luna', 'Toby', 'Nube', 'Miel', 'Simba', 'Bruno', 'Domi', 'Copito'][index % 8] + (index > 7 ? ' II' : ''), especie: index % 2 ? 'Gato' : 'Perro', tamano: 'Mediano', edadMeses: 24, temperamento: 'Sociable', energia: 'Media', descripcion: 'Compañero de prueba para revisar la interfaz.', albergue: 'Refugio Esperanza', albergueId: 1, ubicacion: 'Lima', estado: 'Disponible', fotografiaUrl: '/images/mascotas-portada.webp', compatibilidad: { porcentaje: 85, puntaje: 85, cobertura: 100, datosInsuficientes: false, mensaje: 'Compatibilidad orientativa.', versionReglas: 'v1', criterios: [] } }));
 
-async function mockApis(page, role, dashboard = false) {
+async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
   let favorites = [], shelter = { ...initialShelter }, currentProfile = { ...profile };
   let solicitudes = [{ id: 1, mascota: 1, mascota_nombre: 'Luna', postulante_nombre: 'Adoptante de prueba', estado: 'PENDIENTE', fecha_solicitud: '2026-10-27T10:00:00Z', mensaje_postulante: 'Quiero conocer a Luna.', observaciones_revision: '', respuestas_cuestionario: {} }];
   let events = [{ id: 1, titulo: 'Encuentro de adopción', descripcion: 'Conoce a los compañeros del albergue.', inicio: '2026-11-15T15:00:00Z', fin: '2026-11-15T18:00:00Z', ubicacion: 'Lima', contacto_publico: 'refugio@example.test', cancelado: false, albergue_nombre: 'Refugio Esperanza' }];
@@ -36,28 +36,50 @@ async function mockApis(page, role, dashboard = false) {
   }
   let horarios = [], areas = [], consents = [{ albergueId: 1, estado: 'ACTIVA' }];
   const unknown = [], writes = [];
+  let signedIn = false;
+  const rules = [], needs = [], donations = [];
+  const expediente = { id: 44, mascota_nombre: 'Copito', adoptante_nombre: 'Familia de prueba',
+    fecha_entrega: '2026-11-01', evaluacion: null, cronograma: [] };
   const paged = values => ({ results: values, count: values.length, next: null, previous: null });
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname, method = request.method();
     const body = () => request.postDataJSON() ?? {};
     const send = (json, status = 200) => route.fulfill({ status, json });
     if (!['GET', 'OPTIONS'].includes(method)) writes.push({ path, method });
-    if (path === '/api/auth/refresh') return send({ error: 'Sin sesión' }, 401);
-    if (path === '/api/auth/login') return send({ token: 'token-ui-test', expiresIn: 3600,
-      user: { id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role } });
+    if (path === '/api/auth/refresh') return sidebarCounts && signedIn
+      ? send({ token: 'token-ui-test', expiresIn: 3600, user: { id: '7', correo: 'albergue@example.test', rol: role } })
+      : send({ error: 'Sin sesión' }, 401);
+    if (path === '/api/auth/login') {
+      signedIn = true;
+      return send({ token: 'token-ui-test', expiresIn: 3600,
+        user: { id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role } });
+    }
     if (path === '/api/auth/me') return send({ id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role });
     if (path === '/api/acceso/notificaciones/eventos/') return route.fulfill({ status: 204 });
     if (path === '/api/acceso/notificaciones/') return send({ ...paged([]), no_leidas: 0 });
     if (path === '/api/albergue/alertas-compatibilidad') return send({ results: [], no_leidas: 0 });
-    if (path === '/api/mensajeria/conversaciones/no-leidos/') return send({ no_leidos: 0 });
+    if (path === '/api/mensajeria/conversaciones/no-leidos/') return send({ no_leidos: sidebarCounts ? 3 : 0 });
     if (path === '/api/mensajeria/conversaciones/') return send([]);
     if (path === '/api/mensajeria/bienvenida/') return send({ texto: '' });
-    if (path === '/api/albergues/respuestas-chatbot/') return send(paged([]));
+    if (path === '/api/albergues/respuestas-chatbot/') {
+      if (method === 'POST') {
+        rules.push({ ...body(), id: rules.length + 1 });
+        return send(rules.at(-1), 201);
+      }
+      return send(paged(rules));
+    }
     if (path === '/api/albergues/respuestas-chatbot/metricas/') return send({
       desde: url.searchParams.get('desde'), hasta: url.searchParams.get('hasta'), total_consultas: 0, preguntas: [],
     });
     if (path === '/api/albergue/resenas') return send([]);
-    if (path === '/api/necesidades/' || path === '/api/donaciones/') return send(paged([]));
+    if (path === '/api/necesidades/' || path === '/api/donaciones/') {
+      const rows = path === '/api/necesidades/' ? needs : donations;
+      if (method === 'POST') {
+        rows.push({ ...body(), id: rows.length + 1, estado: 'ABIERTA', albergue_nombre: shelter.nombre });
+        return send(rows.at(-1), 201);
+      }
+      return send(paged(rows));
+    }
     if (path === '/api/configuracion/limite-imagen') return send({ maxImagenMb: 5 });
     if (path === '/api/asistente/cuestionario/guia') return send([]);
     if (path === '/api/asistente/preguntas-frecuentes') return send([]);
@@ -81,8 +103,6 @@ async function mockApis(page, role, dashboard = false) {
     if (path === '/api/autorizaciones') { if(method === 'POST') consents = [{albergueId:1,estado:'ACTIVA'}]; return send(method === 'POST' ? consents[0] : consents, method === 'POST' ? 201 : 200); }
     if (/^\/api\/autorizaciones\/\d+$/.test(path)) { consents=[]; return send({ detail: 'Autorización revocada.' }); }
     if (path === '/api/albergues/mi-perfil/') return send(shelter);
-    if (path === '/api/albergues/mi-perfil/metricas/permanencia/') return send({ dias_promedio: null, mascotas_entregadas: 0 });
-    if (path === '/api/albergues/mi-perfil/metricas/conversion/') return send({ solicitudes_recibidas: 1, solicitudes_aprobadas: 0, tasa_conversion: 0 });
     if (path === '/api/albergues/cuentas-disponibles/') return send([{ id: 8, correo: 'albergue@example.test', asignada: true }, { id: 9, correo: 'otro@example.test', asignada: false }]);
     if (path === '/api/albergues/') return send(paged([shelter]));
     if (/^\/api\/albergues\/\d+\/$/.test(path)) { if (method === 'PATCH') shelter = { ...shelter, ...body() }; return send(shelter); }
@@ -108,9 +128,19 @@ async function mockApis(page, role, dashboard = false) {
     if (path.endsWith('/seguimiento')) return send({ solicitudId: 1, estadoActual: solicitudes[0].estado, eventos: [] });
     if (path.includes('/fotos-hogar/')) return send([]);
     if (path === '/api/contratos/expedientes/' && dashboard) return send(paged(cases));
+    if (path === '/api/contratos/expedientes/') return send(paged([expediente]));
+    if (path === '/api/contratos/expedientes/44/') return send(expediente);
+    if (path === '/api/contratos/seguimientos/' && method === 'POST') {
+      expediente.cronograma.push({ ...body(), id: 42, estado: 'PROGRAMADO',
+        estado_entrega: null, asesorias_veterinarias: [] });
+      return send(expediente.cronograma.at(-1), 201);
+    }
     if (path === '/api/contratos/casos-exito/publicados/' && dashboard) {
       expect(url.searchParams.get('albergue_id')).toBe(String(shelter.id));
       return send(paged(stories));
+    }
+    if (path === '/api/contratos/casos-exito/pendientes/' && sidebarCounts) {
+      return send(paged(stories.slice(0, 2).map(story => ({ ...story, fotos: [] }))));
     }
     if (path.startsWith('/api/contratos/')) return send(paged([]));
     if (path.startsWith('/api/acceso/verificaciones-kyc/')) return send(paged([]));
@@ -208,6 +238,33 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await shelterLink(page, 'Datos del albergue');
       await page.getByLabel('Nombre del albergue', { exact: true }).fill('Refugio Esperanza actualizado'); await page.getByRole('button', { name: 'Actualizar albergue', exact: true }).click(); await expect(page.getByText('Información del albergue guardada.', { exact: true })).toBeVisible();
       await shelterLink(page, 'Infraestructura'); await expect(page.getByRole('heading', { name: 'Infraestructura', exact: true })).toBeVisible();
+      await page.getByLabel('Nombre del área').fill('Patio de prueba');
+      await page.getByRole('button', { name: 'Agregar área' }).click();
+      await expect(page.getByText('Área guardada.', { exact: true })).toBeVisible();
+      await shelterLink(page, 'Respuestas del chatbot');
+      await page.getByLabel('Pregunta clave').fill('¿Cómo visitar el refugio?');
+      await page.getByLabel('Respuesta pública').fill('Escríbenos para coordinar tu visita.');
+      await page.getByRole('button', { name: 'Agregar respuesta' }).click();
+      await expect(page.getByText('Respuesta automática guardada.', { exact: true })).toBeVisible();
+      await shelterLink(page, 'Necesidades y donaciones');
+      const need = page.getByRole('region', { name: 'Publicar necesidad' });
+      await need.getByLabel('Título').fill('Alimento seco');
+      await need.getByLabel('Cantidad objetivo').fill('10');
+      await need.getByLabel('Unidad').fill('kg');
+      await page.getByRole('button', { name: 'Publicar necesidad' }).click();
+      await expect(page.getByText('Necesidad guardada.', { exact: true })).toBeVisible();
+      const donation = page.getByRole('region', { name: 'Registrar aporte recibido' });
+      await donation.getByLabel('Necesidad relacionada').selectOption('1');
+      await donation.getByLabel('Descripción').fill('Bolsa de alimento');
+      await donation.getByLabel('Cantidad', { exact: true }).fill('2');
+      await page.getByRole('button', { name: 'Registrar aporte' }).click();
+      await expect(page.getByText('Aporte registrado de forma privada.', { exact: true })).toBeVisible();
+      await shelterLink(page, 'Seguimiento posadopción');
+      await page.getByRole('link', { name: /Copito.*Expediente/ }).click();
+      await page.getByLabel('Tipo de actividad').selectOption('VISITA');
+      await page.getByLabel('Fecha y hora (Lima)', { exact: true }).fill('2040-11-01T10:00');
+      await page.getByRole('button', { name: 'Añadir al cronograma' }).click();
+      await expect(page.getByText('Actividad añadida al cronograma.', { exact: true })).toBeVisible();
       await shelterLink(page, 'Solicitudes');
       await page.getByRole('button', { name: 'Ver solicitud de adopción' }).click();
       const solicitud = page.getByRole('dialog', { name: 'Solicitud de adopción' });
@@ -256,14 +313,25 @@ for (const viewport of [{ width: 1672, height: 941 }, { width: 390, height: 844 
     await login(page, 'ALBERGUE');
     const heading = page.getByRole('heading', { name: 'Panel del albergue' });
     await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS('font-family', /^["']?Nunito["']?,/);
+    await expect(heading).toHaveCSS('font-weight', '800');
+    await expect(heading).toHaveCSS('color', 'rgb(7, 92, 71)');
     const mosaic = page.getByRole('region', { name: 'Cada adopción empieza aquí.' });
     await expect(mosaic.getByRole('heading', { level: 3 })).toHaveText(['Bruno', 'Luna', 'Milo']);
+    await expect(mosaic.getByRole('heading', { name: 'Bruno' })).toHaveCSS('color', 'rgb(255, 255, 255)');
     for (const [name, photo] of [['Bruno', 4], ['Luna', 5], ['Milo', 6]]) {
       const image = mosaic.getByRole('img', { name: `Foto de la historia de ${name}` });
       await expect(image).toHaveAttribute('src', new RegExp(`imagen_${photo}\.png$`));
       await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
     }
     const summary = page.getByRole('region', { name: 'Resumen de adopciones' });
+    await expect(summary.getByRole('heading', { level: 2 })).toHaveCSS('color', 'rgb(7, 92, 71)');
+    const [pageTitleSize, sectionTitleSize] = await Promise.all(
+      [heading, summary.getByRole('heading', { level: 2 })].map(title =>
+        title.evaluate(element => parseFloat(getComputedStyle(element).fontSize))
+      )
+    );
+    expect(pageTitleSize).toBeGreaterThan(sectionTitleSize);
     await expect(summary.locator('article strong')).toHaveText(['8', '6', '12']);
     await expect(summary).toContainText('La más antigua espera hace 5 días.');
     await expect(summary).toContainText('Mes anterior: 9');
@@ -287,6 +355,17 @@ for (const viewport of [{ width: 1672, height: 941 }, { width: 390, height: 844 
     }
     await fits(page);
     await page.screenshot({ path: testInfo.outputPath('inicio-albergue.png'), fullPage: true, animations: 'disabled' });
+    const surface = summary.locator('article').first();
+    await expect(surface).toHaveCSS('backdrop-filter', 'blur(8px)');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await expect(surface).toHaveCSS('backdrop-filter', 'none');
+    await expect(surface).toHaveCSS('background-color', 'rgb(244, 251, 247)');
+    await expect(summary.getByRole('heading', { level: 2 })).toBeVisible();
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    await cdp.detach();
 
     if (viewport.width < 1180) {
       await page.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('link', { name: 'Agenda' }).click();
@@ -343,7 +422,7 @@ const shelterDestinations = [
 for (const size of [sizes[0], sizes[2]]) {
   test(`menú lateral compartido en ${size.name}: todas las rutas y formularios`, async ({ page }, testInfo) => {
     await page.setViewportSize(size);
-    const { unknown } = await mockApis(page, 'ALBERGUE');
+    const { unknown } = await mockApis(page, 'ALBERGUE', false, true);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await login(page, 'ALBERGUE');
@@ -352,10 +431,22 @@ for (const size of [sizes[0], sizes[2]]) {
     const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
     const mobile = size.width < 1180;
     await expect(main.getByRole('heading', { name: 'Panel del albergue' })).toBeVisible();
+    await openShelterMenu(page);
+    await expect(nav.getByRole('link', { name: 'Mensajes', exact: true })).toHaveAccessibleDescription('3 sin leer');
+    await expect(nav.getByRole('link', { name: 'Revisar historias de adopción', exact: true }))
+      .toHaveAccessibleDescription('2 pendientes de revisión');
+    if (!mobile) {
+      await nav.screenshot({ path: testInfo.outputPath('indicador-inicio.png') });
+    }
+    if (mobile) await page.keyboard.press('Escape');
     for (const [link, path, heading] of shelterDestinations) {
       await shelterLink(page, link);
       await expect(page).toHaveURL(path);
-      await expect(main.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      const title = main.getByRole('heading', { name: heading, exact: true });
+      await expect(title).toBeVisible();
+      await expect(title).toHaveCSS('color', 'rgb(7, 92, 71)');
+      await expect(title).toHaveCSS('font-family', /^["']?Nunito["']?,/);
+      await expect(main.getByRole('heading', { name: /^(Permanencia promedio|Conversión de solicitudes)$/i })).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toHaveCount(0);
       const tools = page.locator('.workspace-header__tools');
       const toolsBox = await tools.boundingBox();
@@ -378,7 +469,7 @@ for (const size of [sizes[0], sizes[2]]) {
       await fits(page);
       await openShelterMenu(page);
       await expect(nav.getByRole('link')).toHaveCount(shelterDestinations.length);
-      await expect(nav.locator('[aria-current="page"]')).toHaveText(link);
+      await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName(link);
       if (mobile) {
         await page.keyboard.press('Escape');
         await expect(toggle).toBeFocused();
@@ -388,10 +479,14 @@ for (const size of [sizes[0], sizes[2]]) {
         const form = main.locator('.shelter-form');
         const name = form.getByLabel('Nombre del albergue');
         const address = form.getByLabel('Dirección');
+        const phone = form.getByLabel('Teléfono público');
         await expect(name).toHaveCSS('border-radius', '12px');
         const [first, second] = await Promise.all([name.boundingBox(), address.boundingBox()]);
         if (mobile) expect(second.y).toBeGreaterThan(first.y);
-        else expect(second.x).toBeGreaterThan(first.x);
+        else {
+          expect(second.width).toBeGreaterThan(first.width);
+          expect((await phone.boundingBox()).width).toBeLessThan(second.width);
+        }
         await page.screenshot({ path: testInfo.outputPath('datos-albergue.png'), fullPage: true });
         if (mobile) {
           await openShelterMenu(page);
@@ -409,9 +504,46 @@ for (const size of [sizes[0], sizes[2]]) {
     await shelterLink(page, 'Datos del albergue');
     await page.getByRole('navigation', { name: 'Pasos del panel del albergue' }).getByRole('button', { name: /Mascotas/ }).click();
     await expect(page).toHaveURL('/albergue?seccion=mascotas');
+    await expect(main.getByRole('heading', { name: /^(Permanencia promedio|Conversión de solicitudes)$/i })).toHaveCount(0);
     await expect(main.getByRole('heading', { name: 'Mascotas de mi albergue' })).toBeVisible();
     await openShelterMenu(page);
     await expect(nav.locator('[aria-current="page"]')).toHaveText('Mascotas registradas');
+    await page.goto('/albergue/seguimientos?expediente=44');
+    await expect(main.getByRole('heading', { name: /Copito.*Expediente/ })).toBeVisible();
+    if (mobile) {
+      await toggle.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(nav.getByRole('link', { name: 'Seguimiento posadopción' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(toggle).toBeFocused();
+      await expect(nav).toBeHidden();
+    } else {
+      const active = nav.getByRole('link', { name: 'Seguimiento posadopción' });
+      await expect(active).toHaveAttribute('aria-current', 'page');
+      await page.reload();
+      await expect(main.getByRole('heading', { name: /Copito.*Expediente/ })).toBeVisible();
+      await expect(active).toHaveAttribute('aria-current', 'page');
+      await nav.getByRole('link', { name: 'Perfiles autorizados' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(active).toBeFocused();
+      await expect(active).toHaveCSS('outline-style', 'solid');
+      await expect(active).toHaveCSS('outline-color', 'rgb(22, 102, 83)');
+      await expect(active).toHaveCSS('clip-path', /^shape\(/, { pseudo: 'before' });
+      const lineCount = await active.locator('span').first().evaluate(label => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getClientRects().length;
+      });
+      expect(lineCount).toBe(2);
+      await nav.screenshot({ path: testInfo.outputPath('indicador-dos-lineas-foco.png') });
+      await page.setViewportSize({ width: size.width, height: 450 });
+      await expect(nav).toBeVisible();
+      expect(await nav.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+      await nav.getByRole('link', { name: 'Necesidades y donaciones' }).focus();
+      expect(await nav.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    }
+    await openShelterMenu(page);
+    await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName('Seguimiento posadopción');
     expect(errors).toEqual([]);
     expect(unknown).toEqual([]);
   });

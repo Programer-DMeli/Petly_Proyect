@@ -1,3 +1,4 @@
+import ShelterFormCard from '../ShelterFormCard';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
@@ -157,6 +158,7 @@ export default function ResenasPage() {
               </span>
             </header>
             <p className="shelter-review-management__comment">{resena.comentario}</p>
+            <div className="shelter-form-panel"><ShelterFormCard title="Responder y moderar" icon="message">
             <label htmlFor={'respuesta-resena-' + resena.id}>Respuesta del albergue</label>
             <textarea
               id={'respuesta-resena-' + resena.id}
@@ -177,6 +179,7 @@ export default function ResenasPage() {
                 {resena.estado_moderacion === 'VISIBLE' ? 'Ocultar reseña' : 'Mostrar reseña'}
               </button>
             </div>
+            </ShelterFormCard></div>
             {resena.moderada_en && <small>Moderada el {fecha(resena.moderada_en)}</small>}
           </article>)}
         </div>}

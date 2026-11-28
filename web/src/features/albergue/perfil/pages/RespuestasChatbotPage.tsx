@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import ShelterFormCard from '../ShelterFormCard';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage } from '../../../../services/http';
 
@@ -121,36 +122,88 @@ export default function RespuestasChatbotPage() {
     <h1>Respuestas automáticas del chatbot</h1>
     <p>Configura respuestas públicas para preguntas frecuentes. Cuando la consulta coincide de forma clara, el chatbot muestra tu respuesta y el nombre del albergue; si hay varias coincidencias, responde con su orientación general.</p>
     <Feedback error={error} success={success} />
-    <form className="shelter-form shelter-form__grid" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <label>Pregunta clave
-        <input required minLength={4} maxLength={180} value={draft.pregunta_clave}
-          onChange={event => setDraft({ ...draft, pregunta_clave: event.target.value })}
-          placeholder="¿Cuál es el horario de atención?" />
-      </label>
-      <label>Categoría
-        <select value={draft.categoria} onChange={event => setDraft({ ...draft, categoria: event.target.value })}>
-          {Object.entries(categorias).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
-        </select>
-      </label>
-      <label className="shelter-form__wide">Frases que también activan la respuesta <span className="muted">(una por línea, opcional)</span>
-        <textarea maxLength={1000} rows={4} value={draft.disparadores}
-          onChange={event => setDraft({ ...draft, disparadores: event.target.value })}
-          placeholder={'horario de visitas\ncuándo puedo visitar'} />
-      </label>
-      <label className="shelter-form__wide">Respuesta pública
-        <textarea required maxLength={1200} rows={5} value={draft.respuesta}
-          onChange={event => setDraft({ ...draft, respuesta: event.target.value })}
-          placeholder="Atendemos de lunes a viernes de 9 a. m. a 5 p. m. Coordina tu visita por..." />
-      </label>
-      <label className="checkbox-label shelter-form__wide">
-        <input type="checkbox" checked={draft.activa}
-          onChange={event => setDraft({ ...draft, activa: event.target.checked })} />
-        Activar esta respuesta
-      </label>
+    <form
+      className="shelter-form"
+      onSubmit={event => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <div className="shelter-form-cards">
+        <ShelterFormCard title="Pregunta y coincidencias" icon="message">
+          <label>
+            Pregunta clave
+            <input
+              required
+              minLength={4}
+              maxLength={180}
+              value={draft.pregunta_clave}
+              onChange={event => setDraft({ ...draft, pregunta_clave: event.target.value })}
+              placeholder="¿Cuál es el horario de atención?"
+            />
+          </label>
+          <label>
+            Categoría
+            <select
+              value={draft.categoria}
+              onChange={event => setDraft({ ...draft, categoria: event.target.value })}
+            >
+              {Object.entries(categorias).map(([id, nombre]) => (
+                <option key={id} value={id}>
+                  {nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="shelter-form__wide">
+            Frases que también activan la respuesta{' '}
+            <span className="muted">(una por línea, opcional)</span>
+            <textarea
+              maxLength={1000}
+              rows={4}
+              value={draft.disparadores}
+              onChange={event => setDraft({ ...draft, disparadores: event.target.value })}
+              placeholder={'horario de visitas\ncuándo puedo visitar'}
+            />
+          </label>
+        </ShelterFormCard>
+        <ShelterFormCard title="Respuesta y publicación" icon="file">
+          <label className="shelter-form__wide">
+            Respuesta pública
+            <textarea
+              required
+              maxLength={1200}
+              rows={5}
+              value={draft.respuesta}
+              onChange={event => setDraft({ ...draft, respuesta: event.target.value })}
+              placeholder="Atendemos de lunes a viernes de 9 a. m. a 5 p. m. Coordina tu visita por..."
+            />
+          </label>
+          <label className="checkbox-label shelter-form__wide">
+            <input
+              type="checkbox"
+              checked={draft.activa}
+              onChange={event => setDraft({ ...draft, activa: event.target.checked })}
+            />
+            Activar esta respuesta
+          </label>
+        </ShelterFormCard>
+      </div>
       <div className="actions shelter-form__actions">
         <button disabled={busy}>{editing ? 'Guardar cambios' : 'Agregar respuesta'}</button>
-        {editing !== null && <button type="button" className="secondary" disabled={busy}
-          onClick={() => { setEditing(null); setDraft(empty); }}>Cancelar edición</button>}
+        {editing !== null && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => {
+              setEditing(null);
+              setDraft(empty);
+            }}
+          >
+            Cancelar edición
+          </button>
+        )}
       </div>
     </form>
 
@@ -159,23 +212,38 @@ export default function RespuestasChatbotPage() {
       <p className="muted">
         Se cuentan las consultas que activaron una respuesta configurada por tu albergue. Se guarda el conteo diario y la pregunta clave, no el mensaje libre ni la identidad del adoptante.
       </p>
-      <form className="actions" onSubmit={event => {
-        event.preventDefault();
-        void loadMetrics(metricsFrom, metricsTo);
-      }}>
-        <label>
-          Desde
-          <input type="date" value={metricsFrom} max={metricsTo || undefined}
-            onChange={event => setMetricsFrom(event.target.value)} />
-        </label>
-        <label>
-          Hasta
-          <input type="date" value={metricsTo} min={metricsFrom || undefined}
-            onChange={event => setMetricsTo(event.target.value)} />
-        </label>
-        <button disabled={metricsBusy}>
-          {metricsBusy ? 'Consultando…' : 'Actualizar métricas'}
-        </button>
+      <form
+        className="shelter-form"
+        onSubmit={event => {
+          event.preventDefault();
+          void loadMetrics(metricsFrom, metricsTo);
+        }}
+      >
+        <ShelterFormCard title="Periodo de consulta" icon="calendar">
+          <div className="shelter-form__grid shelter-form-dates">
+            <label>
+              Desde
+              <input
+                type="date"
+                value={metricsFrom}
+                max={metricsTo || undefined}
+                onChange={event => setMetricsFrom(event.target.value)}
+              />
+            </label>
+            <label>
+              Hasta
+              <input
+                type="date"
+                value={metricsTo}
+                min={metricsFrom || undefined}
+                onChange={event => setMetricsTo(event.target.value)}
+              />
+            </label>
+          </div>
+        </ShelterFormCard>
+        <div className="actions shelter-form__actions">
+          <button disabled={metricsBusy}>{metricsBusy ? 'Consultando…' : 'Actualizar métricas'}</button>
+        </div>
       </form>
       {metricsError && <p role="alert">{metricsError}</p>}
       {metrics && !metricsBusy && (

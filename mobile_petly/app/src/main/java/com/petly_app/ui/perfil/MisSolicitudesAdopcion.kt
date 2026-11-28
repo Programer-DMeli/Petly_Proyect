@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -43,6 +46,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
 
 @Composable
 internal fun MisSolicitudesAdopcion(
@@ -152,7 +157,10 @@ internal fun MisSolicitudesAdopcion(
     }
 
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.fillMaxWidth().petlyPattern(PetlyPattern.Card).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text("Mis solicitudes de adopción", style = MaterialTheme.typography.titleMedium)
             if (descargando) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -283,6 +291,8 @@ private fun HistorialDeSolicitud(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.clip(AlertDialogDefaults.shape).petlyPattern(PetlyPattern.Card),
+        containerColor = Color.Transparent,
         title = { Text(solicitud.mascota_nombre ?: "Solicitud #${solicitud.id}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

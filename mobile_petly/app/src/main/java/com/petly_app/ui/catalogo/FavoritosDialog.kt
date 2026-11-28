@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -19,6 +20,9 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.petly_app.data.model.Mascota
 import com.petly_app.ui.screen.HomeIcons
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
+import com.petly_app.ui.theme.Secondary
 
 @Composable
 fun FavoritosDialog(
@@ -27,8 +31,14 @@ fun FavoritosDialog(
     onRemoveFavorite: (Long) -> Unit,
     onDetailPet: (Long) -> Unit
 ) {
+    val darkPattern = PetlyPattern.Card.backgroundColor().luminance() < 0.5f
+    val dialogTitleColor = if (darkPattern) MaterialTheme.colorScheme.onSurface else Color(0xFF0F3A2E)
+    val dialogBodyColor = if (darkPattern) dialogTitleColor.copy(alpha = 0.88f) else Color(0xFF4A6258)
+    val dialogActionColor = if (darkPattern) Secondary else Color(0xFF13614B)
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.clip(AlertDialogDefaults.shape).petlyPattern(PetlyPattern.Card),
+        containerColor = Color.Transparent,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -44,7 +54,7 @@ fun FavoritosDialog(
                     text = "Mis Mascotas Favoritas",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F3A2E)
+                    color = dialogTitleColor
                 )
             }
         },
@@ -60,13 +70,13 @@ fun FavoritosDialog(
                         text = "Aún no has guardado mascotas favoritas.",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF0F3A2E)
+                        color = dialogTitleColor
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Explora el catálogo y toca el icono ❤️ en las mascotas que más te gusten para guardarlas aquí.",
                         fontSize = 13.sp,
-                        color = Color(0xFF4A6258)
+                        color = dialogBodyColor
                     )
                 }
             } else {
@@ -133,7 +143,7 @@ fun FavoritosDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cerrar", fontWeight = FontWeight.Bold, color = Color(0xFF13614B))
+                Text("Cerrar", fontWeight = FontWeight.Bold, color = dialogActionColor)
             }
         }
     )

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { django, json, errorMessage } from '../../../../services/http';
+import ShelterFormCard from '../ShelterFormCard';
 import Feedback from '../../../../components/Feedback';
 type Evento = {
   id: number;
@@ -108,61 +109,67 @@ export default function EventosPage({ gestionar = false }: { gestionar?: boolean
         >
           <h2>{editing ? 'Editar evento' : 'Publicar evento'}</h2>
           <fieldset disabled={busy}>
-            <div className="shelter-form__grid">
-              <label className="shelter-form__wide">
-                Título del evento
-                <input
-                  required
-                  maxLength={150}
-                  value={draft.titulo}
-                  onChange={e => setDraft({ ...draft, titulo: e.target.value })}
-                />
-              </label>
-              <label className="shelter-form__wide">
-                Descripción del evento
-                <textarea
-                  required
-                  maxLength={3000}
-                  value={draft.descripcion}
-                  onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-                />
-              </label>
-              <label>
-                Inicio del evento
-                <input
-                  required
-                  type="datetime-local"
-                  value={draft.inicio}
-                  onChange={e => setDraft({ ...draft, inicio: e.target.value })}
-                />
-              </label>
-              <label>
-                Fin del evento
-                <input
-                  required
-                  type="datetime-local"
-                  value={draft.fin}
-                  onChange={e => setDraft({ ...draft, fin: e.target.value })}
-                />
-              </label>
-              <label>
-                Ubicación del evento
-                <input
-                  required
-                  maxLength={255}
-                  value={draft.ubicacion}
-                  onChange={e => setDraft({ ...draft, ubicacion: e.target.value })}
-                />
-              </label>
-              <label>
-                Contacto público del evento
-                <input
-                  required
-                  maxLength={150}
-                  value={draft.contacto_publico}
-                  onChange={e => setDraft({ ...draft, contacto_publico: e.target.value })}
-                />
-              </label>
+            <div className="shelter-form-cards">
+              <ShelterFormCard title="Detalles del evento" icon="file">
+                <label className="shelter-form__wide">
+                  Título del evento
+                  <input
+                    required
+                    maxLength={150}
+                    value={draft.titulo}
+                    onChange={e => setDraft({ ...draft, titulo: e.target.value })}
+                  />
+                </label>
+                <label className="shelter-form__wide">
+                  Descripción del evento
+                  <textarea
+                    required
+                    maxLength={3000}
+                    value={draft.descripcion}
+                    onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
+                  />
+                </label>
+              </ShelterFormCard>
+              <ShelterFormCard title="Fecha, lugar y contacto" icon="calendar">
+                <div className="shelter-form__grid">
+                  <label>
+                    Inicio del evento
+                    <input
+                      required
+                      type="datetime-local"
+                      value={draft.inicio}
+                      onChange={e => setDraft({ ...draft, inicio: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Fin del evento
+                    <input
+                      required
+                      type="datetime-local"
+                      value={draft.fin}
+                      onChange={e => setDraft({ ...draft, fin: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Ubicación del evento
+                    <input
+                      required
+                      maxLength={255}
+                      value={draft.ubicacion}
+                      onChange={e => setDraft({ ...draft, ubicacion: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Contacto público del evento
+                    <input
+                      required
+                      maxLength={150}
+                      value={draft.contacto_publico}
+                      onChange={e => setDraft({ ...draft, contacto_publico: e.target.value })}
+                    />
+                  </label>
+                </div>
+              </ShelterFormCard>
             </div>
             <div className="actions shelter-form__actions">
               <button>{editing ? 'Guardar evento' : 'Publicar evento'}</button>

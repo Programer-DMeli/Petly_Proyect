@@ -11,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
 
 @Composable
 fun VerificacionDniScreen(
@@ -26,7 +28,13 @@ fun VerificacionDniScreen(
     var pickingFront by remember { mutableStateOf(true) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (pickingFront) selectFront(uri) else selectBack(uri) }
     val editable = !state.loading && !state.saving && state.record?.estado !in setOf("VERIFICADO", "APROBADO_MANUAL", "RECHAZADO_MANUAL", "PENDIENTE_REVISION")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxSize()
+            .petlyPattern(PetlyPattern.Screen)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         TextButton(onClick = onBack) { Text("Volver al perfil") }
         Text("Verificación de identidad", style = MaterialTheme.typography.headlineSmall)
         Text("Ingresa los datos del DNI y adjunta ambas caras. Los documentos se envían a un almacenamiento privado.")

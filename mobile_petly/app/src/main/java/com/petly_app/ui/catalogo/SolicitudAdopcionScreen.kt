@@ -1,6 +1,5 @@
 package com.petly_app.ui.catalogo
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -16,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +32,9 @@ import com.petly_app.ui.screen.HomeIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
+import com.petly_app.ui.theme.Secondary
 
 @Composable
 fun SolicitudAdopcionScreen(
@@ -42,6 +45,11 @@ fun SolicitudAdopcionScreen(
     albergueNombre: String = "",
     onAuthorizeShelter: (suspend () -> Unit)? = null
 ) {
+    val screenActionColor = if (PetlyPattern.Screen.backgroundColor().luminance() < 0.5f) {
+        Secondary
+    } else {
+        Color(0xFF126858)
+    }
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf(SolicitudAdopcionManager.getDraft(mascotaId, mascotaNombre)) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -68,7 +76,13 @@ fun SolicitudAdopcionScreen(
     }
     val solicitudExistente = SolicitudAdopcionManager.identificador(mascotaId)
     if (solicitudExistente != null && draft.finalizado) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxSize()
+                .petlyPattern(PetlyPattern.Screen)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             TextButton(onClick = onDismiss) { Text("Volver") }
             Text("Solicitud #$solicitudExistente · $mascotaNombre", style = MaterialTheme.typography.titleLarge)
             Text("Estado: ${SolicitudAdopcionManager.estado(mascotaId)}")
@@ -97,15 +111,15 @@ fun SolicitudAdopcionScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .petlyPattern(PetlyPattern.Screen)
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .background(Color(0xFFE8F8F5))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Volver
         TextButton(onClick = onDismiss) {
-            Text("← Volver a $mascotaNombre", fontWeight = FontWeight.Bold, color = Color(0xFF126858))
+            Text("← Volver a $mascotaNombre", fontWeight = FontWeight.Bold, color = screenActionColor)
         }
 
         // HEADER CARD
@@ -358,7 +372,7 @@ fun SolicitudAdopcionScreen(
             statusMessage?.let { msg ->
                 Text(
                     text = msg,
-                    color = if (errors.isEmpty()) Color(0xFF126858) else MaterialTheme.colorScheme.error,
+                    color = if (errors.isEmpty()) screenActionColor else MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
                 )
@@ -430,7 +444,7 @@ fun SolicitudAdopcionScreen(
                     text = "Guardar borrador",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF126858)
+                    color = screenActionColor
                 )
             }
         }

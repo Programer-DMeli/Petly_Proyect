@@ -119,13 +119,12 @@
 }
 
 .landing {
-  --landing-ink: #075c47;
   --floor-inset: clamp(1.5rem, 3.25vw, 3.5rem);
   position: relative;
   display: grid;
   isolation: isolate;
   overflow: hidden;
-  color: var(--landing-ink);
+  color: var(--petly-heading);
   background: #e1f1e9 url('/images/acceso/fondo.webp') center bottom / cover no-repeat;
 }
 
@@ -364,7 +363,7 @@
   border: 1px solid #fff;
   border-radius: clamp(1.55rem, 3.25vw, 3.25rem);
   background: #fcfdfc;
-  color: var(--landing-ink);
+  color: var(--petly-heading);
   font-size: clamp(1rem, 1.25vw, 1.125rem);
   box-shadow: 0 1rem 2.2rem #23564228;
   scroll-margin-top: 1.25rem;

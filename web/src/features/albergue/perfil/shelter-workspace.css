@@ -1,5 +1,6 @@
 .app.app--shelter {
   --shelter-ink: #092f29;
+  --shelter-heading: var(--petly-heading);
   --shelter-green: #166653;
   --shelter-soft: #e7f4ec;
   --shelter-mint: #c6f0dc;
@@ -332,13 +333,13 @@
 
 /* Shared management forms and the controls used by inline editing and dialogs. */
 .app--shelter .workspace--albergue {
-  --shelter-field: #f7fbf8;
+  --shelter-field: #fbfefc;
   --shelter-field-line: #aec8bc;
   --shelter-label: #22493e;
 }
 
 .app--shelter:not(.app--shelter-home) {
-  background: linear-gradient(155deg, #f2f8f3, #e8f5ed);
+  background: radial-gradient(ellipse at 0 8%, #c8f0dd, transparent 37%), linear-gradient(155deg, #edf9f2, #ddf5e8);
 }
 .app--shelter:not(.app--shelter-home) .workspace--albergue { align-content: start; }
 .app--shelter .workspace--albergue > .card {
@@ -348,11 +349,13 @@
   background: var(--petly-surface);
   box-shadow: var(--shelter-shadow);
 }
+.app--shelter .workspace--albergue :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--shelter-heading);
+}
 .app--shelter .workspace--albergue > .card h1 {
   margin-top: 0;
-  color: var(--shelter-ink);
   font-size: clamp(1.8rem, 2.45vw, 2.7rem);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
   line-height: 1.14;
   overflow-wrap: anywhere;
 }
@@ -361,63 +364,144 @@
   overflow-wrap: anywhere;
 }
 
-.shelter-form {
+.app--shelter {
+  --shelter-form-background: url('/images/fondo-formularios-albergue.png');
+  --shelter-form-art-width: clamp(14rem, 25vw, 25rem);
+}
+
+.shelter-form,
+.app--shelter .shelter-form-panel,
+.app--shelter .workspace--albergue .chat-directo-thread form {
   min-width: 0;
-  margin-block: 1rem;
-  padding: clamp(0.9rem, 1.8vw, 1.5rem);
+  padding: clamp(0.7rem, 1.45vw, 1.2rem);
   border: 1px solid var(--shelter-line);
-  border-radius: clamp(1.1rem, 1.55vw, 1.5rem);
-  background: var(--shelter-paper);
+  border-radius: clamp(1rem, 1.5vw, 1.5rem);
+  background:
+    linear-gradient(90deg, #f5fbf8, transparent 42%) right top / var(--shelter-form-art-width) 100% no-repeat,
+    var(--shelter-form-background) right top / var(--shelter-form-art-width) auto no-repeat,
+    linear-gradient(125deg, #f5fbf8 70%, #eef8f1);
 }
-.shelter-form > :is(h2, h3, h4) {
-  margin-top: 0;
+.shelter-form {
+  container: shelter-form / inline-size;
+  margin-block: 0.8rem;
 }
-.shelter-form__section + .shelter-form__section {
-  margin-top: 1.2rem;
-  padding-top: 1.2rem;
-  border-top: 1px solid var(--shelter-line);
+.shelter-form > :is(h2, h3, h4),
+.shelter-form > fieldset > h3 {
+  margin: 0 0 0.75rem;
 }
-.shelter-form__section h3 {
-  margin: 0 0 0.7rem;
-  color: var(--shelter-ink);
-  font-size: 1.08rem;
-}
+.shelter-form-cards,
 .shelter-form__grid,
-.shelter-form .grid {
+.shelter-form-card .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem clamp(0.75rem, 1.5vw, 1.3rem);
+  gap: 0.65rem clamp(0.55rem, 1vw, 0.95rem);
 }
-.shelter-form__grid > :is(h2, h3, h4, .actions, .shelter-form__wide) {
-  grid-column: 1 / -1;
+.shelter-form-cards {
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
-.shelter-form__section .grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.shelter-form-cards--paired { margin-block: 0.8rem; }
+.shelter-form-cards--paired > .shelter-form { margin: 0; }
+.shelter-form-cards--pet {
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
 }
-.shelter-form__grid > label,
-.shelter-form .grid > label {
-  margin: 0;
+.shelter-form-cards--pet-extra {
+  margin-top: 0.65rem;
 }
-.shelter-form__actions {
-  gap: 0.55rem;
-  margin: 0.8rem 0 0;
-}
-.shelter-profile-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
-  gap: 0.9rem;
-  margin-top: 1.4rem;
-}
-.workspace--albergue .shelter-profile-metrics > .card {
+.shelter-form-card {
+  min-width: 0;
   display: grid;
   align-content: start;
+  gap: 0.65rem;
+  padding: clamp(0.75rem, 1.15vw, 1.13rem);
+  border: 1px solid #cfe3d9;
+  border-radius: 1.15rem;
+  background: var(--shelter-glass-solid);
+  box-shadow: var(--shelter-glass-shadow);
+}
+.shelter-form-card .shelter-form-card__title,
+.workspace--albergue .pet-vet-card .shelter-form-card__title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   margin: 0;
-  justify-content: stretch;
+  font-size: clamp(1.02rem, 1.16vw, 1.18rem);
+  font-weight: var(--font-weight-extrabold);
+  line-height: 1.2;
+}
+.shelter-form-card__title svg { flex: none; }
+.shelter-form-card :is(label, p),
+.shelter-form__grid > label,
+.shelter-form-card .grid > label { margin: 0; }
+.shelter-form-card > .muted { font-size: 0.88rem; }
+.shelter-form__grid,
+.shelter-form-card .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.shelter-form__grid > :is(h2, h3, h4, .actions, .shelter-form__wide),
+.shelter-form-card .grid > .shelter-form__wide { grid-column: 1 / -1; }
+.shelter-form-dates { max-width: 29rem; }
+.shelter-form-short,
+.shelter-form-card input[type='number'] { max-width: 12rem; }
+.shelter-form-age {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  gap: 0.55rem;
+  align-items: end;
+}
+.shelter-form-age label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+.shelter-form__actions {
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin: 0.7rem 0 0;
+}
+.shelter-form__actions button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
   gap: 0.55rem;
 }
-.shelter-profile-metrics .shelter-stay-metric h2,
-.shelter-profile-metrics .shelter-conversion-metric h2 {
-  margin-top: 0;
+.workspace--albergue .pet-edit-form.shelter-form > fieldset > .actions:last-child {
+  margin-top: 0.7rem;
+  padding-top: 0;
+  border-top: 0;
+}
+.workspace--albergue .pet-edit-form .pet-vet-card {
+  margin: 0;
+  background: var(--shelter-glass-solid);
+  box-shadow: var(--shelter-glass-shadow);
+}
+.workspace--albergue .pet-edit-form .pet-ai-tools {
+  margin: 0;
+  gap: 0.65rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace--albergue .pet-edit-form #descripcion-mascota { min-height: 9rem; }
+.workspace--albergue .pet-edit-form .pet-photo-note { margin: 0; }
+
+@container shelter-form (min-width: 26rem) {
+  .shelter-form-cards--pet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container shelter-form (min-width: 57rem) {
+  .shelter-form-cards--pet { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .shelter-form-cards--pet-extra { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .shelter-form-cards--pet > :last-child {
+    align-content: stretch;
+    grid-template-rows: auto 1fr;
+  }
+  .shelter-form-cards--pet label[for='descripcion-mascota'] {
+    display: flex;
+    flex-direction: column;
+  }
+  .shelter-form-cards--pet #descripcion-mascota { flex: 1; }
 }
 
 .app--shelter .workspace--albergue label {
@@ -466,10 +550,6 @@
   display: grid;
   gap: 0.55rem;
   justify-items: stretch;
-  padding: 0.85rem;
-  border: 1px solid var(--shelter-line);
-  border-radius: 16px;
-  background: var(--shelter-paper);
 }
 .app--shelter .workspace--albergue .chat-directo-thread form label {
   margin: 0;
@@ -497,16 +577,15 @@
   position: static;
 }
 
-@media (min-width: 601px) and (max-width: 1000px) {
-  .shelter-form__section .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 600px) {
+  .shelter-form-cards,
   .shelter-form__grid,
-  .shelter-form .grid {
+  .shelter-form-card .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .app--shelter .workspace--albergue > .card:has(.pet-edit-form) > .card {
+    padding-inline: 0;
+    border: 0;
   }
   .shelter-form__actions button {
     flex: 1 1 auto;
@@ -516,9 +595,32 @@
   }
 }
 
+.shelter-inline-title {
+  color: var(--shelter-heading);
+}
+.shelter-inline-title svg {
+  vertical-align: -0.22em;
+  margin-inline-end: 0.35rem;
+}
+.shelter-form-date { max-width: 19rem; }
+
+.app--shelter .adoption-dialog .adoption-dialog__decision {
+  border-radius: 0;
+}
+
+.shelter-field-error {
+  display: block;
+  color: #9b302e;
+  margin-block-start: 0.28rem;
+  line-height: 1.35;
+}
+.app--shelter .workspace--albergue [aria-invalid='true'] { border-color: #a83d39; }
+
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   @media not (prefers-reduced-transparency: reduce) {
-    .app--shelter .shelter-sidebar.is-open {
+    .app--shelter .shelter-sidebar.is-open,
+    .app--shelter .shelter-form-card,
+    .app--shelter .workspace--albergue .pet-edit-form .pet-vet-card {
       background: var(--shelter-glass-tint);
       -webkit-backdrop-filter: blur(var(--shelter-glass-blur));
       backdrop-filter: blur(var(--shelter-glass-blur));

@@ -86,7 +86,8 @@ test('el albergue ve su foto, el resumen y las opiniones recibidas', async ({ pa
     ] });
     return route.fulfill({ json: { results: [], next: null } });
   });
-  await page.getByRole('button', { name: 'Comunidad', exact: true }).click();
+  const menu = page.getByRole('button', { name: 'Abrir menú de navegación' });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole('link', { name: /Reseñas recibidas/ }).click();
   await expect(page.getByRole('img', { name: 'Foto de Refugio Nube' })).toBeVisible();
   await expect(page.getByText('Cuidamos a animales rescatados.')).toBeVisible();

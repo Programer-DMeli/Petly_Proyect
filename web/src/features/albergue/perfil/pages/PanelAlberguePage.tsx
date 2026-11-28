@@ -1,12 +1,11 @@
 import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
+import ShelterFormCard from '../ShelterFormCard';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage, ApiError } from '../../../../services/http';
 import type { Shelter, Profile } from '../../../../services/types';
 import MascotasPanel from './MascotasPanel';
 import InfraestructuraPanel from './InfraestructuraPanel';
-import PermanenciaMetricCard from './PermanenciaMetricCard';
-import ConversionMetricCard from './ConversionMetricCard';
 import { getShelterSection, shelterSections } from '../shelterHomeRoute';
 type ShelterDraft = Pick<
   Shelter,
@@ -95,7 +94,7 @@ export default function PanelAlberguePage() {
   }
   function profileField(key: keyof typeof profileFields) {
     return (
-      <label key={key}>
+      <label key={key} className={key === 'direccion' ? 'shelter-form__wide' : undefined}>
         {profileFields[key]}
         <input
           id={key === 'telefono' ? 'contacto-publico' : undefined}
@@ -137,45 +136,46 @@ export default function PanelAlberguePage() {
           {!loaded ? (
             <button onClick={() => void load()}>Cargar información</button>
           ) : (
-            <form className="shelter-form"
+            <form
+              className="shelter-form"
               onSubmit={e => {
                 e.preventDefault();
                 void save();
               }}
             >
               <fieldset disabled={busy}>
-                <section className="shelter-form__section" aria-labelledby="shelter-public-fields">
-                  <h3 id="shelter-public-fields">Información pública</h3>
-                  <div className="grid">
-                    {(['nombre', 'direccion', 'telefono', 'email'] as const).map(profileField)}
+                <div className="shelter-form-cards">
+                  <ShelterFormCard title="Información pública" icon="building" heading="h3">
+                    <div className="grid">
+                      {(['nombre', 'direccion', 'telefono', 'email'] as const).map(profileField)}
+                      <label className="shelter-form-short">
+                        Capacidad máxima
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          step={1}
+                          value={draft.capacidad_maxima}
+                          onChange={e => setDraft({ ...draft, capacidad_maxima: Number(e.target.value) })}
+                        />
+                      </label>
+                    </div>
                     <label>
-                      Capacidad máxima
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        step={1}
-                        value={draft.capacidad_maxima}
-                        onChange={e =>
-                          setDraft({ ...draft, capacidad_maxima: Number(e.target.value) })
-                        }
+                      Descripción
+                      <textarea
+                        value={draft.descripcion}
+                        onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
                       />
                     </label>
-                  </div>
-                  <label>
-                    Descripción
-                    <textarea
-                      value={draft.descripcion}
-                      onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-                    />
-                  </label>
-                </section>
-                <section className="shelter-form__section" aria-labelledby="shelter-contact-fields">
-                  <h3 id="shelter-contact-fields">Contacto del responsable</h3>
-                  <div className="grid">
-                    {(['responsable_nombre', 'responsable_telefono', 'responsable_email'] as const).map(profileField)}
-                  </div>
-                </section>
+                  </ShelterFormCard>
+                  <ShelterFormCard title="Contacto del responsable" icon="message" heading="h3">
+                    <div className="grid">
+                      {(['responsable_nombre', 'responsable_telefono', 'responsable_email'] as const).map(
+                        profileField
+                      )}
+                    </div>
+                  </ShelterFormCard>
+                </div>
                 <div className="actions shelter-form__actions">
                   <button>
                     {busy ? 'Guardando…' : shelter ? 'Actualizar albergue' : 'Registrar albergue'}
@@ -228,12 +228,6 @@ export default function PanelAlberguePage() {
             </button>
           </div>
         </>
-      )}
-      {shelter && (
-        <div className="shelter-profile-metrics">
-          <PermanenciaMetricCard />
-          <ConversionMetricCard />
-        </div>
       )}
     </section>
   );

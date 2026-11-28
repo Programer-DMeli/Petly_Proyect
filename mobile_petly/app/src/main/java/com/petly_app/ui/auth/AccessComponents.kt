@@ -27,7 +27,7 @@ internal val MintContainer = Color(0xFFCEF5E7)
 internal val Forest = Color(0xFF146E58)
 internal val Ink = Color(0xFF062D24)
 internal val WarmText = Color(0xFF5C5143)
-internal val LoginType = TextStyle(fontFamily = FontFamily.Serif, fontSize = 15.sp, color = Ink)
+internal val LoginType = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, color = Ink)
 
 @Composable
 internal fun AccessTheme(content: @Composable () -> Unit) {
@@ -41,7 +41,13 @@ internal fun AccessTheme(content: @Composable () -> Unit) {
 
 @Composable
 internal fun AccessHeader() {
-    PetlyAccessLogo()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(AccessIcons.Paw, null, tint = Forest, modifier = Modifier.size(39.dp))
+        Text(
+            "Petly",
+            style = LoginType.copy(fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.ExtraBold, color = Forest)
+        )
+    }
     Spacer(Modifier.height(16.dp))
     Text("Tu nuevo mejor amigo\nte está esperando", modifier = Modifier.fillMaxWidth(),
         style = LoginType.copy(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import ShelterFormCard from '../ShelterFormCard';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage } from '../../../../services/http';
 import type { Infrastructure } from '../../../../services/types';
@@ -87,80 +88,87 @@ export default function InfraestructuraPanel({ shelterId }: { shelterId: number 
     <section className="card">
       <h2>Infraestructura</h2>
       <Feedback error={error} success={success} />
-      <form className="shelter-form"
+      <form
+        className="shelter-form"
         onSubmit={e => {
           e.preventDefault();
           void save();
         }}
       >
         <fieldset disabled={busy}>
-          <div className="grid">
-            <label>
-              Tipo de área
-              <select
-                value={draft.tipo}
-                onChange={e => setDraft({ ...draft, tipo: e.target.value })}
-              >
-                {types.map(t => (
-                  <option key={t} value={t}>
-                    {t.replaceAll('_', ' ')}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Nombre del área
-              <input
-                required
-                maxLength={100}
-                value={draft.nombre}
-                onChange={e => setDraft({ ...draft, nombre: e.target.value })}
-              />
-            </label>
-            <label>
-              Capacidad del área
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={draft.capacidad}
-                onChange={e => setDraft({ ...draft, capacidad: e.target.value })}
-              />
-            </label>
-            <label>
-              Metros cuadrados
-              <input
-                type="number"
-                min={0}
-                max={999999.99}
-                step="0.01"
-                value={draft.metros_cuadrados}
-                onChange={e => setDraft({ ...draft, metros_cuadrados: e.target.value })}
-              />
-            </label>
+          <div className="shelter-form-cards">
+            <ShelterFormCard title="Datos del área" icon="building">
+              <div className="grid">
+                <label>
+                  Tipo de área
+                  <select
+                    value={draft.tipo}
+                    onChange={e => setDraft({ ...draft, tipo: e.target.value })}
+                  >
+                    {types.map(t => (
+                      <option key={t} value={t}>
+                        {t.replaceAll('_', ' ')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Nombre del área
+                  <input
+                    required
+                    maxLength={100}
+                    value={draft.nombre}
+                    onChange={e => setDraft({ ...draft, nombre: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Capacidad del área
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={draft.capacidad}
+                    onChange={e => setDraft({ ...draft, capacidad: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Metros cuadrados
+                  <input
+                    type="number"
+                    min={0}
+                    max={999999.99}
+                    step="0.01"
+                    value={draft.metros_cuadrados}
+                    onChange={e => setDraft({ ...draft, metros_cuadrados: e.target.value })}
+                  />
+                </label>
+              </div>
+            </ShelterFormCard>
+            <ShelterFormCard title="Descripción y equipamiento" icon="file">
+              <label>
+                Descripción del área
+                <textarea
+                  value={draft.descripcion}
+                  onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
+                />
+              </label>
+              <label>
+                Equipamiento
+                <textarea
+                  value={draft.equipamiento}
+                  onChange={e => setDraft({ ...draft, equipamiento: e.target.value })}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={draft.activo}
+                  onChange={e => setDraft({ ...draft, activo: e.target.checked })}
+                />{' '}
+                Área activa
+              </label>
+            </ShelterFormCard>
           </div>
-          <label>
-            Descripción del área
-            <textarea
-              value={draft.descripcion}
-              onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-            />
-          </label>
-          <label>
-            Equipamiento
-            <textarea
-              value={draft.equipamiento}
-              onChange={e => setDraft({ ...draft, equipamiento: e.target.value })}
-            />
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={draft.activo}
-              onChange={e => setDraft({ ...draft, activo: e.target.checked })}
-            />{' '}
-            Área activa
-          </label>
           <div className="actions shelter-form__actions">
             <button>{id ? 'Actualizar área' : 'Agregar área'}</button>
             {id && (

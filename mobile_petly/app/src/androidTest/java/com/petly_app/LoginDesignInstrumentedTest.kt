@@ -20,8 +20,8 @@ class LoginDesignInstrumentedTest {
         var submitted: Pair<String, String>? = null
         compose.setContent { LoginScreen(AuthUiState(), { email, password -> submitted = email to password }, {}, {}) }
         compose.onNodeWithTag("login_submit").assertIsNotEnabled()
-        compose.onNodeWithTag("login_email").performTextInput("persona@example.test")
-        compose.onNodeWithTag("login_password").performTextInput("secreto123")
+        compose.onNodeWithTag("login_email").performScrollTo().performTextInput("persona@example.test")
+        compose.onNodeWithTag("login_password").performScrollTo().performTextInput("secreto123")
         compose.onNodeWithContentDescription("Mostrar contraseña").performScrollTo().performClick()
         compose.onNodeWithTag("login_password").assertTextContains("secreto123")
         compose.onNodeWithContentDescription("Ocultar contraseña").performClick()
@@ -33,8 +33,8 @@ class LoginDesignInstrumentedTest {
         val state = mutableStateOf(AuthUiState(blockedEmail = "persona@example.test", lockRemainingSeconds = 60))
         var submissions = 0
         compose.setContent { LoginScreen(state.value, { _, _ -> submissions++ }, {}, {}) }
-        compose.onNodeWithTag("login_email").performTextInput("persona@example.test")
-        compose.onNodeWithTag("login_password").performTextInput("secreto123")
+        compose.onNodeWithTag("login_email").performScrollTo().performTextInput("persona@example.test")
+        compose.onNodeWithTag("login_password").performScrollTo().performTextInput("secreto123")
         compose.onNodeWithTag("login_submit").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Puedes volver a intentar en 1:00", substring = true).assertExists()
         compose.runOnIdle { state.value = AuthUiState(busy = true) }
@@ -45,24 +45,29 @@ class LoginDesignInstrumentedTest {
         compose.runOnIdle { assertEquals(0, submissions) }
     }
 
-    @Test fun recoveryAndBothRegistrationLinksNavigate() {
+    @Test fun recoveryAndRegistrationLinksNavigate() {
         var registrations = 0
         var recoveries = 0
         compose.setContent { LoginScreen(AuthUiState(), { _, _ -> }, { registrations++ }, {}, onRecovery = { recoveries++ }) }
-        compose.onNodeWithText("Crear cuenta").performScrollTo().performClick()
-        compose.onNodeWithText("Regístrate gratis").performScrollTo().performClick()
+        compose.onNodeWithText("Regístrate").performScrollTo().performClick()
         compose.onNodeWithText("¿Olvidaste tu contraseña?").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(2, registrations); assertEquals(1, recoveries) }
+        compose.runOnIdle {
+            assertEquals(1, registrations)
+            assertEquals(1, recoveries)
+        }
     }
 
-    @Test fun alternativeAccessExplainsAvailabilityWithoutLoggingIn() {
+    @Test fun developerPreviewOpensWithoutLoggingIn() {
         var submissions = 0
-        compose.setContent { LoginScreen(AuthUiState(), { _, _ -> submissions++ }, {}, {}) }
-        for (provider in listOf("Google", "Huella")) {
-            compose.onNodeWithText(provider).performScrollTo().performClick()
-            compose.onNodeWithText("Próximamente").assertIsDisplayed()
-            compose.onNodeWithText("Entendido").performClick()
+        var previews = 0
+        compose.setContent {
+            LoginScreen(AuthUiState(), { _, _ -> submissions++ }, {}, {}, onPreview = { previews++ })
         }
-        compose.runOnIdle { assertEquals(0, submissions) }
+        compose.onNodeWithText("Opciones de desarrollo").performScrollTo().performClick()
+        compose.onNodeWithText("Ver pantallas de prueba").performClick()
+        compose.runOnIdle {
+            assertEquals(1, previews)
+            assertEquals(0, submissions)
+        }
     }
 }

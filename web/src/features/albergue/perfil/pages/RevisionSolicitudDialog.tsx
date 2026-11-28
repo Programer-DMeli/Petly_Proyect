@@ -1,3 +1,4 @@
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
@@ -208,8 +209,8 @@ export default function RevisionSolicitudDialog({
             )}
             <h3>Formulario del adoptante</h3>
             <RespuestasAdoptante solicitud={solicitud} />
-            {solicitud.estado === 'APROBADA' && <section className="adoption-section">
-              <h3>Revisión veterinaria</h3>
+            {solicitud.estado === 'APROBADA' && <section className="adoption-section shelter-form-panel">
+              <h3 className="shelter-inline-title"><PetlyIcon name="pulse" /> Revisión veterinaria</h3>
               <details>
                 <summary>Consultar ficha veterinaria de {solicitud.mascota_nombre}</summary>
                 {solicitud.ficha_veterinaria ? <dl className="adoption-fields">
@@ -227,17 +228,17 @@ export default function RevisionSolicitudDialog({
                 </div>
               </>}
             </section>}
-            {solicitud.estado === 'APROBADA' && solicitud.estado_revision_veterinaria === 'APTA' && <section className="adoption-section">
-              <h3>Recojo</h3>
+            {solicitud.estado === 'APROBADA' && solicitud.estado_revision_veterinaria === 'APTA' && <section className="adoption-section shelter-form-panel">
+              <h3 className="shelter-inline-title"><PetlyIcon name="calendar" /> Recojo</h3>
               {solicitud.fecha_recojo_programado && <p>Programado: {new Date(solicitud.fecha_recojo_programado).toLocaleString('es-PE')}</p>}
-              <label>Fecha y hora acordada<input type="datetime-local" value={fechaRecojo} disabled={guardando} onChange={e => setFechaRecojo(e.target.value)} /></label>
+              <label className="shelter-form-date">Fecha y hora acordada<input type="datetime-local" value={fechaRecojo} disabled={guardando} onChange={e => setFechaRecojo(e.target.value)} /></label>
               <label>Mensaje para coordinar<textarea maxLength={1000} value={mensajeRecojo} disabled={guardando} onChange={e => setMensajeRecojo(e.target.value)} placeholder="Punto de encuentro e indicaciones" /></label>
               <button type="button" disabled={guardando || !fechaRecojo || !mensajeRecojo.trim()} onClick={() => void actualizarHito('programar-recojo', { fecha_recojo_programado: `${fechaRecojo}:00-05:00`, mensaje_recojo: mensajeRecojo }, 'Recojo programado y mensaje enviado al adoptante.')}>{solicitud.fecha_recojo_programado ? 'Actualizar recojo' : 'Programar recojo'}</button>
             </section>}
-            {solicitud.estado === 'APROBADA' && solicitud.estado_revision_veterinaria === 'APTA' && solicitud.fecha_recojo_programado && <section className="adoption-section">
-              <h3>Confirmar entrega</h3>
+            {solicitud.estado === 'APROBADA' && solicitud.estado_revision_veterinaria === 'APTA' && solicitud.fecha_recojo_programado && <section className="adoption-section shelter-form-panel">
+              <h3 className="shelter-inline-title"><PetlyIcon name="check" /> Confirmar entrega</h3>
               {solicitud.entrega_satisfaccion ? <p>Entrega registrada · satisfacción {solicitud.entrega_satisfaccion}/5</p> : <>
-                <label>Satisfacción con la adopción<select value={satisfaccion} disabled={guardando} onChange={e => setSatisfaccion(e.target.value)}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n}/5</option>)}</select></label>
+                <label className="shelter-form-short">Satisfacción con la adopción<select value={satisfaccion} disabled={guardando} onChange={e => setSatisfaccion(e.target.value)}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n}/5</option>)}</select></label>
                 <label>Comentario breve (opcional)<textarea maxLength={1000} value={notasEntrega} disabled={guardando} onChange={e => setNotasEntrega(e.target.value)} /></label>
                 <label><input type="checkbox" checked={confirmada} disabled={guardando} onChange={e => setConfirmada(e.target.checked)} /> Confirmo que la entrega se realizó y la adopción fue exitosa.</label>
                 <p className="muted">Se requiere el contrato firmado con su documento final.</p>
@@ -257,8 +258,8 @@ export default function RevisionSolicitudDialog({
         )}
       </div>
       {revisable && (
-        <footer className="adoption-dialog__decision">
-          <h3>Decisión del albergue</h3>
+        <footer className="adoption-dialog__decision shelter-form-panel">
+          <h3 className="shelter-inline-title"><PetlyIcon name="clipboard" /> Decisión del albergue</h3>
           <label>
             Motivo de la decisión
             <textarea

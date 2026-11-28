@@ -27,6 +27,8 @@ import com.petly_app.data.repository.FavoritosManager
 import com.petly_app.data.repository.SolicitudAdopcionManager
 import com.petly_app.ui.common.PreviewNotice
 import com.petly_app.ui.screen.HomeIcons
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
 
 val DetailMintBackground = Color(0xFFE8F8F5)
 val DetailDarkGreen = Color(0xFF126858)
@@ -159,7 +161,10 @@ fun DetalleMascotaScreen(
                     PetHeaderInfoCard(mascota = mascota)
                     mascota.compatibilidad?.let { score ->
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(
+                                Modifier.fillMaxWidth().petlyPattern(PetlyPattern.Card).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(score.porcentaje?.let { "$it% compatible" } ?: "Información insuficiente", style = MaterialTheme.typography.titleMedium)
                                 if (score.porcentaje == null) {
                                     Text("Completa tu cuestionario para conocer cómo encajan tu hogar y ${mascota.nombre}.")

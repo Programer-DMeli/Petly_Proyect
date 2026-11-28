@@ -16,6 +16,8 @@ import com.petly_app.ui.perfil.OpinionesAlbergue
 import com.petly_app.data.remote.EstadoResena
 import com.petly_app.data.remote.ResenasApi
 import com.petly_app.data.repository.admiteReporte
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
 
 @Composable
 fun SeguimientosScreen(
@@ -37,7 +39,10 @@ fun SeguimientosScreen(
     }
     LazyColumn(
         state = lista,
-        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+        modifier = Modifier
+            .fillMaxSize()
+            .petlyPattern(PetlyPattern.Screen)
+            .safeDrawingPadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

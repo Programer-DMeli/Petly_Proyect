@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import ShelterFormCard from '../ShelterFormCard';
 import Feedback from '../../../../components/Feedback';
 import { django, downloadDjango, errorMessage, json } from '../../../../services/http';
 import { Hito, Reporte } from '../../../seguimiento/Cronograma';
@@ -210,22 +211,58 @@ function Programar({ expedienteId, editing, busy, ejecutar, limpiar }: {
     if (guardado) { setDia(''); setNotas(''); limpiar(); }
   }
 
-  return <form className="shelter-form shelter-form__grid" onSubmit={event => void guardar(event)}>
+  return <form className="shelter-form" onSubmit={event => void guardar(event)}>
     <h4>{editing ? 'Editar actividad' : 'Programar actividad'}</h4>
-    <label>Tipo de actividad
-      <select value={tipo} disabled={Boolean(editing)} onChange={event => setTipo(event.target.value as Seguimiento['modalidad'])}>
-        {Object.entries(modalidad).map(([valor, label]) => <option key={valor} value={valor}>{label}</option>)}
-      </select>
-    </label>
-    <label>{tipo === 'REPORTE' ? 'Fecha y hora límite (Lima)' : 'Fecha y hora (Lima)'}
-      <input required type="datetime-local" value={dia} onChange={event => setDia(event.target.value)} />
-    </label>
-    <label className="shelter-form__wide">{tipo === 'REPORTE' ? 'Qué debe incluir el reporte' : 'Notas'}
-      <textarea required={tipo === 'REPORTE'} placeholder={tipo === 'REPORTE' ? 'Ej. Describe su apetito y añade una foto de su lugar de descanso.' : undefined}
-        maxLength={500} value={notas} onChange={event => setNotas(event.target.value)} /></label>
-    <div className="actions">
+    <div className="shelter-form-cards">
+      <ShelterFormCard title="Tipo y fecha" icon="calendar">
+        <label>
+          Tipo de actividad
+          <select
+            value={tipo}
+            disabled={Boolean(editing)}
+            onChange={event => setTipo(event.target.value as Seguimiento['modalidad'])}
+          >
+            {Object.entries(modalidad).map(([valor, label]) => (
+              <option key={valor} value={valor}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {tipo === 'REPORTE' ? 'Fecha y hora límite (Lima)' : 'Fecha y hora (Lima)'}
+          <input
+            required
+            type="datetime-local"
+            value={dia}
+            onChange={event => setDia(event.target.value)}
+          />
+        </label>
+      </ShelterFormCard>
+      <ShelterFormCard title="Indicaciones" icon="file">
+        <label className="shelter-form__wide">
+          {tipo === 'REPORTE' ? 'Qué debe incluir el reporte' : 'Notas'}
+          <textarea
+            required={tipo === 'REPORTE'}
+            placeholder={
+              tipo === 'REPORTE'
+                ? 'Ej. Describe su apetito y añade una foto de su lugar de descanso.'
+                : undefined
+            }
+            maxLength={500}
+            value={notas}
+            onChange={event => setNotas(event.target.value)}
+          />
+        </label>
+      </ShelterFormCard>
+    </div>
+    <div className="actions shelter-form__actions">
       <button disabled={busy}>{editing ? 'Guardar cambios' : 'Añadir al cronograma'}</button>
-      {editing && <button className="secondary" type="button" onClick={limpiar}>Cancelar edición</button>}
+      {editing && (
+        <button className="secondary" type="button" onClick={limpiar}>
+          Cancelar edición
+        </button>
+      )}
     </div>
   </form>;
 }
@@ -255,22 +292,54 @@ function Evaluar({ expediente, primerReporte, busy, ejecutar }: {
   return <section>
     <h3>Evaluación y cierre</h3>
     {!primerReporte && <p>La evaluación se habilita cuando el adoptante envíe el primer reporte.</p>}
-    <form className="shelter-form" onSubmit={event => {
-      event.preventDefault();
-      void ejecutar(() => django(`${destino}evaluar-expediente/`, {
-        method: 'POST', body: json({ calificacion_adaptacion: Number(rating), observaciones_cierre: notas.trim() }),
-      }), 'Evaluación guardada.');
-    }}>
+    <form
+      className="shelter-form"
+      onSubmit={event => {
+        event.preventDefault();
+        void ejecutar(
+          () =>
+            django(`${destino}evaluar-expediente/`, {
+              method: 'POST',
+              body: json({
+                calificacion_adaptacion: Number(rating),
+                observaciones_cierre: notas.trim(),
+              }),
+            }),
+          'Evaluación guardada.'
+        );
+      }}
+    >
       <fieldset disabled={!primerReporte || busy}>
-        <label>Nivel de adaptación
-          <select required value={rating} onChange={event => setRating(event.target.value)}>
-            <option value="">Selecciona una calificación</option>
-            {['Requiere atención', 'Adaptación difícil', 'Adaptación en proceso', 'Buena adaptación', 'Adaptación excelente']
-              .map((label, index) => <option value={index + 1} key={label}>{index + 1} · {label}</option>)}
-          </select>
-        </label>
-        <label>Observaciones<textarea maxLength={2000} value={notas} onChange={event => setNotas(event.target.value)} /></label>
-        <button disabled={!rating}>Guardar evaluación</button>
+        <ShelterFormCard title="Adaptación de la mascota" icon="pulse">
+          <label>
+            Nivel de adaptación
+            <select required value={rating} onChange={event => setRating(event.target.value)}>
+              <option value="">Selecciona una calificación</option>
+              {[
+                'Requiere atención',
+                'Adaptación difícil',
+                'Adaptación en proceso',
+                'Buena adaptación',
+                'Adaptación excelente',
+              ].map((label, index) => (
+                <option value={index + 1} key={label}>
+                  {index + 1} · {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Observaciones
+            <textarea
+              maxLength={2000}
+              value={notas}
+              onChange={event => setNotas(event.target.value)}
+            />
+          </label>
+        </ShelterFormCard>
+        <div className="actions shelter-form__actions">
+          <button disabled={!rating}>Guardar evaluación</button>
+        </div>
       </fieldset>
     </form>
     <button type="button" className="secondary" disabled={!guardada || busy} onClick={() => {

@@ -72,6 +72,9 @@ test('el acceso conserva su composición en escritorio y móvil', async ({ page 
   const access = page.getByRole('region', { name: 'Inicia sesión' });
   await expect(welcome).toBeVisible();
   await expect(access).toBeVisible();
+  await expect(welcome).toHaveCSS('font-family', /^["']?Nunito["']?,/);
+  await expect(welcome).toHaveCSS('color', 'rgb(7, 92, 71)');
+  await expect(access.getByRole('heading')).toHaveCSS('font-family', /^["']?Nunito["']?,/);
   const desktopWelcome = await welcome.boundingBox();
   const desktopAccess = await access.boundingBox();
   expect(desktopWelcome.x + desktopWelcome.width).toBeLessThan(desktopAccess.x);
@@ -95,6 +98,7 @@ for (const viewport of [
     await mockPublicSession(page, undefined, () => ({ json: featured }));
     await page.setViewportSize(viewport);
     await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /^["']?Nunito["']?,/);
     const switcher = page.getByRole('navigation', { name: 'Cambiar pantalla' });
     const forward = switcher.getByRole('link', { name: 'Ir a iniciar sesión' });
     const back = switcher.getByRole('link', { name: 'Volver a Bienvenida' });

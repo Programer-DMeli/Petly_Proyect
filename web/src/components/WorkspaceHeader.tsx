@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { logoutSession, type Session } from '../services/session';
 import NotificacionesMenu from './NotificacionesMenu';
 import PetlyIcon, { type PetlyIconName } from './PetlyIcon';
 import { getShelterSection, isShelterHome } from '../features/albergue/perfil/shelterHomeRoute';
+import { MensajesNoLeidosContext } from '../services/mensajesNoLeidos';
 
 type Item = { label: string; to: string; description: string };
 type Group = { label: string; items: Item[] };
@@ -227,12 +228,18 @@ const shelterLabels: Record<string, string> = {
   '/albergue/eventos': 'Eventos de adopción',
 };
 
-export default function WorkspaceHeader({ session, shelterWorkspace = false }: { session: Session; shelterWorkspace?: boolean }) {
+export default function WorkspaceHeader({ session, shelterWorkspace = false, historiasPendientes = null }: {
+  session: Session;
+  shelterWorkspace?: boolean;
+  historiasPendientes?: number | null;
+}) {
+  const mensajesNoLeidos = useContext(MensajesNoLeidosContext);
   const [logoutError, setLogoutError] = useState('');
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [mobile, setMobile] = useState(false);
   const ref = useRef<HTMLElement>(null);
+  const shelterNavRef = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -247,6 +254,15 @@ export default function WorkspaceHeader({ session, shelterWorkspace = false }: {
     setOpen(null);
     setMobile(false);
   }, [location.key]);
+  useLayoutEffect(() => {
+    const nav = shelterNavRef.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current || !nav.clientHeight) return;
+    const viewport = nav.getBoundingClientRect();
+    const option = current.getBoundingClientRect();
+    if (option.top < viewport.top) nav.scrollTop += option.top - viewport.top - 6;
+    else if (option.bottom > viewport.bottom) nav.scrollTop += option.bottom - viewport.bottom + 6;
+  }, [location.key, mobile]);
   useEffect(() => {
     function outside(event: PointerEvent) {
       if (!ref.current?.contains(event.target as Node)) {
@@ -324,27 +340,47 @@ export default function WorkspaceHeader({ session, shelterWorkspace = false }: {
             setMobile(!mobile);
             setOpen(null);
           }}
+          onKeyDown={event => {
+            if (!shelterWorkspace || event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            setMobile(true);
+            setOpen(null);
+            requestAnimationFrame(() => {
+              const nav = shelterNavRef.current;
+              const current = nav?.querySelector<HTMLAnchorElement>('[aria-current="page"]');
+              (current ?? nav?.querySelector<HTMLAnchorElement>('a'))?.focus();
+            });
+          }}
         >
           <span aria-hidden="true">☰</span> Menú
         </button>
         {shelterWorkspace ? (
-          <nav id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
+          <nav ref={shelterNavRef} id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
             aria-label="Navegación del albergue">
             <Link to={home} aria-current={isShelterHome(location.pathname, location.search) ? 'page' : undefined}
               onClick={closeShelterMenu}>
-              <PetlyIcon name="home" /> Inicio
+              <PetlyIcon name="home" /> <span>Inicio</span>
             </Link>
             {groups['ALBERGUE'].map(group => (
-              <div className="shelter-sidebar__group" key={group.label}>
-                <p>{group.label}</p>
-                {group.items.map(item => (
-                  <Link key={item.to} to={item.to}
-                    aria-current={isShelterItemCurrent(item.to) ? 'page' : undefined}
-                    onClick={closeShelterMenu}>
-                    <PetlyIcon name={shelterIcons[item.to] ?? 'file'} />
-                    {shelterLabels[item.to] ?? item.label}
-                  </Link>
-                ))}
+              <div className="shelter-sidebar__group" key={group.label} role="group" aria-label={group.label}>
+                <p aria-hidden="true">{group.label}</p>
+                {group.items.map(item => {
+                  const mensajes = item.to === '/albergue/mensajes';
+                  const count = mensajes ? mensajesNoLeidos
+                    : item.to === '/albergue/casos-exito' ? historiasPendientes : null;
+                  const badge = count !== null && count > 0;
+                  return (
+                    <Link key={item.to} to={item.to}
+                      aria-current={isShelterItemCurrent(item.to) ? 'page' : undefined}
+                      aria-description={badge ? `${count} ${mensajes ? 'sin leer' :
+                        count === 1 ? 'pendiente de revisión' : 'pendientes de revisión'}` : undefined}
+                      onClick={closeShelterMenu}>
+                      <PetlyIcon name={shelterIcons[item.to] ?? 'file'} />
+                      <span>{shelterLabels[item.to] ?? item.label}</span>
+                      {badge && <span className="shelter-sidebar__count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
+                    </Link>
+                  );
+                })}
               </div>
             ))}
           </nav>

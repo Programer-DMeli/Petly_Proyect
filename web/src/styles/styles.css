@@ -1,11 +1,12 @@
 /* Estilos base de Petly web — Verde Refugio identidad visual. */
 
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
 
 :root {
   /* Paleta Verde Refugio */
   --petly-primary: #166d56;
   --petly-primary-dark: #125643;
+  --petly-heading: #075c47;
   --petly-primary-light: #1aa382;
   --petly-secondary: #c8e8d8;
   --petly-accent: #f4b860;
@@ -39,6 +40,14 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:where(button, input, select, textarea, optgroup, code) {
+  font-family: inherit;
+}
+
+::file-selector-button {
+  font-family: inherit;
 }
 
 .app {
@@ -91,7 +100,6 @@ body {
   border: 1px solid #f7d8d1;
   border-radius: 999px;
   background: #fff3ef;
-  font-family: 'Baloo 2', var(--font-family);
   font-size: 1rem;
   color: #a9474d;
   font-weight: 700;
@@ -729,14 +737,12 @@ textarea:focus-visible {
 }
 .shelter-stat-card strong {
   color: #176b55;
-  font-family: 'Nunito', sans-serif;
   font-size: 1.65rem;
   font-weight: 700;
   line-height: 1.15;
 }
 .shelter-stat-card span {
   color: #718078;
-  font-family: 'Inter', sans-serif;
   font-size: 0.88rem;
 }
 .shelter-success {
@@ -762,19 +768,16 @@ textarea:focus-visible {
 .shelter-success h2 {
   margin: 0;
   color: #176b55;
-  font-family: 'Nunito', sans-serif;
   font-size: 1.05rem;
   line-height: 1.4;
 }
 .shelter-success p {
   margin: 0.15rem 0 0;
   color: #4f7565;
-  font-family: 'Inter', sans-serif;
   font-size: 0.9rem;
 }
 .shelter-overview > .feedback {
   margin: 0;
-  font-family: 'Inter', sans-serif;
 }
 .shelter-search {
   display: grid;
@@ -789,7 +792,6 @@ textarea:focus-visible {
 .shelter-search h2 {
   margin: 0;
   color: #176b55;
-  font-family: 'Nunito', sans-serif;
   font-size: 1.05rem;
   font-weight: 700;
 }
@@ -828,7 +830,6 @@ textarea:focus-visible {
   outline: 0;
   box-shadow: none;
   color: #183a30;
-  font-family: 'Inter', sans-serif;
   font-size: 0.9rem;
 }
 .shelter-search__field input:focus {
@@ -862,7 +863,6 @@ textarea:focus-visible {
   background: #176b55;
   border-color: #176b55;
   color: #fff;
-  font-family: 'Nunito', sans-serif;
   font-weight: 700;
 }
 .shelter-search__actions button.secondary {
@@ -889,29 +889,24 @@ textarea:focus-visible {
 .shelter-list__header h2 {
   margin: 0;
   color: #176b55;
-  font-family: 'Nunito', sans-serif;
   font-size: 1.05rem;
   font-weight: 700;
 }
 .shelter-list__header > span {
   flex: 0 0 auto;
   color: #718078;
-  font-family: 'Inter', sans-serif;
   font-size: 0.8rem;
 }
 .shelter-list__content {
   padding: 0.85rem;
   color: #718078;
-  font-family: 'Inter', sans-serif;
   font-size: 0.9rem;
 }
 .shelter-list__content .shelter-card {
   color: #183a30;
-  font-family: 'Inter', sans-serif;
 }
 .shelter-list__content .shelter-card h3,
 .shelter-list__content .shelter-card button {
-  font-family: 'Nunito', sans-serif;
 }
 .shelter-empty {
   margin: 0;
@@ -922,7 +917,6 @@ textarea:focus-visible {
 .shelter-empty h3 {
   margin: 0;
   color: #176b55;
-  font-family: 'Nunito', sans-serif;
 }
 .shelter-empty p {
   margin-bottom: 0;
@@ -933,10 +927,8 @@ textarea:focus-visible {
   justify-content: center;
   gap: 0.8rem;
   margin-top: 0.85rem;
-  font-family: 'Inter', sans-serif;
 }
 .shelter-list__pagination button {
-  font-family: 'Nunito', sans-serif;
 }
 .pet img {
   height: 260px;

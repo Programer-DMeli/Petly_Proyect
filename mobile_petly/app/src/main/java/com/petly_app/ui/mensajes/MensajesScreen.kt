@@ -24,6 +24,8 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
 
 private const val ERROR_ACTUALIZACION = "No se pudieron actualizar los mensajes."
 
@@ -143,7 +145,9 @@ fun MensajesScreen(
             }
         }
     }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    val pattern = if (selected == null && initialShelterId == null) PetlyPattern.Screen
+        else PetlyPattern.Conversation
+    Column(Modifier.fillMaxSize().petlyPattern(pattern).padding(16.dp)) {
         if (onBack != null) TextButton(onClick = onBack) { Text("← Volver a la mascota") }
         Text("Mensajes con albergues", style = MaterialTheme.typography.headlineSmall)
         if (openingShelter) {

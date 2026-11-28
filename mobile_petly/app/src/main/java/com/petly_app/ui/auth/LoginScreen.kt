@@ -1,9 +1,9 @@
 package com.petly_app.ui.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,18 +13,31 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.petly_app.R
 
-/** Reference access screen with clean rectangular outlined input fields. */
+private val LoginGreen = Color(0xFF065C4B)
+private val LoginMint = Color(0xFFDEF8F0)
+private val LoginOrange = Color(0xFFAA4A00)
+private val LoginFieldIcon = Color(0xFF587E79)
+private val LoginFieldBorder = Color(0xFFB9DCD3)
+private val LoginTypeStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, color = LoginGreen)
+
 @Composable
 fun LoginScreen(
     state: AuthUiState,
@@ -38,7 +51,6 @@ fun LoginScreen(
     // Keep credentials in memory only; never put the password into saved instance state.
     var password by remember { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
-    var notice by remember { mutableStateOf<String?>(null) }
     var developerOptions by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val accountRemaining = if (state.blockedEmail == email.trim().lowercase()) state.lockRemainingSeconds else 0
@@ -50,155 +62,268 @@ fun LoginScreen(
             onLogin(email, password)
         }
     }
+
     AccessTheme {
-        ProvideTextStyle(LoginType) {
+        ProvideTextStyle(LoginTypeStyle) {
             Column(
-                Modifier.fillMaxSize().background(MintBackground).imePadding()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)
-                    .padding(top = 8.dp, bottom = 24.dp),
+                Modifier.fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(LoginMint, Color(0xFFF0FBF7))))
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp)
+                    .padding(top = 12.dp, bottom = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                AccessHeader()
+                LoginHero(Modifier.widthIn(max = 460.dp).fillMaxWidth().zIndex(1f))
                 Surface(
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                    shape = RoundedCornerShape(32.dp), color = Color.White,
-                    shadowElevation = 5.dp
+                    modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+                    shape = RoundedCornerShape(36.dp),
+                    color = Color.White,
+                    shadowElevation = 2.dp
                 ) {
-                    Column(Modifier.padding(horizontal = 22.dp, vertical = 22.dp)) {
-                        AccessTabs(creatingAccount = false, busy = state.busy, onLogin = {}, onRegister = onRegister)
-                        Spacer(Modifier.height(20.dp))
-                        AccessField(
-                            value = email,
-                            onValueChange = { email = it },
-                            placeholder = "ejemplo@correo.com",
-                            label = "Correo electrónico",
-                            tag = "login_email",
-                            enabled = !state.busy,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                            leading = { Icon(AccessIcons.Mail, null, tint = Forest, modifier = Modifier.size(18.dp)) }
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 36.dp)) {
+                            Text(
+                                "Inicia sesión",
+                                modifier = Modifier.semantics { heading() },
+                                style = LoginTypeStyle.copy(
+                                    fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            LoginField(
+                                value = email,
+                                onValueChange = { email = it },
+                                placeholder = "Ej. miusuario@correo.com",
+                                label = "Correo electrónico",
+                                tag = "login_email",
+                                enabled = !state.busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                                icon = AccessIcons.Person
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            LoginField(
+                                value = password,
+                                onValueChange = { password = it },
+                                placeholder = "Tu contraseña",
+                                label = "Contraseña",
+                                tag = "login_password",
+                                enabled = !state.busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { submit() }),
+                                transformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                icon = AccessIcons.Lock,
+                                trailing = {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !state.busy) {
+                                        Icon(
+                                            AccessIcons.Eye,
+                                            if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
+                                            tint = LoginFieldIcon
+                                        )
+                                    }
+                                }
+                            )
                             TextButton(
                                 onClick = onRecovery,
                                 enabled = !state.busy,
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                modifier = Modifier.align(Alignment.End),
+                                contentPadding = PaddingValues(horizontal = 2.dp)
                             ) {
-                                Text("¿Olvidaste tu contraseña?", style = LoginType.copy(fontSize = 12.sp, color = Forest))
+                                Text("¿Olvidaste tu contraseña?", color = LoginOrange, fontSize = 14.sp)
                             }
-                        }
-                        AccessField(
-                            value = password,
-                            onValueChange = { password = it },
-                            placeholder = "Tu contraseña",
-                            label = "Contraseña",
-                            tag = "login_password",
-                            enabled = !state.busy,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { submit() }),
-                            transformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            leading = { Icon(AccessIcons.Lock, null, tint = Forest, modifier = Modifier.size(18.dp)) },
-                            trailing = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !state.busy) {
-                                    Icon(AccessIcons.Eye, if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña",
-                                        tint = WarmText, modifier = Modifier.size(20.dp))
+                            state.error?.let {
+                                Text(
+                                    it,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    style = LoginTypeStyle.copy(fontSize = 13.sp)
+                                )
+                            }
+                            if (remaining > 0) {
+                                val waitLabel = "${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
+                                val reason = if (state.rateLimitRemainingSeconds > 0) {
+                                    "Límite de peticiones alcanzado"
+                                } else {
+                                    "Cuenta bloqueada temporalmente"
+                                }
+                                Text(
+                                    "$reason. Puedes volver a intentar en $waitLabel.",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = LoginTypeStyle.copy(fontSize = 13.sp)
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = submit,
+                                enabled = canSubmit,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("login_submit"),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LoginGreen,
+                                    disabledContainerColor = Color(0xFF3F776C),
+                                    disabledContentColor = Color.White
+                                )
+                            ) {
+                                if (state.busy) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(
+                                    if (state.busy) "Ingresando…" else "Iniciar sesión",
+                                    style = LoginTypeStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                )
+                            }
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(top = 7.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    "¿Aún no tienes una cuenta?",
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    textAlign = TextAlign.Center,
+                                    fontSize = 14.sp
+                                )
+                                TextButton(
+                                    onClick = onRegister, enabled = !state.busy,
+                                    contentPadding = PaddingValues(horizontal = 5.dp)
+                                ) {
+                                    Text("Regístrate", color = LoginOrange, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        )
-                        state.error?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                                style = LoginType.copy(fontSize = 13.sp))
                         }
-                        if (remaining > 0) {
-                            val waitLabel = "${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
-                            Text((if (state.rateLimitRemainingSeconds > 0) "Límite de peticiones alcanzado" else "Cuenta bloqueada temporalmente") +
-                                ". Puedes volver a intentar en $waitLabel.", color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 10.dp), style = LoginType.copy(fontSize = 13.sp))
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = { submit() }, enabled = canSubmit, shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("login_submit"),
-                            colors = ButtonDefaults.buttonColors(containerColor = Forest, disabledContainerColor = Forest,
-                                disabledContentColor = Color.White)) {
-                            if (state.busy) {
-                                CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(if (state.busy) "Ingresando…" else "Entrar",
-                                style = LoginType.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White))
-                            Spacer(Modifier.width(10.dp))
-                            Icon(AccessIcons.Arrow, null, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            HorizontalDivider(Modifier.weight(1f), color = MintContainer)
-                            Text("O ACCEDE CON", modifier = Modifier.padding(horizontal = 12.dp),
-                                style = LoginType.copy(fontSize = 10.sp, letterSpacing = 0.6.sp, color = WarmText))
-                            HorizontalDivider(Modifier.weight(1f), color = MintContainer)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AlternativeAccess("Google", Modifier.weight(1f), state.busy, false) {
-                                notice = "El acceso con Google aún no está disponible. Por ahora, ingresa con tu correo y contraseña."
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
-                            verticalArrangement = Arrangement.Center) {
-                            Text("¿Aún no tienes cuenta?", color = WarmText, fontSize = 12.sp,
-                                modifier = Modifier.align(Alignment.CenterVertically))
-                            TextButton(onClick = onRegister, enabled = !state.busy,
-                                contentPadding = PaddingValues(horizontal = 6.dp)) {
-                                Text("Regístrate gratis", style = LoginType.copy(fontSize = 12.sp, color = Forest, fontWeight = FontWeight.Bold))
-                            }
-                        }
+                        LoginFooter()
                     }
                 }
                 if (onPreview != null) {
-                    Spacer(Modifier.height(16.dp))
                     TextButton(onClick = { developerOptions = true }, enabled = !state.busy) {
-                        Text("Opciones de desarrollo", style = LoginType.copy(fontSize = 12.sp, color = Forest))
+                        Text("Opciones de desarrollo", color = LoginGreen, fontSize = 12.sp)
                     }
                 }
             }
-            notice?.let { message ->
-                AlertDialog(onDismissRequest = { notice = null }, title = { Text("Próximamente") },
-                    text = { Text(message) }, confirmButton = { TextButton(onClick = { notice = null }) { Text("Entendido") } })
-            }
             if (developerOptions) {
-                AlertDialog(onDismissRequest = { developerOptions = false }, title = { Text("Opciones de desarrollo") },
+                AlertDialog(
+                    onDismissRequest = { developerOptions = false },
+                    title = { Text("Opciones de desarrollo") },
                     text = {
                         Column {
                             Text(state.connectionMessage ?: "Comprueba la conexión con el servidor.")
                             TextButton(onClick = onCheckConnection, enabled = !state.checkingConnection && !state.busy) {
                                 Text(if (state.checkingConnection) "Comprobando…" else "Comprobar conexión")
                             }
-                            TextButton(onClick = { developerOptions = false; onPreview?.invoke() }) { Text("Ver pantallas de prueba") }
+                            TextButton(onClick = {
+                                developerOptions = false
+                                onPreview?.invoke()
+                            }) {
+                                Text("Ver pantallas de prueba")
+                            }
                             Text("Datos ficticios. No inicia sesión ni guarda información en el servidor.")
                         }
-                    }, confirmButton = { TextButton(onClick = { developerOptions = false }) { Text("Cerrar") } })
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { developerOptions = false }) { Text("Cerrar") }
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun AlternativeAccess(label: String, modifier: Modifier, busy: Boolean, fingerprint: Boolean, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), enabled = !busy,
-        contentPadding = PaddingValues(horizontal = 12.dp), shape = CircleShape,
-        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MintContainer, contentColor = Ink)) {
-        if (fingerprint) Icon(AccessIcons.Fingerprint, null, modifier = Modifier.size(20.dp), tint = Color(0xFF947435))
-        else Text("G", fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, color = Forest, fontSize = 13.sp)
-        Spacer(Modifier.width(12.dp))
-        Text(label, style = LoginType.copy(fontWeight = FontWeight.Bold))
+private fun LoginHero(modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(AccessIcons.Paw, null, tint = LoginGreen, modifier = Modifier.size(39.dp))
+            Text(
+                "Petly",
+                style = LoginTypeStyle.copy(fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.ExtraBold)
+            )
+        }
+        Spacer(Modifier.height(9.dp))
+        Text(
+            "Un abrazo que cambia vidas",
+            modifier = Modifier.padding(horizontal = 12.dp),
+            style = LoginTypeStyle.copy(fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold),
+            textAlign = TextAlign.Center
+        )
+        Text(
+            "Bienvenido a Petly",
+            modifier = Modifier.padding(top = 4.dp, start = 12.dp, end = 12.dp),
+            color = Color(0xFF087E63),
+            fontSize = 18.sp,
+            textAlign = TextAlign.Center
+        )
+        Box(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            LoginHeroBackdrop(Modifier.matchParentSize(), LoginGreen)
+            BlinkingPets(
+                Modifier.fillMaxWidth(0.64f).offset(y = 20.dp)
+            )
+        }
     }
 }
 
-@Preview(showBackground = true, widthDp = 352, heightDp = 796)
+@Composable
+private fun LoginField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    label: String,
+    tag: String,
+    enabled: Boolean,
+    keyboardOptions: KeyboardOptions,
+    icon: ImageVector,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    transformation: VisualTransformation = VisualTransformation.None,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics {})
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
+            enabled = enabled,
+            singleLine = true,
+            textStyle = LoginTypeStyle,
+            placeholder = { Text(placeholder, style = LoginTypeStyle.copy(color = LoginFieldIcon)) },
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = transformation,
+            leadingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, tint = LoginFieldIcon, modifier = Modifier.padding(horizontal = 12.dp).size(20.dp))
+                    VerticalDivider(Modifier.height(24.dp).padding(end = 6.dp), color = LoginFieldBorder)
+                }
+            },
+            trailingIcon = trailing,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color(0xFFF2FAF8),
+                unfocusedContainerColor = Color(0xFFF2FAF8),
+                disabledContainerColor = Color(0xFFF2F7F5),
+                focusedBorderColor = LoginGreen,
+                unfocusedBorderColor = LoginFieldBorder,
+                cursorColor = LoginGreen
+            )
+        )
+    }
+}
+
+@Composable
+private fun LoginFooter() {
+    Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.BottomCenter) {
+        LoginFooterGround(Modifier.matchParentSize())
+        Image(
+            painterResource(R.drawable.login_footer),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 13.dp)
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 800)
 @Composable
 private fun LoginReferencePreview() {
     LoginScreen(AuthUiState(), { _, _ -> }, {}, {})

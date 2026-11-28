@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import PetlyIcon from '../../components/PetlyIcon';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { HistoriasPendientesContext, historiasPendientesApi } from '../../services/historiasPendientes';
 import Feedback from '../../components/Feedback';
 import { django, errorMessage, json } from '../../services/http';
 import FotoCasoExitoPrivada, { type FotoCasoExito } from './FotoCasoExitoPrivada';
@@ -25,6 +27,7 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
   role: Role;
   onAprobada?: (caso: CasoPublicado) => void;
 }) {
+  const actualizarContador = useContext(HistoriasPendientesContext);
   const Titulo = onAprobada ? 'h2' : 'h1';
   const NombreMascota = onAprobada ? 'h3' : 'h2';
   const [casos, setCasos] = useState<CasoPendiente[]>([]);
@@ -42,18 +45,19 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
       let page = 1;
       let next: string | null;
       do {
-        const respuesta = await django<Page>(`${API}pendientes/?page=${page}&page_size=100`);
+        const respuesta = await django<Page>(`${historiasPendientesApi}?page=${page}&page_size=100`);
         resultados.push(...respuesta.results);
         next = respuesta.next;
         page += 1;
       } while (next);
       setCasos(resultados);
+      if (role === 'ALBERGUE') actualizarContador(resultados.length);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [actualizarContador, role]);
 
   useEffect(() => { void cargar(); }, [cargar]);
 
@@ -71,6 +75,7 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
         method: 'POST',
         body: json({ decision, motivo }),
       });
+      if (role === 'ALBERGUE') actualizarContador(casos.filter(item => item.id !== caso.id).length);
       setCasos(actuales => actuales.filter(item => item.id !== caso.id));
       if (decision === 'APROBAR' && revisada.publicado_en) {
         onAprobada?.({ ...revisada, publicado_en: revisada.publicado_en });
@@ -115,6 +120,8 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
                 alt={`Foto de la historia de ${caso.mascota_nombre}`} />)}
             </div>
             {role === 'ALBERGUE' && <p className="muted">Como albergue, solo puedes revisar historias de tus adopciones.</p>}
+            <div className={role === 'ALBERGUE' ? 'shelter-form-panel' : undefined}>
+              {role === 'ALBERGUE' && <h3 className="shelter-inline-title"><PetlyIcon name="clipboard" /> Decisión sobre la historia</h3>}
             <label htmlFor={`motivo-caso-${caso.id}`}>Motivo del rechazo (obligatorio para rechazar)
               <textarea id={`motivo-caso-${caso.id}`} maxLength={500} value={motivos[caso.id] ?? ''}
                 onChange={event => setMotivos(actuales => ({ ...actuales, [caso.id]: event.target.value }))}
@@ -129,6 +136,7 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
                 onClick={() => void revisar(caso, 'RECHAZAR')}>
                 Rechazar historia
               </button>
+            </div>
             </div>
           </article>)}
         </div>}

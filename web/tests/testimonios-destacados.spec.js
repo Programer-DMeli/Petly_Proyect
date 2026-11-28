@@ -19,7 +19,12 @@ test('el albergue revisa las historias recibidas desde Testimonios destacados', 
     if (path === '/api/auth/login') return route.fulfill({ json: { token: 'prueba', expiresIn: 3600, user: usuario } });
     if (path === '/api/auth/me') return route.fulfill({ json: usuario });
     if (path === '/api/albergues/mi-perfil/') return route.fulfill({ json: { id: 8, nombre: 'Huellitas' } });
-    if (path === `${api}pendientes/`) return route.fulfill({ json: { results: [luna, nube], next: null } });
+    if (path === `${api}pendientes/`) {
+      const results = [luna, nube].filter(story =>
+        decisiones.every(([url]) => url !== `${api}${story.id}/revisar/`)
+      );
+      return route.fulfill({ json: { results, count: results.length, next: null } });
+    }
     if (path === `${api}publicados/`) return route.fulfill({ json: { results: [], next: null } });
     if (path === luna.fotos[0].descarga_url) {
       if (!decisiones.some(([, datos]) => datos.decision === 'APROBAR')) {
@@ -50,10 +55,13 @@ test('el albergue revisa las historias recibidas desde Testimonios destacados', 
   await page.getByLabel('Contraseña', { exact: true }).fill('clave-de-prueba');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/albergue$/);
-  await page.getByRole('button', { name: 'Comunidad', exact: true }).click();
+  const menu = page.getByRole('button', { name: 'Abrir menú de navegación' });
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole('link', { name: /Testimonios destacados/ }).click();
 
   await expect(page.getByRole('heading', { name: 'Testimonios destacados' })).toBeVisible();
+  const historias = page.getByRole('link', { name: 'Revisar historias de adopción', includeHidden: true });
+  await expect(historias).toHaveAttribute('aria-description', '2 pendientes de revisión');
   const tarjetaNube = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Nube' }) });
   await tarjetaNube.getByRole('button', { name: 'Rechazar historia' }).click();
   await expect(page.getByText('Escribe el motivo del rechazo antes de continuar.')).toBeVisible();
@@ -61,11 +69,13 @@ test('el albergue revisa las historias recibidas desde Testimonios destacados', 
   await tarjetaNube.getByRole('textbox', { name: /Motivo del rechazo/ }).fill('La foto muestra datos personales.');
   await tarjetaNube.getByRole('button', { name: 'Rechazar historia' }).click();
   await expect(page.getByText('La historia de Nube fue rechazada.')).toBeVisible();
+  await expect(historias).toHaveAttribute('aria-description', '1 pendiente de revisión');
 
   await expect(page.getByRole('img', { name: 'Foto de la historia de Luna' })).toBeVisible();
   expect(fotoPrivadaConsultada).toBe(true);
   await page.getByRole('button', { name: 'Aprobar y publicar' }).click();
   await expect(page.getByText('No hay historias pendientes de revisión.')).toBeVisible();
+  await expect(historias).not.toHaveAttribute('aria-description', /pendientes de revisión/);
   await page.getByRole('button', { name: 'Destacar en el perfil público' }).click();
   await expect(page.getByRole('button', { name: 'Quitar del perfil público' })).toBeVisible();
   expect(decisiones).toEqual([

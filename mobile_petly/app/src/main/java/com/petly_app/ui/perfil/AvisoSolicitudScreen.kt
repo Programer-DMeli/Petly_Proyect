@@ -2,6 +2,7 @@ package com.petly_app.ui.perfil
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.petly_app.data.remote.NotificacionDto
 import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
+import com.petly_app.ui.common.PetlyPattern
+import com.petly_app.ui.common.petlyPattern
 
 @Composable
 fun AvisoSolicitudScreen(read: suspend (Long) -> NotificacionDto, event: Long, onBack: () -> Unit) {
@@ -33,7 +36,11 @@ fun AvisoSolicitudScreen(read: suspend (Long) -> NotificacionDto, event: Long, o
         }
     }
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .petlyPattern(PetlyPattern.Screen)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBack) { Text("Volver") }
