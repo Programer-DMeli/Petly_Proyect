@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { spring, json, errorMessage } from '../../../../services/http';
 import { invalidateCatalogResults } from '../../catalogo/catalogCache';
 import type { Profile } from '../../../../services/types';
+import './cuestionario.css';
 
 type QuestionnaireGuide = { campo: string; pregunta: string; orientacion: string; orden: number };
 const GUIDE_FIELDS = ['vivienda', 'horas_fuera', 'presupuesto', 'ninos', 'otras_mascotas'] as const;
@@ -203,15 +205,27 @@ export default function CuestionarioPage() {
   const finalStep = guideIndex === GUIDE_FIELDS.length - 1;
 
   return (
-    <section className="card questionnaire-page" aria-labelledby="questionnaire-title">
+    <section className="questionnaire-page questionnaire-page--petly" aria-labelledby="questionnaire-title">
       <header className="questionnaire-page__header">
         <p className="workspace-eyebrow">MI PERFIL</p>
-        <h1 id="questionnaire-title">Cuestionario de estilo de vida</h1>
-        <p className="muted">
-          Tus respuestas orientan la compatibilidad con las mascotas; no garantizan la aprobación de una adopción.
-          Puedes guardar un borrador y continuar después.
-        </p>
-        <p className="questionnaire-page__privacy">Tu información es privada y solo la compartes con los albergues que autorices.</p>
+        <div className="questionnaire-page__title">
+          <span className="questionnaire-page__title-icon"><PetlyIcon name="clipboard" /></span>
+          <div>
+            <h1 id="questionnaire-title">Cuestionario de estilo de vida</h1>
+            <p className="muted">Tus respuestas orientan la compatibilidad con las mascotas. La aprobación depende de la evaluación de la solicitud.</p>
+          </div>
+        </div>
+        <ul className="questionnaire-page__benefits">
+          <li><PetlyIcon name="heart" />Te ayuda a encontrar mejores coincidencias</li>
+          <li><PetlyIcon name="shield" />Solo se comparte con albergues autorizados</li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+              <rect x="4" y="10" width="16" height="12" rx="2" />
+              <path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v2" />
+            </svg>
+            Tu información es privada
+          </li>
+        </ul>
       </header>
 
       {!profile && <Feedback error={error} success={success} />}
@@ -221,19 +235,26 @@ export default function CuestionarioPage() {
       ) : (
         <>
           {profile.finalizado && !dirty && !editingFinalized ? (
-            <section className="questionnaire-complete" role="status" aria-labelledby="questionnaire-complete-title">
-              <span className="questionnaire-complete__icon" aria-hidden="true">✓</span>
-              <p className="workspace-eyebrow">MI PERFIL</p>
-              <h2 id="questionnaire-complete-title">¡Cuestionario completado!</h2>
-              <p>
-                Tus respuestas están guardadas y pueden orientar la compatibilidad con las mascotas.
-                Cuando presentes una solicitud, podrás autorizar al albergue para consultarlas.
-              </p>
-              <div className="questionnaire-complete__actions">
-                <Link className="button" to="/adoptante/catalogo">Explorar mascotas</Link>
-                <button type="button" className="secondary" onClick={() => setEditingFinalized(true)}>
-                  Revisar mis respuestas
-                </button>
+            <section className="questionnaire-complete" aria-labelledby="questionnaire-complete-title">
+              <div className="questionnaire-complete__content">
+                <div className="questionnaire-complete__heading" role="status">
+                  <span className="questionnaire-complete__icon" aria-hidden="true">✓</span>
+                  <h2 id="questionnaire-complete-title">¡Cuestionario completado!</h2>
+                </div>
+                <p>Tus respuestas están guardadas y pueden orientar la compatibilidad con las mascotas.</p>
+                <div className="questionnaire-complete__actions">
+                  <Link className="button" to="/adoptante/catalogo"><PetlyIcon name="paw" />Explorar mascotas</Link>
+                  <button type="button" className="secondary" onClick={() => setEditingFinalized(true)}>
+                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                      <path d="m4 16 12-12 4 4L8 20l-5 1 1-5Zm9-9 4 4" />
+                    </svg>
+                    Revisar mis respuestas
+                  </button>
+                </div>
+              </div>
+              <div className="questionnaire-complete__illustration" aria-hidden="true">
+                <PetlyIcon name="clipboard" />
+                <span><PetlyIcon name="paw" /></span>
               </div>
             </section>
           ) : (
