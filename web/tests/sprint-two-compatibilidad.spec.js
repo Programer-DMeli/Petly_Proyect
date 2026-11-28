@@ -41,14 +41,14 @@ test('Simulada: desglose, reintento IA sin cambiar puntaje y recálculo tras gua
  await nav(page,'/adoptante/catalogo?especie=Perro&vista=todos');
  await page.getByRole('link',{name:'Ver detalle de Mascota Sprint 2',exact:true}).click();
  const detail=page.getByRole('region',{name:'¿Cómo se calcula tu compatibilidad?'});
- await expect(detail.getByText('100%',{exact:true})).toBeVisible();
+ await expect(detail.getByText('Puntaje',{exact:true}).locator('..').getByText('100%',{exact:true})).toBeVisible();
  for(const name of ['Vivienda','Rutina','Convivencia'])await expect(detail.getByText(name,{exact:true})).toBeVisible();
  await expect(detail.getByText(/petly-compat-v1/)).toBeVisible();
  await page.getByRole('button',{name:'Consultar o reintentar consejos IA'}).click();
  await expect(page.getByText('IA no disponible',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Consultar o reintentar consejos IA'}).click();
  await expect(page.getByText('Coordina paseos.')).toBeVisible();
- await expect(detail.getByText('100%',{exact:true})).toBeVisible();
+ await expect(detail.getByText('Puntaje',{exact:true}).locator('..').getByText('100%',{exact:true})).toBeVisible();
  await nav(page,'/adoptante/cuestionario');
  await page.getByRole('button',{name:'Revisar mis respuestas',exact:true}).click();
  await page.getByRole('textbox',{name:'Describe tu vivienda',exact:true}).fill('Departamento');

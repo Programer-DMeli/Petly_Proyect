@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { FavoriteHeart } from '../../../../components/FavoritesProvider';
+import SolicitarAdopcion from '../../../../components/SolicitarAdopcion';
 import { mediaUrl } from '../../../../services/http';
 import { formatAge } from '../../../../services/formatAge';
 import type { Pet } from '../../../../services/types';
+import FichaCompletaMascota from './FichaCompletaMascota';
 
 function FotoDestacada({ mascota }: { mascota: Pet }) {
   const fotos = [...new Set([mascota.fotografiaUrl, ...(mascota.fotografiasAdicionales ?? [])].filter(Boolean))];
@@ -53,7 +55,6 @@ interface Props {
   mascotas: Pet[];
   seleccionada: Pet;
   elegir: (id: number) => void;
-  verTodos: string;
   browseId: string;
 }
 
@@ -64,19 +65,13 @@ function known(value?: string | null) {
 function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
   const [girada, setGirada] = useState(false);
   const reverso = useId();
+  const ficha = useRef<HTMLDivElement>(null);
   const conocerme = useRef<HTMLButtonElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const restaurarFoco = useRef(false);
   const compatibilidad = seleccionada.compatibilidad;
   const porcentaje = compatibilidad?.porcentaje;
   const requierePerfil = compatibilidad?.mensaje?.startsWith('Completa tu perfil');
-  const detalle = `/adoptante/catalogo/${seleccionada.id}`;
-  const datos = [
-    { label: 'Albergue', value: seleccionada.albergue },
-    { label: 'Ubicación', value: seleccionada.ubicacion },
-    { label: 'Raza', value: seleccionada.raza },
-    { label: 'Nivel de energía', value: known(seleccionada.energia) },
-  ].filter(dato => dato.value?.trim());
 
   function volver() {
     restaurarFoco.current = true;
@@ -85,6 +80,7 @@ function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
 
   useEffect(() => {
     if (girada) {
+      ficha.current?.scrollIntoView({ block: 'start', inline: 'nearest' });
       titulo.current?.focus({ preventScroll: true });
     } else if (restaurarFoco.current) {
       conocerme.current?.focus({ preventScroll: true });
@@ -93,7 +89,7 @@ function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
   }, [girada]);
 
   return (
-    <div className="catalog-featured__flip" data-flipped={girada}>
+    <div className="catalog-featured__flip" data-flipped={girada} ref={ficha}>
       <div className="catalog-featured__flip-inner">
         <div className="catalog-featured__sheet" inert={girada} aria-hidden={girada}>
           <header className="catalog-featured__title">
@@ -132,11 +128,7 @@ function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
             </div>
           )}
           <div className="catalog-featured__actions">
-            {seleccionada.estado === 'Disponible' && (
-              <Link className="button" to={detalle + '/solicitud'}>
-                <span aria-hidden="true">♡</span> Solicitar adopción
-              </Link>
-            )}
+            <SolicitarAdopcion mascota={seleccionada} />
             <button
               className="button secondary" type="button" ref={conocerme}
               aria-controls={reverso} aria-expanded={girada} onClick={() => setGirada(true)}
@@ -149,20 +141,14 @@ function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
           inert={!girada} aria-hidden={!girada} onKeyDown={event => { if (event.key === 'Escape') volver(); }}>
           <header className="catalog-featured__title">
             <h2 ref={titulo} tabIndex={-1}>Más sobre {seleccionada.nombre}</h2>
+            <FavoriteHeart pet={seleccionada} />
           </header>
-          {datos.length > 0 && (
-            <dl className="catalog-featured__extra">
-              {datos.map(({ label, value }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <section className="catalog-featured__reverse-content" aria-label="Información de la mascota" tabIndex={0}>
+            <FichaCompletaMascota mascota={seleccionada} mostrarFoto={false} />
+          </section>
           <div className="catalog-featured__actions">
+            <SolicitarAdopcion mascota={seleccionada} />
             <button className="button secondary" type="button" onClick={volver}>Volver a la ficha</button>
-            <Link className="button" to={detalle}>Ver ficha completa</Link>
           </div>
         </div>
       </div>
@@ -170,7 +156,7 @@ function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
   );
 }
 
-export default function CatalogoDestacado({ mascotas, seleccionada, elegir, verTodos, browseId }: Props) {
+export default function CatalogoDestacado({ mascotas, seleccionada, elegir, browseId }: Props) {
   const track = useRef<HTMLUListElement>(null);
   const [limits, setLimits] = useState({ prev: false, next: false });
 
@@ -208,13 +194,8 @@ export default function CatalogoDestacado({ mascotas, seleccionada, elegir, verT
 
       <section className="catalog-featured__browse" aria-labelledby={browseId}>
         <div className="catalog-featured__browse-heading">
-          <div>
-            <h2 id={browseId}>Encuentra a tu compañero ideal</h2>
-            <p>Selecciona una mascota para ver su ficha.</p>
-          </div>
-          <Link className="catalog-featured__all" to={verTodos} state={{ focusResults: true }}>
-            Ver todos <span aria-hidden="true">→</span>
-          </Link>
+          <h2 id={browseId}>Encuentra a tu compañero ideal</h2>
+          <p>Selecciona una mascota para ver su ficha.</p>
         </div>
         <div className="catalog-featured__rail">
           <button className="catalog-featured__arrow" type="button" aria-label="Mascotas anteriores"

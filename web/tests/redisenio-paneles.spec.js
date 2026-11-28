@@ -145,42 +145,6 @@ async function fits(page) {
   expect(small).toBe(0);
 }
 
-for (const [role, images, viewport] of [
-  ['ADOPTANTE', [1, 2, 3], { width: 1440, height: 1000 }],
-]) {
-  test(`carrusel automático de ${role}: rota sin controles y respeta el foco y el movimiento reducido`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.clock.install();
-    await mockApis(page, role);
-    await login(page, role);
-    await page.mouse.move(0, 0);
-    const carousel = page.getByRole('region', { name: 'Mensajes de adopción responsable' });
-    const image = carousel.getByRole('img');
-    await expect(carousel.getByRole('button')).toHaveCount(0);
-    for (const number of images) {
-      await expect(image).toHaveAttribute('src', `/images/carruseles/imagen_${number}.png`);
-      await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-      await page.clock.runFor(6000);
-    }
-
-    const firstImage = `/images/carruseles/imagen_${images[0]}.png`;
-    await expect(image).toHaveAttribute('src', firstImage);
-    const action = carousel.getByRole('link');
-    await action.focus();
-    await page.clock.runFor(6000);
-    await expect(image).toHaveAttribute('src', firstImage);
-    await expect(action).toBeFocused();
-    await action.blur();
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.clock.runFor(12000);
-    await expect(image).toHaveAttribute('src', firstImage);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.clock.runFor(6000);
-    await expect(image).toHaveAttribute('src', `/images/carruseles/imagen_${images[1]}.png`);
-  });
-}
-
 for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN']) {
   test(`${role} · ${size.name}: navegación, funciones y teclado`, async ({ page }, testInfo) => {
     await page.setViewportSize(size); const state = await mockApis(page, role); const errors = [];
@@ -191,25 +155,53 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await page.screenshot({ path: `output/redisenio/${role.toLowerCase()}-${size.name}.png`, fullPage: true });
     }
     if (role === 'ADOPTANTE') {
-      await expect(page.locator('article.pet')).toHaveCount(12);
-      expect(await page.locator('.pet-card-grid').evaluate(n => getComputedStyle(n).gridTemplateColumns.split(' ').length)).toBe(size.columns);
-      await page.getByRole('button',{name:'Siguiente',exact:true}).click(); await expect(page.locator('article.pet')).toHaveCount(4);
-      await page.getByRole('button',{name:'Anterior',exact:true}).click(); await expect(page.locator('article.pet')).toHaveCount(12);
-      const filters=page.locator('details.catalog-filters'); if(!await filters.getAttribute('open') && await filters.getAttribute('open') !== '') await filters.locator('summary').click();
-      await page.getByLabel('Buscar mascota o albergue').fill('Luna'); await page.getByRole('button',{name:'Buscar',exact:true}).click(); await expect(page.locator('article.pet')).toHaveCount(2);
-      await page.getByRole('button',{name:'Limpiar filtros',exact:true}).click(); await expect(page.locator('article.pet')).toHaveCount(12);
-      const heart = page.getByRole('button', { name: 'Guardar Luna en favoritos', exact: true }); await expect(heart).toBeEnabled(); await heart.click();
-      await expect(page.getByRole('button', { name: 'Quitar Luna de favoritos', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      const hero = page.getByRole('region', { name: 'Un hogar cambia su mundo. Y también el tuyo.' });
+      await expect(hero).toBeVisible();
+      await expect(hero.getByRole('link', { name: 'Explorar mascotas', exact: true })).toHaveAttribute('href', '#catalogo');
+      for (const image of await hero.locator('img').all()) {
+        await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+      }
+      await expect(page.locator('.adoption-carousel')).toHaveCount(0);
+    }
+    if (role === 'ADOPTANTE') {
+      const dogs = page.getByRole('region', { name: 'Resultados de perros' });
+      await expect(dogs.getByText('8 mascotas encontradas')).toBeVisible();
+      const filters = page.locator('details.catalog-filters');
+      if (!await filters.evaluate(element => element.open)) await filters.locator('summary').click();
+      await page.getByLabel('Buscar mascota o albergue').fill('Luna');
+      await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+      await expect(dogs.getByText('2 mascotas encontradas')).toBeVisible();
+      await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click();
+      await expect(dogs.getByText('8 mascotas encontradas')).toBeVisible();
+      const heart = dogs.getByRole('button', { name: 'Guardar Luna en favoritos', exact: true }); await expect(heart).toBeEnabled(); await heart.click();
+      await expect(dogs.getByRole('button', { name: 'Quitar Luna de favoritos', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await menu(page, 'Mi adopción'); await page.getByRole('link', { name: 'Favoritos Los compañeros que te robaron el corazón.', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Luna', exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Quitar Luna de favoritos', exact: true }).click(); await expect(page.getByText(/Aún no tienes favoritos/)).toBeVisible();
       await menu(page, 'Mi perfil'); await page.getByRole('link', { name: /^Mi cuestionario/ }).click();
-      await page.getByRole('textbox', { name: /^Vivienda/ }).fill('Departamento'); await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click(); await expect(page.getByText('Respuestas guardadas.', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Revisar mis respuestas' }).click();
+      await page.getByRole('textbox', { name: 'Describe tu vivienda' }).fill('Departamento'); await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click(); await expect(page.getByText('Borrador guardado. Puedes continuar después.', { exact: true })).toBeVisible();
       await menu(page, 'Mi perfil'); await page.getByRole('link', { name: /^Disponibilidad/ }).click(); await expect(page.getByRole('heading', { name: 'Disponibilidad semanal', exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Guardar franja', exact: true }).click(); await expect(page.getByText('Disponibilidad guardada.', { exact: true })).toBeVisible(); await fits(page);
-      await menu(page,'Mi perfil');await page.getByRole('link',{name:/^Autorizaciones Decide/}).click();await page.getByRole('button',{name:'Revocar',exact:true}).click();
-      const allow=page.getByRole('button',{name:'Autorizar',exact:true});await allow.click();const modal=page.getByRole('dialog',{name:'Confirmar autorización',exact:true});await expect(modal).toBeVisible();
-      await modal.getByRole('button',{name:'Cancelar',exact:true}).focus();await page.keyboard.press('Tab');await expect(modal.getByRole('button',{name:'Sí, autorizo compartir',exact:true})).toBeFocused();await page.keyboard.press('Escape');await expect(modal).toHaveCount(0);await expect(allow).toBeFocused();
-      await allow.click();await page.getByRole('button',{name:'Sí, autorizo compartir',exact:true}).click();await expect(page.getByRole('button',{name:'Revocar',exact:true})).toBeVisible();
+      await page.getByRole('button', { name: 'Agregar mi primer horario' }).click();
+      await page.getByRole('button', { name: 'Guardar franja', exact: true }).click(); await expect(page.getByText(/Franja del Lunes .* agregada correctamente./)).toBeVisible(); await fits(page);
+      await menu(page, 'Mi perfil');
+      await page.getByRole('link', { name: /^Autorizaciones/ }).click();
+      const revoke = page.getByRole('button', { name: 'Quitar acceso a Refugio Esperanza' });
+      await revoke.click();
+      const allow = page.getByRole('button', { name: 'Volver a dar acceso' });
+      await allow.click();
+      const modal = page.getByRole('dialog', { name: '¿Compartir tu cuestionario con Refugio Esperanza?' });
+      await expect(modal).toBeVisible();
+      await modal.getByRole('button', { name: 'Cancelar' }).focus();
+      await page.keyboard.press('Tab');
+      const confirm = modal.getByRole('button', { name: 'Dar acceso', exact: true });
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(modal).toHaveCount(0);
+      await expect(allow).toBeFocused();
+      await allow.click();
+      await confirm.click();
+      await page.getByRole('button', { name: /^Con acceso/ }).click();
+      await expect(revoke).toBeVisible();
       await menu(page, 'Mi adopción'); await page.getByRole('link', { name: /^Mis solicitudes/ }).click();
       page.on('dialog', d => d.accept()); await page.getByRole('button', { name: 'Cancelar solicitud', exact: true }).click(); await expect(page.getByText(/Estado: CANCELADA/)).toBeVisible();
     } else if (role === 'ALBERGUE') {

@@ -40,7 +40,14 @@ const pets = [
     raza: 'Mestizo',
     sexo: 'Macho',
     saludConfirmada: true,
-    compatibilidad: { porcentaje: 72, puntaje: 72, cobertura: 100, datosInsuficientes: false, mensaje: '' },
+    compatibilidad: {
+      porcentaje: 72, puntaje: 72, cobertura: 100, datosInsuficientes: false, mensaje: '',
+      versionReglas: 'petly-compat-v1',
+      criterios: [{
+        id: 'vivienda', nombre: 'Vivienda', peso: 30, aporte: 30,
+        explicacion: 'Compara la vivienda con el tamaño de la mascota.',
+      }],
+    },
   },
   {
     id: 9,
@@ -85,15 +92,17 @@ test('el catálogo React conserva el orden recibido y marca compatibilidad incom
   const dogs = page.getByRole('region', { name: 'Resultados de perros' });
   const cats = page.getByRole('region', { name: 'Resultados de gatos' });
   const dogCards = dogs.locator('article.pet');
-  await page.getByRole('link', { name: 'Ver perros' }).click();
-  await dogs.getByRole('link', { name: 'Ver todos' }).click();
+  await expect(dogs).toBeVisible();
+  await page.route('**/api/auth/refresh', route => route.fulfill({
+    json: { token: 'token-de-prueba', expiresIn: 3600, user: { id: '7', correo: 'angie@example.com', rol: 'ADOPTANTE' } },
+  }));
+  await page.goto('/adoptante/catalogo?especie=Perro&vista=todos');
   await expect(dogCards).toHaveCount(2);
   await expect(dogCards.locator('h2')).toHaveText([
     'Mejor puntaje',
     'Segundo puntaje',
   ]);
-  await page.getByRole('link', { name: 'Ver gatos' }).click();
-  await cats.getByRole('link', { name: 'Ver todos' }).click();
+  await page.goto('/adoptante/catalogo?especie=Gato&vista=todos');
   await expect(cats.locator('article.pet h2')).toHaveText(['Datos incompletos']);
   await expect(cats.getByText('Información insuficiente', { exact: true })).toBeVisible();
 });
@@ -141,8 +150,12 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(dogs).toBeVisible();
     await expect(catHero.getByRole('heading', { name: 'Datos incompletos' })).toBeVisible();
     await expect(hero.getByRole('heading', { name: 'Segundo puntaje' })).toBeVisible();
+    const carousels = page.getByRole('list', { name: 'Mascotas de la especie seleccionada' });
+    await expect(carousels).toHaveCount(2);
+    await expect(carousels.getByText('Solicitar adopción', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Ver todos', exact: true })).toHaveCount(0);
     await expect(catHero.getByText('Sin calcular', { exact: true })).toBeVisible();
-    await expect(hero.getByText('72%', { exact: true })).toBeVisible();
+    await expect(hero.locator('.catalog-featured__compat').getByText('72%', { exact: true })).toBeVisible();
     await expect(page.locator('article.pet')).toHaveCount(0);
     expect(requests.map(request => request.especie).sort()).toEqual(['Gato', 'Perro']);
     await dogs.click();
@@ -152,9 +165,16 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(catHero).toBeVisible();
     await expect(page.getByText('Filtros activos', { exact: true })).toHaveCount(0);
     expect(requests).toHaveLength(2);
-    const [catBox, dogBox, filterBox, resultBox] = await Promise.all([
+    const speciesCards = page.getByRole('group', { name: 'Explorar por especie' });
+    const topCarousel = page.getByRole('region', { name: 'Un hogar cambia su mundo. Y también el tuyo.' });
+    const [catBox, dogBox, filterBox, resultBox, cardsBox, topCarouselBox] = await Promise.all([
       cats.boundingBox(), dogs.boundingBox(), filters.boundingBox(), catResults.boundingBox(),
+      speciesCards.boundingBox(), topCarousel.boundingBox(),
     ]);
+    expect(cardsBox.x).toBeCloseTo(filterBox.x);
+    expect(cardsBox.width).toBeCloseTo(filterBox.width);
+    expect(cardsBox.x).toBeGreaterThanOrEqual(topCarouselBox.x);
+    expect(cardsBox.x + cardsBox.width).toBeLessThanOrEqual(topCarouselBox.x + topCarouselBox.width);
     expect(catBox.y + catBox.height).toBeLessThan(resultBox.y);
     expect(dogBox.y + dogBox.height).toBeLessThan(filterBox.y);
     expect(filterBox.y + filterBox.height).toBeLessThan(resultBox.y);
@@ -184,7 +204,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
 
     await page.getByLabel('Buscar mascota o albergue').fill('Hogar Petly');
     await filters.getByRole('button', { name: 'Buscar', exact: true }).click();
-    await results.getByRole('link', { name: 'Ver todos' }).click();
+    await page.route('**/api/auth/refresh', route => route.fulfill({
+      json: { token: 'token-de-prueba', expiresIn: 3600, user: { id: '7', correo: 'prueba@example.test', rol: 'ADOPTANTE' } },
+    }));
+    await page.goto('/adoptante/catalogo?search=Hogar+Petly&especie=Perro&vista=todos');
     await expect(page.getByText('Página 1 de 2')).toBeVisible();
     await results.getByRole('link', { name: 'Siguiente', exact: true }).click();
     await expect(page.getByText('Página 2 de 2')).toBeVisible();
@@ -220,16 +243,44 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(page).toHaveURL(/\/adoptante\/catalogo\?search=Hogar\+Petly&especie=Perro$/);
     await expect(hero.getByRole('heading', { name: 'Segundo puntaje' })).toBeVisible();
     await expect(hero.getByText('Sano', { exact: true })).toBeVisible();
-    await expect(hero.getByText('Macho', { exact: true })).toBeVisible();
+    await expect(hero.getByRole('list', { name: 'Características' }).getByText('Macho', { exact: true })).toBeVisible();
     await expect(hero.getByRole('link', { name: 'Solicitar adopción' })).toHaveAttribute('href', '/adoptante/catalogo/7/solicitud');
     const conocerme = hero.getByRole('button', { name: 'Conocerme', exact: true });
     const catalogUrl = page.url();
     await conocerme.press('Enter');
     const reverse = hero.getByRole('heading', { name: 'Más sobre Segundo puntaje' });
     await expect(reverse).toBeFocused();
-    await expect(hero.getByText('Mestizo', { exact: true })).toBeVisible();
-    await expect(hero.getByText('Hogar Petly', { exact: true })).toBeVisible();
-    await expect(hero.getByRole('link', { name: 'Ver ficha completa' })).toHaveAttribute('href', '/adoptante/catalogo/7');
+    await expect(hero.getByRole('link', { name: 'Solicitar adopción de Segundo puntaje' }))
+      .toHaveAttribute('href', '/adoptante/catalogo/7/solicitud');
+    const ficha = hero.getByRole('region', { name: 'Información de la mascota' });
+    await expect(ficha.getByText('Mestizo', { exact: true })).toBeVisible();
+    await expect(ficha.getByRole('heading', { name: 'Hogar Petly' })).toBeVisible();
+    const compatibilidad = ficha.getByRole('region', { name: '¿Cómo se calcula tu compatibilidad?' });
+    await expect(compatibilidad.getByText('72%', { exact: true })).toBeVisible();
+    await expect(compatibilidad.getByText('100%', { exact: true })).toBeVisible();
+    await expect(compatibilidad.getByRole('list', { name: 'Criterios de compatibilidad' }))
+      .toContainText('Aporta 30.00 puntos');
+    await expect(compatibilidad.getByText('Reglas: petly-compat-v1')).toBeVisible();
+    await expect(ficha.getByRole('button', { name: 'Consultar o reintentar consejos IA' })).toBeVisible();
+    const acciones = ficha.locator('.pet-full-profile__action');
+    const elegir = acciones.locator('summary');
+    await expect(elegir).toHaveText('Elegir una acción');
+    await expect(acciones.getByRole('link')).toHaveCount(0);
+    await elegir.press('Enter');
+    await expect(acciones.getByRole('link')).toHaveText([
+      'Llenar formulario de adopción', 'Escribir al albergue', 'Administrar autorizaciones de mi perfil',
+    ]);
+    await expect(acciones.getByRole('link', { name: 'Llenar formulario de adopción' }))
+      .toHaveAttribute('href', '/adoptante/catalogo/7/solicitud');
+    const conversacion = acciones.getByRole('link', { name: 'Escribir al albergue' });
+    await expect(conversacion).toHaveAttribute('href', '/adoptante/mensajes?albergue=1');
+    await conversacion.scrollIntoViewIfNeeded();
+    await expect.poll(() => ficha.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    await expect(acciones.getByRole('link', { name: 'Administrar autorizaciones de mi perfil' }))
+      .toHaveAttribute('href', '/adoptante/autorizaciones');
+    await elegir.click();
+    await expect(acciones.getByRole('link')).toHaveCount(0);
+    await expect(hero.getByRole('link', { name: 'Ver ficha completa' })).toHaveCount(0);
     await expect(page).toHaveURL(catalogUrl);
     if (viewport.width < 640) {
       await expect(hero.locator('.catalog-featured__flip-inner')).toHaveCSS('transform', 'none');
@@ -246,7 +297,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await results.getByRole('button', { name: 'Destacar a Mejor puntaje' }).press('Space');
     await expect(hero.getByRole('heading', { name: 'Mejor puntaje' })).toBeVisible();
     await expect(conocerme).toHaveAttribute('aria-expanded', 'false');
-    const percentage = hero.getByText('100%', { exact: true });
+    const percentage = hero.locator('.catalog-featured__compat').getByText('100%', { exact: true });
     await expect(percentage).toBeVisible();
     const fit = await percentage.evaluate(node => {
       const ring = node.getBoundingClientRect();
@@ -260,6 +311,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(hero.getByRole('img')).toHaveAttribute('src', /perro\.webp$/);
     await expect(hero.getByRole('button', { name: 'Foto siguiente' })).toHaveCount(0);
     await expect(hero.getByRole('link', { name: 'Solicitar adopción' })).toHaveCount(0);
+    await expect(hero.getByRole('button', { name: 'Solicitar adopción de Mejor puntaje (Adoptado)' })).toBeDisabled();
     await expect(hero.getByText('Sano', { exact: true })).toHaveCount(0);
     await expect(results.getByRole('button', { name: 'Destacar a Mejor puntaje' })).toHaveAttribute('aria-pressed', 'true');
     await page.route('**/api/perfil/favoritos/7', route => route.fulfill({ status: 204 }));
@@ -282,9 +334,13 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(dogs).toHaveAttribute('aria-current', 'true');
     expect(requests).toHaveLength(requestsBeforeNavigation);
 
-    await results.getByRole('link', { name: 'Ver todos' }).click();
+    await page.goto('/adoptante/catalogo?search=Hogar+Petly&especie=Perro&vista=todos');
     await expect(page).toHaveURL(/[?&]vista=todos$/);
     await expect(results.locator('article.pet h2')).toHaveText(['Mejor puntaje', 'Segundo puntaje']);
+    const grid = results.locator('.pet-card-grid');
+    await expect(grid.getByRole('button', { name: 'Solicitar adopción de Mejor puntaje (Adoptado)' })).toBeDisabled();
+    await expect(grid.getByRole('link', { name: 'Solicitar adopción de Segundo puntaje' }))
+      .toHaveAttribute('href', '/adoptante/catalogo/7/solicitud');
     await expect(page.getByText('Página 1 de 2')).toBeVisible();
 
     await page.goBack();
@@ -294,9 +350,6 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await expect(catHero.getByRole('heading', { name: 'Datos incompletos' })).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/[?&]especie=Perro$/);
-    await page.route('**/api/auth/refresh', route => route.fulfill({
-      json: { token: 'token-de-prueba', expiresIn: 3600, user: { id: '7', correo: 'prueba@example.test', rol: 'ADOPTANTE' } },
-    }));
     await page.reload();
     await expect(results.getByText('24 mascotas encontradas')).toBeVisible();
     if (viewport.width <= 640 && !await filters.getByLabel('Especie', { exact: true }).isVisible()) {
@@ -318,6 +371,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
 
 test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la sesión', async ({ page }) => {
   let account = '7';
+  let authenticated = false;
   let searches = 0;
   let optionRequests = 0;
   let failRefresh = false;
@@ -328,10 +382,19 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
   const identity = () => ({ id: account, correo: `persona${account}@example.test`, rol: 'ADOPTANTE' });
   const pet = (name, id) => ({ ...pets[0], id, nombre: name, compatibilidad: null });
 
-  await page.route('**/api/auth/login', route =>
-    route.fulfill({ json: { token: 'token-sintetico', expiresIn: 3600, user: identity() } }));
+  const session = () => ({ token: 'token-sintetico', expiresIn: 3600, user: identity() });
+  await page.route('**/api/auth/login', route => {
+    authenticated = true;
+    return route.fulfill({ json: session() });
+  });
+  await page.route('**/api/auth/refresh', route => authenticated
+    ? route.fulfill({ json: session() })
+    : route.fulfill({ status: 401, json: {} }));
   await page.route('**/api/auth/me', route => route.fulfill({ json: identity() }));
-  await page.route('**/api/auth/logout', route => route.fulfill({ status: 204 }));
+  await page.route('**/api/auth/logout', route => {
+    authenticated = false;
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/perfil/favoritos', route => route.fulfill({ json: [] }));
   await page.route('**/api/catalogo/opciones', async route => {
     optionRequests++;
@@ -378,11 +441,12 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
   await expect(page.getByRole('combobox', { name: 'Especie' })).toBeDisabled();
   finishOptions();
   await expect(page.getByRole('combobox', { name: 'Especie' })).toBeEnabled();
-  const initialOptions = optionRequests;
   await page.getByLabel('Buscar mascota o albergue').fill('nube');
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await expect(dogs.getByRole('heading', { name: 'Filtrada uno' })).toBeVisible();
-  await dogs.getByRole('link', { name: 'Ver todos' }).click();
+  await page.goto('/adoptante/catalogo?search=nube&especie=Perro&vista=todos');
+  await expect(page.getByRole('combobox', { name: 'Especie' })).toBeEnabled();
+  const initialOptions = optionRequests;
   await dogs.getByRole('link', { name: 'Siguiente', exact: true }).click();
   await expect(card).toHaveText('Filtrada dos');
   expect(optionRequests).toBe(initialOptions);

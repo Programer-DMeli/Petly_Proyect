@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Feedback from '../../../../components/Feedback';
 import { django, errorMessage, spring } from '../../../../services/http';
 import { useMaxImagenMb } from '../../../../services/useMaxImagenMb';
+import './verificacion-kyc.css';
 
 interface VerificacionKyc {
   id: number;
@@ -23,6 +24,14 @@ interface Page<T> { results: T[] }
 interface ReniecResult { estado: string; coincide: boolean | null; fechaConsulta: string; referencia: string }
 interface ApiPeruDniResult { dni: string; nombres: string; apellidos: string; proveedor: string }
 
+const statusLabels: Record<string, string> = {
+  PENDIENTE: 'Pendiente de consulta',
+  VERIFICADO: 'Datos contrastados',
+  PENDIENTE_REVISION: 'Pendiente de revisión',
+  APROBADO_MANUAL: 'Aprobada por revisión manual',
+  RECHAZADO_MANUAL: 'Rechazada por revisión manual',
+};
+
 function firstRecord(payload: VerificacionKyc[] | Page<VerificacionKyc>) {
   return Array.isArray(payload) ? payload[0] : payload.results[0];
 }
@@ -38,9 +47,12 @@ export default function VerificacionKycPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [dniLookup, setDniLookup] = useState('');
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const lastLookupDni = useRef('');
+  const frontInput = useRef<HTMLInputElement>(null);
+  const backInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setError('');
@@ -53,6 +65,8 @@ export default function VerificacionKycPage() {
         setDni(item.dni);
         setNombres(item.nombres);
         setApellidos(item.apellidos);
+        setDniLookup('');
+        setLookupFailed(false);
       }
     } catch (e) { setError(errorMessage(e)); }
   }, []);
@@ -83,6 +97,7 @@ export default function VerificacionKycPage() {
         if (!active) return;
         lastLookupDni.current = cleanDni;
         setDniLookup(errorMessage(e));
+        setLookupFailed(true);
       }
     })(); }, 500);
     return () => { active = false; window.clearTimeout(timer); };
@@ -102,6 +117,8 @@ export default function VerificacionKycPage() {
       setRecord(saved);
       setFront(null);
       setBack(null);
+      if (frontInput.current) frontInput.current.value = '';
+      if (backInput.current) backInput.current.value = '';
       setSuccess('Documentos recibidos en almacenamiento privado. Puedes iniciar la consulta cuando estés listo.');
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
@@ -118,18 +135,39 @@ export default function VerificacionKycPage() {
     finally { setBusy(false); }
   }
 
-  const fieldErrors = [front, back].some(file => file && (file.size > maxImagenMb * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(file.type)));
+  const photos = [
+    { id: 'identity-front', title: 'Frente del DNI', file: front, input: frontInput, setFile: setFront },
+    { id: 'identity-back', title: 'Reverso del DNI', file: back, input: backInput, setFile: setBack },
+  ].map(photo => ({
+    ...photo,
+    invalid: !!photo.file && (photo.file.size > maxImagenMb * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(photo.file.type)),
+  }));
+  const fieldErrors = photos.some(photo => photo.invalid);
   const pendingReview = record?.estado === 'PENDIENTE_REVISION';
   const unsavedIdentity = !!record && (dni.trim() !== record.dni || nombres.trim() !== record.nombres || apellidos.trim() !== record.apellidos || !!front || !!back);
   const final = ['VERIFICADO', 'APROBADO_MANUAL', 'RECHAZADO_MANUAL'].includes(record?.estado ?? '');
 
-  return <section className="card">
-    <h1>Verificación de identidad</h1>
-    <p className="muted">Tus documentos se guardan en un espacio privado. Al completar los ocho dígitos del DNI, Petly buscará los nombres y apellidos para autocompletar. Verifica los datos antes de guardar.</p>
-    <p className="muted">API Perú permite contrastar el DNI con los nombres y apellidos declarados. La coincidencia de datos no acredita por sí sola la titularidad del documento.</p>
+  return <section className="identity-verification" aria-labelledby="identity-heading">
+    <header className="identity-verification__intro">
+      <h1 id="identity-heading">Verificación de identidad</h1>
+      <p>Completa tus datos y adjunta ambos lados de tu DNI.</p>
+      <p className="identity-verification__privacy">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <rect x="5" y="10" width="14" height="11" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+        </svg>
+        Tus documentos se guardan en un espacio privado.
+      </p>
+    </header>
     <Feedback error={error} success={success} />
-    {record && <div className="card" aria-live="polite">
-      <h2>Estado: {record.estado.replaceAll('_', ' ')}</h2>
+    {record && <section className="identity-verification__panel" aria-labelledby="identity-status">
+      <div className="identity-verification__status">
+        <div aria-live="polite">
+          <h2 id="identity-status">Estado de la verificación</h2>
+          <span className="identity-verification__badge">{statusLabels[record.estado] ?? record.estado.replaceAll('_', ' ')}</span>
+        </div>
+        <button type="button" className="secondary" onClick={() => void load()} disabled={busy}>Actualizar estado</button>
+      </div>
       {record.fecha_consulta && <p>Consultado: {new Date(record.fecha_consulta).toLocaleString('es-PE')}</p>}
       {record.proveedor && <p>Proveedor: {record.proveedor}</p>}
       {record.referencia_reniec && <p>Referencia: {record.referencia_reniec}</p>}
@@ -137,22 +175,80 @@ export default function VerificacionKycPage() {
       {pendingReview && <p>La consulta requiere revisión administrativa. No se considera verificada hasta que se resuelva.</p>}
       {record.motivo_revision && <p>Resultado de revisión: {record.motivo_revision}</p>}
       {final && <p>La verificación está resuelta. Si necesitas corregir tus datos, comunícate con soporte.</p>}
-    </div>}
-    {!final && !pendingReview && <form onSubmit={event => { void upload(event); }}>
+    </section>}
+    {!final && !pendingReview && <form className="identity-verification__panel" onSubmit={event => { void upload(event); }}>
       <fieldset disabled={busy}>
-        <label>DNI<input required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={dni} onChange={e => { const value = e.target.value.replace(/\D/g, '').slice(0, 8); if (value !== dni) { lastLookupDni.current = ''; setNombres(''); setApellidos(''); setDniLookup(''); } setDni(value); }} /></label>
-        {dniLookup && <p role="status" aria-live="polite">{dniLookup}</p>}
-        <button type="button" className="secondary" disabled={busy || !/^[0-9]{8}$/.test(dni)} onClick={() => { lastLookupDni.current = ''; setNombres(''); setApellidos(''); setLookupAttempt(value => value + 1); }}>Consultar nombres por DNI</button>
-        <label>Nombres como aparecen en el DNI<input required maxLength={100} value={nombres} onChange={e => setNombres(e.target.value)} /></label>
-        <label>Apellidos como aparecen en el DNI<input required maxLength={100} value={apellidos} onChange={e => setApellidos(e.target.value)} /></label>
-        <label>Foto del anverso (JPG o PNG, máximo {maxImagenMb} MB)<input required type="file" accept="image/jpeg,image/png" onChange={e => setFront(e.target.files?.[0] ?? null)} /></label>
-        <label>Foto del reverso (JPG o PNG, máximo {maxImagenMb} MB)<input required type="file" accept="image/jpeg,image/png" onChange={e => setBack(e.target.files?.[0] ?? null)} /></label>
-        {fieldErrors && <p role="alert">Cada imagen debe ser JPG o PNG y pesar como máximo {maxImagenMb} MB.</p>}
-        <div className="actions"><button disabled={busy || fieldErrors}>{record ? 'Actualizar datos y documentos' : 'Guardar documentos privados'}</button>
+        <section className="identity-verification__group" aria-labelledby="identity-data">
+          <h2 id="identity-data">Datos del DNI</h2>
+          <label className="identity-verification__dni">Número de DNI
+            <input required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} aria-describedby="identity-dni-help" value={dni} onChange={e => {
+              const value = e.target.value.replace(/\D/g, '').slice(0, 8);
+              if (value !== dni) {
+                lastLookupDni.current = '';
+                setNombres('');
+                setApellidos('');
+                setDniLookup('');
+                setLookupFailed(false);
+              }
+              setDni(value);
+            }} />
+          </label>
+          <p id="identity-dni-help">Al ingresar los 8 dígitos, Petly consulta tus nombres y apellidos.</p>
+          <div role="status">{dniLookup && <p className="identity-verification__badge">{dniLookup}</p>}</div>
+          {lookupFailed && <button type="button" className="secondary" onClick={() => {
+            lastLookupDni.current = '';
+            setLookupFailed(false);
+            setLookupAttempt(value => value + 1);
+          }}>Reintentar consulta</button>}
+          <div className="identity-verification__grid">
+            <label>Nombres como aparecen en el DNI<input required maxLength={100} value={nombres} onChange={e => setNombres(e.target.value)} /></label>
+            <label>Apellidos como aparecen en el DNI<input required maxLength={100} value={apellidos} onChange={e => setApellidos(e.target.value)} /></label>
+          </div>
+          <p>API Perú contrasta los datos declarados. La titularidad del documento requiere una verificación aparte.</p>
+        </section>
+        <section className="identity-verification__group" aria-labelledby="identity-photos">
+          <h2 id="identity-photos">Fotos del DNI</h2>
+          <p id="identity-photo-help">JPG o PNG · Máximo {maxImagenMb} MB por foto</p>
+          <ul className="identity-verification__photos">
+            {photos.map(({ id, title, file, input, setFile, invalid }) => (
+              <li key={id} className="identity-verification__photo">
+                <span className="identity-verification__photo-icon">
+                  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <circle cx="8.5" cy="10" r="1.5" />
+                    <path d="M6 15a2.5 2.5 0 0 1 5 0m3-5h4m-4 4h4" />
+                  </svg>
+                </span>
+                <div className="identity-verification__photo-info">
+                  <strong id={`${id}-title`}>{title}</strong>
+                  <div id={`${id}-status`} role="status">
+                    {file && <p className={invalid ? 'identity-verification__photo-error' : undefined}>
+                      {invalid ? `Elige una imagen JPG o PNG de hasta ${maxImagenMb} MB.` : `Foto lista para guardar · ${file.name}`}
+                    </p>}
+                  </div>
+                </div>
+                <label className="identity-verification__photo-action">
+                  <span id={`${id}-action`}>{file ? 'Cambiar foto' : 'Adjuntar foto'}</span>
+                  <input
+                    ref={input}
+                    required
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    aria-labelledby={`${id}-action ${id}-title`}
+                    aria-describedby={`identity-photo-help ${id}-status`}
+                    aria-invalid={invalid || undefined}
+                    onChange={e => setFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <div className="actions identity-verification__actions"><button type="submit" disabled={busy || fieldErrors}>{record ? 'Actualizar datos y documentos' : 'Guardar documentos'}</button>
           {record && <button type="button" className="secondary" onClick={() => void consult()} disabled={busy || pendingReview || unsavedIdentity}>Comprobar nombres y DNI</button>}</div>
+        {record && <p>Guarda los datos y documentos primero. La comprobación utiliza los nombres y apellidos guardados.</p>}
       </fieldset>
     </form>}
-    {record && !final && !pendingReview && <p className="muted">Guarda los datos y documentos primero. La comprobación utiliza los nombres y apellidos guardados.</p>}
-    <button type="button" className="secondary" onClick={() => void load()} disabled={busy}>Actualizar estado</button>
+    {!record && error && <button type="button" className="secondary" onClick={() => void load()} disabled={busy}>Actualizar estado</button>}
   </section>;
 }
