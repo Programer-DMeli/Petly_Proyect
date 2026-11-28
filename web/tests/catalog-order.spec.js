@@ -18,9 +18,9 @@ const pets = [
     albergue: 'Hogar Petly',
     albergueId: 1,
     ubicacion: 'Lima',
-    estado: 'Disponible',
-    fotografiaUrl: null,
-    compatibilidad: { porcentaje: 100, puntaje: 100, cobertura: 100, datosInsuficientes: false, mensaje: 'Perfil compatible.' },
+    estado: 'Adoptado',
+    fotografiaUrl: 'http://localhost:5173/images/acceso/perro.webp',
+    compatibilidad: { porcentaje: 100, puntaje: 100, cobertura: 100, datosInsuficientes: false, mensaje: '' },
   },
   {
     id: 7,
@@ -30,13 +30,17 @@ const pets = [
     edadMeses: 12,
     temperamento: 'Tranquilo',
     energia: 'Baja',
-    descripcion: '',
+    descripcion: 'Un compañero tranquilo.',
     albergue: 'Hogar Petly',
     albergueId: 1,
     ubicacion: 'Lima',
     estado: 'Disponible',
-    fotografiaUrl: null,
-    compatibilidad: { porcentaje: 72, puntaje: 72, cobertura: 100, datosInsuficientes: false, mensaje: 'Perfil compatible.' },
+    fotografiaUrl: 'http://localhost:5173/images/acceso/perro.webp',
+    fotografiasAdicionales: ['http://localhost:5173/images/mascotas-portada.webp'],
+    raza: 'Mestizo',
+    sexo: 'Macho',
+    saludConfirmada: true,
+    compatibilidad: { porcentaje: 72, puntaje: 72, cobertura: 100, datosInsuficientes: false, mensaje: '' },
   },
   {
     id: 9,
@@ -67,25 +71,250 @@ test('el catálogo React conserva el orden recibido y marca compatibilidad incom
   await page.route('http://localhost:8080/api/catalogo/opciones', route =>
     route.fulfill({ json: { especies: ['Perro', 'Gato'], tamanos: ['Mediano'], temperamentos: ['Sociable'] } })
   );
-  await page.route('http://localhost:8080/api/catalogo?**', route =>
-    route.fulfill({ json: { items: pets, total: pets.length } })
-  );
+  await page.route('http://localhost:8080/api/catalogo?**', route => {
+    const species = new URL(route.request().url()).searchParams.get('especie');
+    const items = pets.filter(pet => pet.especie === species);
+    return route.fulfill({ json: { items, total: items.length } });
+  });
 
   await page.goto('/acceso');
   await page.getByLabel('Correo electrónico', { exact: true }).fill('angie@example.com');
   await page.getByLabel('Contraseña', { exact: true }).fill('password-de-prueba');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 
-  const cards = page.locator('article.pet');
-  await expect(cards).toHaveCount(3);
-  await expect(cards.locator('h2')).toHaveText([
+  const dogs = page.getByRole('region', { name: 'Resultados de perros' });
+  const cats = page.getByRole('region', { name: 'Resultados de gatos' });
+  const dogCards = dogs.locator('article.pet');
+  await page.getByRole('link', { name: 'Ver perros' }).click();
+  await dogs.getByRole('link', { name: 'Ver todos' }).click();
+  await expect(dogCards).toHaveCount(2);
+  await expect(dogCards.locator('h2')).toHaveText([
     'Mejor puntaje',
     'Segundo puntaje',
-    'Datos incompletos',
   ]);
-  await expect(cards.nth(2).getByText('Aún no disponible', { exact: true })).toBeVisible();
-  await expect(cards.nth(2).getByText('Información insuficiente', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver gatos' }).click();
+  await cats.getByRole('link', { name: 'Ver todos' }).click();
+  await expect(cats.locator('article.pet h2')).toHaveText(['Datos incompletos']);
+  await expect(cats.getByText('Información insuficiente', { exact: true })).toBeVisible();
 });
+
+for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  test(`las tarjetas de especie filtran y mantienen el diseño a ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    if (viewport.width < 640) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/api/perfil/favoritos', route => route.fulfill({ json: [] }));
+    await page.route('**/api/auth/login', route => route.fulfill({
+      json: { token: 'token-de-prueba', expiresIn: 3600, user: { id: '7', correo: 'prueba@example.test', rol: 'ADOPTANTE' } },
+    }));
+    await page.route('**/api/auth/me', route => route.fulfill({
+      json: { id: '7', correo: 'prueba@example.test', rol: 'ADOPTANTE' },
+    }));
+    await page.route('**/api/catalogo/opciones', route => route.fulfill({
+      json: { especies: ['Perro', 'Gato'], tamanos: ['Mediano'], temperamentos: [] },
+    }));
+    const requests = [];
+    await page.route('**/api/catalogo?**', route => {
+      const params = new URL(route.request().url()).searchParams;
+      requests.push(Object.fromEntries(params));
+      const especie = params.get('especie');
+      const search = params.get('search')?.toLowerCase();
+      const items = pets.filter(pet =>
+        (!especie || pet.especie === especie) &&
+        (!search || pet.nombre.toLowerCase().includes(search) || pet.albergue.toLowerCase().includes(search))
+      );
+      const total = especie === 'Perro' && search === 'hogar petly' ? 24 : items.length;
+      return route.fulfill({ json: { items, total } });
+    });
+
+    await page.goto('/acceso');
+    await page.getByLabel('Correo electrónico', { exact: true }).fill('prueba@example.test');
+    await page.getByLabel('Contraseña', { exact: true }).fill('password-de-prueba');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+
+    const cats = page.getByRole('link', { name: 'Ver gatos' });
+    const dogs = page.getByRole('link', { name: 'Ver perros' });
+    const results = page.getByRole('region', { name: 'Resultados de perros' });
+    const catResults = page.getByRole('region', { name: 'Resultados de gatos' });
+    const catHero = catResults.getByRole('region', { name: 'Mascota destacada' });
+    const hero = results.getByRole('region', { name: 'Mascota destacada' });
+    const filters = page.locator('.catalog-filters');
+    await expect(dogs).toBeVisible();
+    await expect(catHero.getByRole('heading', { name: 'Datos incompletos' })).toBeVisible();
+    await expect(hero.getByRole('heading', { name: 'Segundo puntaje' })).toBeVisible();
+    await expect(catHero.getByText('Sin calcular', { exact: true })).toBeVisible();
+    await expect(hero.getByText('72%', { exact: true })).toBeVisible();
+    await expect(page.locator('article.pet')).toHaveCount(0);
+    expect(requests.map(request => request.especie).sort()).toEqual(['Gato', 'Perro']);
+    await dogs.click();
+    await expect(page).toHaveURL(/\/adoptante\/catalogo\?especie=Perro$/);
+    await expect(results.getByText('2 mascotas encontradas')).toBeVisible();
+    await expect(results).toBeFocused();
+    await expect(catHero).toBeVisible();
+    await expect(page.getByText('Filtros activos', { exact: true })).toHaveCount(0);
+    expect(requests).toHaveLength(2);
+    const [catBox, dogBox, filterBox, resultBox] = await Promise.all([
+      cats.boundingBox(), dogs.boundingBox(), filters.boundingBox(), catResults.boundingBox(),
+    ]);
+    expect(catBox.y + catBox.height).toBeLessThan(resultBox.y);
+    expect(dogBox.y + dogBox.height).toBeLessThan(filterBox.y);
+    expect(filterBox.y + filterBox.height).toBeLessThan(resultBox.y);
+    if (viewport.width > 640) {
+      expect(catBox.y).toBeCloseTo(dogBox.y);
+      expect(catBox.x + catBox.width).toBeLessThan(dogBox.x);
+    } else {
+      expect(catBox.x).toBeCloseTo(dogBox.x);
+      expect(catBox.y + catBox.height).toBeLessThan(dogBox.y);
+      await filters.locator('summary').click();
+    }
+    const [speciesBox, sizeBox, maxAgeBox] = await Promise.all([
+      filters.getByLabel('Especie', { exact: true }).boundingBox(),
+      filters.getByLabel('Tamaño', { exact: true }).boundingBox(),
+      filters.getByLabel('Edad máxima (meses)').boundingBox(),
+    ]);
+    expect(speciesBox.x + speciesBox.width).toBeLessThan(sizeBox.x);
+    expect(speciesBox.y + speciesBox.height).toBeCloseTo(sizeBox.y + sizeBox.height);
+    if (viewport.width > 640) {
+      expect(maxAgeBox.y + maxAgeBox.height).toBeCloseTo(speciesBox.y + speciesBox.height);
+    } else {
+      expect(maxAgeBox.y).toBeGreaterThan(sizeBox.y + sizeBox.height);
+    }
+    for (const card of [cats, dogs]) {
+      await expect.poll(() => card.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    }
+
+    await page.getByLabel('Buscar mascota o albergue').fill('Hogar Petly');
+    await filters.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await results.getByRole('link', { name: 'Ver todos' }).click();
+    await expect(page.getByText('Página 1 de 2')).toBeVisible();
+    await results.getByRole('link', { name: 'Siguiente', exact: true }).click();
+    await expect(page.getByText('Página 2 de 2')).toBeVisible();
+    const requestsBeforeNavigation = requests.length;
+
+    if (viewport.width > 640) {
+      await cats.click({ position: { x: 24, y: 24 } });
+    } else {
+      await cats.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(catResults).toBeFocused();
+    await expect(catResults.getByText('1 mascota encontrada')).toBeVisible();
+    await expect(catResults).toBeInViewport();
+    await expect(page).toHaveURL(/\/adoptante\/catalogo\?search=Hogar\+Petly&especie=Gato$/);
+    await expect(catHero.getByRole('heading', { name: 'Datos incompletos' })).toBeVisible();
+    await expect(page.getByLabel('Especie', { exact: true })).toHaveValue('Gato');
+    await expect(cats).toHaveAttribute('aria-current', 'true');
+    expect(requests).toHaveLength(requestsBeforeNavigation);
+    expect(requests).toContainEqual(expect.objectContaining({ especie: 'Gato', page: '1', search: 'Hogar Petly' }));
+
+    if (viewport.width > 640) {
+      await cats.focus();
+      await page.keyboard.press('Tab');
+      await expect(dogs).toBeFocused();
+      await page.keyboard.press('Enter');
+    } else {
+      await dogs.click({ position: { x: 24, y: 24 } });
+    }
+    await expect(results).toBeFocused();
+    await expect(results.getByText('24 mascotas encontradas')).toBeVisible();
+    await expect(results).toBeInViewport();
+    await expect(page).toHaveURL(/\/adoptante\/catalogo\?search=Hogar\+Petly&especie=Perro$/);
+    await expect(hero.getByRole('heading', { name: 'Segundo puntaje' })).toBeVisible();
+    await expect(hero.getByText('Sano', { exact: true })).toBeVisible();
+    await expect(hero.getByText('Macho', { exact: true })).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Solicitar adopción' })).toHaveAttribute('href', '/adoptante/catalogo/7/solicitud');
+    const conocerme = hero.getByRole('button', { name: 'Conocerme', exact: true });
+    const catalogUrl = page.url();
+    await conocerme.press('Enter');
+    const reverse = hero.getByRole('heading', { name: 'Más sobre Segundo puntaje' });
+    await expect(reverse).toBeFocused();
+    await expect(hero.getByText('Mestizo', { exact: true })).toBeVisible();
+    await expect(hero.getByText('Hogar Petly', { exact: true })).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Ver ficha completa' })).toHaveAttribute('href', '/adoptante/catalogo/7');
+    await expect(page).toHaveURL(catalogUrl);
+    if (viewport.width < 640) {
+      await expect(hero.locator('.catalog-featured__flip-inner')).toHaveCSS('transform', 'none');
+    }
+    await reverse.press('Escape');
+    await expect(conocerme).toBeFocused();
+    await conocerme.click();
+    await hero.getByRole('button', { name: 'Volver a la ficha' }).click();
+    await expect(conocerme).toBeFocused();
+    await hero.getByRole('button', { name: 'Foto siguiente' }).click();
+    await expect(hero.getByRole('img')).toHaveAttribute('src', /mascotas-portada/);
+    await conocerme.click();
+    await expect(reverse).toBeFocused();
+    await results.getByRole('button', { name: 'Destacar a Mejor puntaje' }).press('Space');
+    await expect(hero.getByRole('heading', { name: 'Mejor puntaje' })).toBeVisible();
+    await expect(conocerme).toHaveAttribute('aria-expanded', 'false');
+    const percentage = hero.getByText('100%', { exact: true });
+    await expect(percentage).toBeVisible();
+    const fit = await percentage.evaluate(node => {
+      const ring = node.getBoundingClientRect();
+      const contents = document.createRange();
+      contents.selectNodeContents(node);
+      const text = contents.getBoundingClientRect();
+      return { widthRatio: text.width / ring.width, offset: text.x + text.width / 2 - ring.x - ring.width / 2 };
+    });
+    expect(fit.widthRatio).toBeLessThan(0.75);
+    expect(Math.abs(fit.offset)).toBeLessThan(1);
+    await expect(hero.getByRole('img')).toHaveAttribute('src', /perro\.webp$/);
+    await expect(hero.getByRole('button', { name: 'Foto siguiente' })).toHaveCount(0);
+    await expect(hero.getByRole('link', { name: 'Solicitar adopción' })).toHaveCount(0);
+    await expect(hero.getByText('Sano', { exact: true })).toHaveCount(0);
+    await expect(results.getByRole('button', { name: 'Destacar a Mejor puntaje' })).toHaveAttribute('aria-pressed', 'true');
+    await page.route('**/api/perfil/favoritos/7', route => route.fulfill({ status: 204 }));
+    await results.getByRole('button', { name: 'Guardar Segundo puntaje en favoritos' }).click();
+    await expect(results.getByRole('button', { name: 'Quitar Segundo puntaje de favoritos' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(hero.getByRole('heading', { name: 'Mejor puntaje' })).toBeVisible();
+
+    const [media, sheet] = await Promise.all([
+      hero.locator('.catalog-featured__media').boundingBox(),
+      hero.locator('.catalog-featured__flip').boundingBox(),
+    ]);
+    if (viewport.width > 640) {
+      expect(media.x + media.width).toBeLessThan(sheet.x);
+      expect(media.y).toBeCloseTo(sheet.y);
+    } else {
+      expect(media.x).toBeCloseTo(sheet.x);
+      expect(media.y + media.height).toBeLessThan(sheet.y);
+    }
+    await expect(page.getByLabel('Especie', { exact: true })).toHaveValue('Perro');
+    await expect(dogs).toHaveAttribute('aria-current', 'true');
+    expect(requests).toHaveLength(requestsBeforeNavigation);
+
+    await results.getByRole('link', { name: 'Ver todos' }).click();
+    await expect(page).toHaveURL(/[?&]vista=todos$/);
+    await expect(results.locator('article.pet h2')).toHaveText(['Mejor puntaje', 'Segundo puntaje']);
+    await expect(page.getByText('Página 1 de 2')).toBeVisible();
+
+    await page.goBack();
+    await expect(hero).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/[?&]especie=Gato$/);
+    await expect(catHero.getByRole('heading', { name: 'Datos incompletos' })).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/[?&]especie=Perro$/);
+    await page.route('**/api/auth/refresh', route => route.fulfill({
+      json: { token: 'token-de-prueba', expiresIn: 3600, user: { id: '7', correo: 'prueba@example.test', rol: 'ADOPTANTE' } },
+    }));
+    await page.reload();
+    await expect(results.getByText('24 mascotas encontradas')).toBeVisible();
+    if (viewport.width <= 640 && !await filters.getByLabel('Especie', { exact: true }).isVisible()) {
+      await filters.locator('summary').click();
+    }
+    await expect(page.getByLabel('Especie', { exact: true })).toHaveValue('Perro');
+    await results.getByRole('button', { name: 'Destacar a Mejor puntaje' }).click();
+    const search = filters.getByLabel('Buscar mascota o albergue');
+    await search.fill('Segundo puntaje');
+    await filters.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(hero.getByRole('heading', { name: 'Segundo puntaje' })).toBeVisible();
+    await expect(results.getByText('1 mascota encontrada')).toBeVisible();
+    await search.fill('Sin coincidencias');
+    await filters.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(results.getByRole('heading', { name: 'Sigamos buscando' })).toBeVisible();
+    await expect(hero).toHaveCount(0);
+  });
+}
 
 test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la sesión', async ({ page }) => {
   let account = '7';
@@ -118,8 +347,12 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
   await page.route('**/api/catalogo/41', route => route.fulfill({ json: pet('Filtrada dos', 41) }));
   await page.route('**/api/catalogo?**', async route => {
     const params = new URL(route.request().url()).searchParams;
+    if (params.get('especie') === 'Gato') {
+      if (account === '8') await secondAccountReady;
+      return route.fulfill({ json: { items: [], total: 0 } });
+    }
     searches++;
-    if (failRefresh) {
+    if (failRefresh && params.get('page') === '2') {
       failRefresh = false;
       return route.fulfill({ status: 503, json: { detail: 'Catálogo temporalmente ocupado' } });
     }
@@ -139,16 +372,18 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
 
   await page.goto('/acceso');
   await login();
-  const card = page.locator('article.pet h2');
-  await expect(card).toHaveText('Sin filtros');
+  const dogs = page.getByRole('region', { name: 'Resultados de perros' });
+  const card = dogs.locator('article.pet h2');
+  await expect(dogs.getByRole('heading', { name: 'Sin filtros' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Especie' })).toBeDisabled();
   finishOptions();
   await expect(page.getByRole('combobox', { name: 'Especie' })).toBeEnabled();
   const initialOptions = optionRequests;
   await page.getByLabel('Buscar mascota o albergue').fill('nube');
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-  await expect(card).toHaveText('Filtrada uno');
-  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await expect(dogs.getByRole('heading', { name: 'Filtrada uno' })).toBeVisible();
+  await dogs.getByRole('link', { name: 'Ver todos' }).click();
+  await dogs.getByRole('link', { name: 'Siguiente', exact: true }).click();
   await expect(card).toHaveText('Filtrada dos');
   expect(optionRequests).toBe(initialOptions);
 
@@ -167,10 +402,10 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByText('Catálogo temporalmente ocupado')).toBeVisible();
   await expect(card).toHaveText('Filtrada dos');
-  await expect(page.getByText('Cargando mascotas…')).toHaveCount(0);
-  await page.locator('.catalog-results').getByRole('button', { name: 'Reintentar', exact: true }).click();
+  await expect(dogs.getByText('Cargando mascotas…')).toHaveCount(0);
+  await dogs.getByRole('button', { name: 'Reintentar', exact: true }).click();
   await expect(page.getByText('Catálogo temporalmente ocupado')).toHaveCount(0);
-  await expect.poll(() => searches).toBe(initialSearches + 2);
+  await expect.poll(() => searches).toBe(initialSearches + 3);
 
   await page.getByRole('button', { name: 'Mi perfil', exact: true }).click();
   await page.getByRole('link', { name: /^Mi cuestionario/ }).click();
@@ -180,7 +415,7 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
   expect(profile).toMatchObject({ vivienda: 'Departamento', finalizado: false });
   await page.locator('.workspace-header').getByRole('link', { name: 'Explorar mascotas', exact: true }).click();
   await expect(card).toHaveText('Filtrada dos');
-  expect(searches).toBe(initialSearches + 3);
+  await expect.poll(() => searches).toBe(initialSearches + 5);
   await searchChip.click();
   await expect(card).toHaveText('Sin filtros');
   await expect(page.getByLabel('Buscar mascota o albergue')).toBeEmpty();
@@ -191,8 +426,8 @@ test('el catálogo restaura la búsqueda, actualiza en segundo plano y aísla la
   await expect(page).toHaveURL(/\/acceso$/);
   account = '8';
   await login();
-  await expect(page.getByText('Cargando mascotas…')).toBeVisible();
+  await expect(dogs.getByText('Cargando mascotas…')).toBeVisible();
   await expect(card).toHaveCount(0);
   finishSecondAccount();
-  await expect(card).toHaveText('Resultado de segunda cuenta');
+  await expect(dogs.getByRole('heading', { name: 'Resultado de segunda cuenta' })).toBeVisible();
 });

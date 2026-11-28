@@ -38,6 +38,7 @@ test('Simulada: desglose, reintento IA sin cambiar puntaje y recálculo tras gua
   else return false;
   await route.fulfill({json:result});return true;
  });
+ await nav(page,'/adoptante/catalogo?especie=Perro&vista=todos');
  await page.getByRole('link',{name:'Ver detalle de Mascota Sprint 2',exact:true}).click();
  const detail=page.getByRole('region',{name:'¿Cómo se calcula tu compatibilidad?'});
  await expect(detail.getByText('100%',{exact:true})).toBeVisible();
@@ -56,7 +57,7 @@ test('Simulada: desglose, reintento IA sin cambiar puntaje y recálculo tras gua
  }
  await page.getByRole('button',{name:'Finalizar cuestionario',exact:true}).click();
  await expect(page.getByRole('heading',{name:'¡Cuestionario completado!',exact:true})).toBeVisible();
- await nav(page,'/adoptante/catalogo');
+ await nav(page,'/adoptante/catalogo?especie=Perro&vista=todos');
  await expect(page.getByText('88% compatible',{exact:true})).toBeVisible();
 });
 
@@ -137,7 +138,7 @@ test('Simulada: catálogo conserva todos los estados y permite solicitar solo di
     await route.fulfill({ json: { items: animals, total: animals.length, page: 1, pageSize: 12 } });
     return true;
   });
-  await nav(page, '/adoptante/catalogo');
+  await nav(page, '/adoptante/catalogo?especie=Perro&vista=todos');
   await expect(page.locator('article.pet-card')).toHaveCount(3);
   for (const animal of animals) {
     const card = page.locator('article.pet-card').filter({

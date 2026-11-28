@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { getSession, subscribe, getRestoreStatus, restoreSession } from './services/session';
 import { conectarAvisos } from './services/avisosEnVivo';
@@ -8,12 +8,14 @@ import './styles/workspace.css';
 
 export default function App() {
   const session = useSyncExternalStore(subscribe, getSession);
+  const [footerContent, setFooterContent] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const pathname = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-  const isLanding = (pathname === '/' || pathname === '/acceso') && !session;
+  const isHome = pathname === '/';
+  const isLanding = isHome || pathname === '/acceso';
   const isAbout = pathname === '/sobre-petly';
   const isGuide = pathname === '/conoce-petly';
-  const isWorkspace = session && !isAbout && !isGuide;
+  const isWorkspace = session && !isLanding && !isAbout && !isGuide;
   const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
   const adoptante = session?.identity.rol === 'ADOPTANTE' ? session.identity.id : null;
   useEffect(() => { void restoreSession(); }, []);
@@ -25,15 +27,16 @@ export default function App() {
       </a>
       {isWorkspace ? <WorkspaceHeader session={session} /> : <PublicHeader />}
       <main id="contenido-principal" tabIndex={-1} className="app__main">
-        {restoreStatus === 'loading' ? <p role="status">Recuperando sesión…</p>
-          : restoreStatus === 'retry' ? (
+        {!isHome && restoreStatus === 'loading' ? <p role="status">Recuperando sesión…</p>
+          : !isHome && restoreStatus === 'retry' ? (
             <section className="card">
               <p role="alert">No se pudo comprobar tu sesión. Comprueba tu conexión e intenta nuevamente.</p>
               <button onClick={() => void restoreSession()}>Reintentar</button>
             </section>
-          ) : <Outlet />}
+          ) : <Outlet context={footerContent} />}
       </main>
       <footer className="app__footer">
+        <div className="app__footer-content" ref={setFooterContent} />
         <strong>Petly</strong> · Adopción responsable <span aria-hidden="true"> · </span>
         <span>Cada encuentro merece una nueva oportunidad.</span>
       </footer>
