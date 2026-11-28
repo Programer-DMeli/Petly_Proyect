@@ -1,0 +1,139 @@
+.post-adoption {
+  --post-green: #166653;
+  --post-mint: #e3faf1;
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  padding: clamp(14px, 3vw, 32px);
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 100% 0, var(--post-mint), transparent 36%), #faf8f2;
+  color: var(--petly-text);
+  font-family: Inter, sans-serif;
+}
+
+.post-adoption__header,
+.post-adoption__list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.post-adoption__header > div { flex: 1 1 260px; }
+.post-adoption__list-heading { justify-content: space-between; }
+.post-adoption__list-heading h2 { display: flex; align-items: center; gap: 10px; }
+.post-adoption__list-heading h2 svg { flex: none; }
+
+.post-adoption :is(h1, h2) {
+  margin: 0;
+  color: var(--post-green);
+  font-family: var(--font-family);
+  font-weight: 800;
+}
+
+.post-adoption h1 { font-size: clamp(1.8rem, 3.5vw, 2.75rem); }
+.post-adoption h2 { font-size: clamp(1.35rem, 2.6vw, 2.15rem); }
+.post-adoption__header p { margin: 4px 0 0; }
+
+.post-adoption__panel {
+  padding: clamp(14px, 2.8vw, 30px);
+  border: 1px solid var(--petly-border);
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(18 86 67 / 6%);
+}
+
+.post-adoption__empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-block: clamp(30px, 6vw, 76px);
+  text-align: center;
+}
+
+.post-adoption__empty p { margin: 0; color: var(--petly-text-secondary); }
+
+.post-adoption__illustration {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(116px, 18vw, 205px);
+  aspect-ratio: 1.18;
+  margin-bottom: 10px;
+  border-radius: 46% 54% 40% 49%;
+  background: var(--post-mint);
+  color: var(--post-green);
+}
+
+.post-adoption__illustration > svg { width: 62%; height: 62%; }
+.post-adoption__illustration span {
+  position: absolute;
+  right: 8%;
+  bottom: 4%;
+  display: grid;
+  place-items: center;
+  width: 34%;
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: #fff;
+}
+.post-adoption__illustration span svg { width: 58%; height: 58%; }
+
+.post-adoption .seguimiento-cronograma { margin: 16px 0 0; }
+.post-adoption .seguimiento-hito {
+  padding: 0;
+  border: 1px solid var(--petly-border);
+  border-radius: 18px;
+  background: #fff;
+}
+
+.post-adoption__activity > summary {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(6px, 1.5vw, 18px);
+  min-height: 44px;
+  padding: 10px clamp(10px, 2vw, 20px);
+  border-radius: 17px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.post-adoption__activity > summary::-webkit-details-marker { display: none; }
+.post-adoption__activity > summary:hover { background: #f5fbf8; }
+.post-adoption__activity-detail { padding: 12px clamp(10px, 2vw, 20px) 18px; border-top: 1px solid var(--petly-border); }
+.post-adoption__activity-detail > section { margin-block: 1rem; }
+.post-adoption__activity[open] .post-adoption__chevron svg { transform: rotate(90deg); }
+
+.post-adoption__date,
+.post-adoption__type {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 6vw, 70px);
+  min-height: 48px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--post-mint);
+  color: var(--post-green);
+}
+
+.post-adoption__header > .post-adoption__type { aspect-ratio: 1; }
+.post-adoption__type svg { width: 57%; height: auto; }
+.post-adoption__date strong { font: 800 clamp(1.2rem, 2.5vw, 1.9rem)/1 var(--font-family); }
+.post-adoption__date span { font-size: .75rem; font-weight: 700; text-transform: uppercase; }
+
+.post-adoption__activity-heading { display: grid; gap: 4px; }
+.post-adoption__activity-heading strong { font-family: var(--font-family); }
+.post-adoption__activity-heading > span { color: var(--petly-text-secondary); font-size: .9rem; }
+.post-adoption .seguimiento-estado { justify-self: start; }
+.post-adoption .seguimiento-estado[data-state='PENDIENTE'] { background: #fff0d1; color: #795000; }
+.post-adoption .seguimiento-estado:is([data-state='VENCIDA'], [data-state='FUERA_DE_PLAZO']) {
+  background: #fae9e7;
+  color: #942d28;
+}
+
+@media (max-width: 620px) {
+  .post-adoption__activity > summary { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  .post-adoption .seguimiento-estado { grid-column: 3 / -1; grid-row: 2; }
+  .post-adoption__chevron { grid-column: 4; grid-row: 1; }
+}

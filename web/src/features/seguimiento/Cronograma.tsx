@@ -14,16 +14,20 @@ const entregas = {
 };
 const actividades: Record<string, string> = { PROGRAMADO: 'Programada', REALIZADO: 'Realizada', CANCELADO: 'Cancelada' };
 
-export function Hito({ row, children, adoptante = false }: { row: Seguimiento; children?: ReactNode; adoptante?: boolean }) {
+export function etiquetaSeguimiento(row: Seguimiento, adoptante = false) {
+  return row.estado_entrega === 'FUERA_DE_PLAZO' && adoptante ? 'Enviado fuera de plazo'
+    : row.estado_entrega ? entregas[row.estado_entrega] : actividades[row.estado] ?? row.estado;
+}
+
+export function Hito({ row, children, adoptante = false, summary }: {
+  row: Seguimiento; children?: ReactNode; adoptante?: boolean; summary?: ReactNode;
+}) {
   const vencido = row.estado_entrega === 'VENCIDA' || row.estado_entrega === 'FUERA_DE_PLAZO';
-  return <li id={`seguimiento-${row.id}`} className={`seguimiento-hito${vencido ? ' seguimiento-hito--vencido' : ''}`}>
-    <div className="seguimiento-hito__encabezado">
+  const content = <>
+    {!summary && <div className="seguimiento-hito__encabezado">
       <strong>{modalidad[row.modalidad]}</strong>
-      <span className="seguimiento-estado">
-        {row.estado_entrega === 'FUERA_DE_PLAZO' && adoptante ? 'Enviado fuera de plazo'
-          : row.estado_entrega ? entregas[row.estado_entrega] : actividades[row.estado]}
-      </span>
-    </div>
+      <span className="seguimiento-estado">{etiquetaSeguimiento(row, adoptante)}</span>
+    </div>}
     <p>{row.modalidad === 'REPORTE' ? 'Fecha límite' : 'Fecha programada'} · {fecha(row.programado_para)} (Lima)</p>
     {row.cancelado_en && <p>Cancelado el {fecha(row.cancelado_en)} (Lima)</p>}
     {row.notas && <p className="seguimiento-texto">
@@ -31,6 +35,12 @@ export function Hito({ row, children, adoptante = false }: { row: Seguimiento; c
     </p>}
     {row.alerta_incumplimiento?.emitida_en && <FeedbackIncumplimiento fechaEmision={row.alerta_incumplimiento.emitida_en} />}
     {children}
+  </>;
+  return <li id={`seguimiento-${row.id}`} className={`seguimiento-hito${vencido ? ' seguimiento-hito--vencido' : ''}`}>
+    {summary ? <details className="post-adoption__activity">
+      <summary>{summary}</summary>
+      <div className="post-adoption__activity-detail">{content}</div>
+    </details> : content}
   </li>;
 }
 

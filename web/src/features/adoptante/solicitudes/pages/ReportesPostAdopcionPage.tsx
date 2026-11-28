@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Hito, Reporte } from '../../../seguimiento/Cronograma';
+import { etiquetaSeguimiento, Hito, Reporte } from '../../../seguimiento/Cronograma';
 import { fecha, type Bienestar, type Seguimiento } from '../../../seguimiento/cronogramaDatos';
 import { django, errorMessage, json } from '../../../../services/http';
 import { useMaxImagenMb } from '../../../../services/useMaxImagenMb';
 import OpinionesAlbergue from '../../../shared/OpinionesAlbergue';
+import './postadopcion.css';
 
 type Asesoria = Seguimiento['asesorias_veterinarias'][number];
 type Pagina = { results: Seguimiento[]; next: string | null };
@@ -13,6 +15,31 @@ type Pagina = { results: Seguimiento[]; next: string | null };
 const TAMANO_PAGINA = 6;
 const MAX_PHOTOS = 5;
 const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
+const activityTitles = { VISITA: 'Visita de seguimiento', LLAMADA: 'Llamada de seguimiento', REPORTE: 'Reporte de bienestar' };
+const dateOptions = { timeZone: 'America/Lima' };
+const activityDay = new Intl.DateTimeFormat('es-PE', { ...dateOptions, day: '2-digit' });
+const activityMonth = new Intl.DateTimeFormat('es-PE', { ...dateOptions, month: 'short' });
+const activityTime = new Intl.DateTimeFormat('es-PE', { ...dateOptions, timeStyle: 'short' });
+
+function ActivitySummary({ row }: { row: Seguimiento }) {
+  const value = row.programado_para;
+  const date = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}-05:00`);
+  const validDate = !Number.isNaN(date.getTime());
+  const icon = { VISITA: 'home', LLAMADA: 'message', REPORTE: 'clipboard' } as const;
+  return <>
+    <time className="post-adoption__date" dateTime={validDate ? date.toISOString() : undefined}>
+      <strong>{validDate ? activityDay.format(date) : '—'}</strong>
+      <span>{validDate ? activityMonth.format(date).replace('.', '') : ''}</span>
+    </time>
+    <span className="post-adoption__type"><PetlyIcon name={icon[row.modalidad]} /></span>
+    <span className="post-adoption__activity-heading">
+      <strong>{activityTitles[row.modalidad]}</strong>
+      <span>{row.mascota_nombre}{validDate && ` · ${row.modalidad === 'REPORTE' ? 'Fecha límite: ' : ''}${activityTime.format(date)}`}</span>
+    </span>
+    <span className="seguimiento-estado" data-state={row.estado_entrega ?? row.estado}>{etiquetaSeguimiento(row, true)}</span>
+    <span className="post-adoption__chevron"><PetlyIcon name="right" /></span>
+  </>;
+}
 
 export default function ReportesPostAdopcionPage() {
   const maxImagenMb = useMaxImagenMb();
@@ -132,7 +159,11 @@ export default function ReportesPostAdopcionPage() {
   const tarjetas = visibles.slice(paginaActual * TAMANO_PAGINA, (paginaActual + 1) * TAMANO_PAGINA);
 
   useEffect(() => {
-    if (!loading && objetivoId) document.getElementById(`seguimiento-${objetivoId}`)?.scrollIntoView({ block: 'start' });
+    if (loading || !objetivoId) return;
+    const activity = document.getElementById(`seguimiento-${objetivoId}`);
+    const details = activity?.querySelector('details');
+    if (details) details.open = true;
+    activity?.scrollIntoView({ block: 'start' });
   }, [objetivoId, loading, paginaActual]);
 
   function limpiarEnlace() {
@@ -148,20 +179,33 @@ export default function ReportesPostAdopcionPage() {
   }
 
   const entregaNoDisponible = !loading && !error && objetivoId > 0 && indiceEntrega < 0;
-  return <section className="card seguimiento-panel">
-    <header className="seguimiento-portada">
-      <h1>Cronograma posadopción</h1>
-      <p>Consulta tus visitas, llamadas y entregas de reportes de bienestar.</p>
+  const updateButton = <button type="button" className="secondary" disabled={loading || busy || ocultando !== null}
+    onClick={() => { setLoading(true); void load(); }}>Actualizar cronograma</button>;
+  return <section className="seguimiento-panel post-adoption" aria-labelledby="post-adoption-title">
+    <header className="post-adoption__header">
+      <span className="post-adoption__type"><PetlyIcon name="pulse" /></span>
+      <div>
+        <h1 id="post-adoption-title">Seguimiento postadopción</h1>
+        <p>Consulta tus visitas, llamadas y reportes de bienestar.</p>
+      </div>
+      {tarjetas.length === 0 && updateButton}
     </header>
-    <div className="actions">
-      {solicitud && <Link to="/adoptante/seguimientos-postadopcion">Ver todos mis seguimientos</Link>}
-      <button type="button" className="secondary" disabled={loading || busy || ocultando !== null}
-        onClick={() => { setLoading(true); void load(); }}>Actualizar cronograma</button>
-    </div>
+    {solicitud && <Link to="/adoptante/seguimientos-postadopcion">Ver todos mis seguimientos</Link>}
     <Feedback error={error || (entregaNoDisponible ? 'Esta entrega no está disponible.' : '')} success={success} />
     {loading ? <p role="status">Cargando tu cronograma…</p> : error && rows.length === 0 ? <button type="button" onClick={() => void load()}>Reintentar</button>
-      : visibles.length === 0 ? <p>Aún no tienes seguimientos postadopción programados.</p>
-      : <ol className="seguimiento-cronograma">{tarjetas.map((row, index) => <Hito row={row} key={row.id} adoptante>
+      : visibles.length === 0 ? <section className="post-adoption__panel post-adoption__empty">
+        <div className="post-adoption__illustration" aria-hidden="true">
+          <PetlyIcon name="calendar" /><span><PetlyIcon name="heart" /></span>
+        </div>
+        <h2>Aún no tienes seguimientos programados</h2>
+        <p>Cuando el albergue programe una actividad de seguimiento, podrás consultarla aquí.</p>
+      </section>
+      : <section className="post-adoption__panel" aria-labelledby="post-adoption-list">
+      <header className="post-adoption__list-heading">
+        <h2 id="post-adoption-list"><PetlyIcon name="calendar" />Cronograma de seguimientos</h2>
+        {updateButton}
+      </header>
+      <ol className="seguimiento-cronograma">{tarjetas.map((row, index) => <Hito row={row} key={row.id} adoptante summary={<ActivitySummary row={row} />}>
         <strong>{row.mascota_nombre}</strong> · Solicitud #{row.solicitud_id} · {row.albergue_nombre}
         {row.expediente_cierre?.cerrado_en &&
           tarjetas.findIndex(item => item.solicitud_id === row.solicitud_id) === index && <>
@@ -223,7 +267,8 @@ export default function ReportesPostAdopcionPage() {
         </>}
         {row.estado_entrega && <button type="button" className="secondary" disabled={busy || ocultando !== null}
           onClick={() => void ocultar(row)}>{ocultando === row.id ? 'Eliminando…' : 'Eliminar'}</button>}
-      </Hito>)}</ol>}
+      </Hito>)}</ol>
+      </section>}
     {totalPaginas > 1 && <nav className="actions" aria-label="Páginas del cronograma">
       <button className="secondary" type="button" disabled={paginaActual === 0} onClick={() => cambiarPagina(paginaActual - 1)}>Anterior</button>
       <span>Página {paginaActual + 1} de {totalPaginas}</span>

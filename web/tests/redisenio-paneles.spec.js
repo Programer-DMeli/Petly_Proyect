@@ -846,7 +846,7 @@ const adopterDestinations = [
   ['Explorar mascotas', 'catalogo', /Un hogar cambia su mundo/],
   ['Mis solicitudes', 'solicitudes', 'Mis solicitudes'],
   ['Mensajes', 'mensajes', 'Mensajes'],
-  ['Seguimiento postadopción', 'seguimientos-postadopcion', 'Cronograma posadopción'],
+  ['Seguimiento postadopción', 'seguimientos-postadopcion', 'Seguimiento postadopción'],
   ['Mi historia de adopción', 'casos-exito', 'Comparte tu historia de adopción'],
   ['Favoritos', 'favoritos', 'Mis favoritos'],
   ['Eventos', 'eventos', 'Eventos de adopción'],

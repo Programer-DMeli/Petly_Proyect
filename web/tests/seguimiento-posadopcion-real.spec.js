@@ -57,7 +57,8 @@ test('albergue programa, adoptante entrega una foto y albergue evalúa y cierra'
     await adoptante.goto(`/adoptante/seguimientos-postadopcion?solicitud=${expediente}`);
     await iniciarSesion(adoptante, 'ADOPTANTE');
     await expect(adoptante.getByText('Entrega pendiente')).toBeVisible();
-    await expect(adoptante.getByText('Visita', { exact: true })).toBeVisible();
+    await expect(adoptante.getByText('Visita de seguimiento', { exact: true })).toBeVisible();
+    await adoptante.locator('summary').filter({ hasText: 'Reporte de bienestar' }).click();
     await expect(adoptante.getByText(/Incluye una foto de su lugar de descanso/)).toBeVisible();
     expect(await adoptante.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await adoptante.getByRole('button', { name: 'Preparar reporte' }).click();
@@ -236,7 +237,7 @@ test('una programación genera un aviso que apunta a su tarjeta tras editar y ca
     await iniciarSesion(albergue, 'ALBERGUE');
     await adoptante.goto(`/adoptante/seguimientos-postadopcion?solicitud=${solicitud}`);
     await iniciarSesion(adoptante, 'ADOPTANTE');
-    await expect(adoptante.getByText('Aún no tienes seguimientos postadopción programados.')).toBeVisible();
+    await expect(adoptante.getByRole('heading', { name: 'Aún no tienes seguimientos programados' })).toBeVisible();
     await expect(adoptante.locator('.seguimiento-hito')).toHaveCount(0);
 
     const fecha = dias => new Date(Date.now() + dias * 86400000 - 5 * 3600000).toISOString().slice(0, 16);
