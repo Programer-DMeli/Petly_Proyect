@@ -35,3 +35,24 @@ class EventosTest(TestCase):
     def test_rechaza_campos_vacios_y_fechas_invalidas(self):
         self.assertEqual(self.client.post('/api/eventos/',{**self.payload,'ubicacion':''},format='json').status_code,400)
         self.assertEqual(self.client.post('/api/eventos/',{**self.payload,'fin':self.payload['inicio']},format='json').status_code,400)
+
+    def test_historial_publico_incluye_eventos_pasados_de_albergues_activos(self):
+        inicio = timezone.now() - timedelta(days=2)
+        datos = {**self.payload, 'inicio': inicio, 'fin': inicio + timedelta(hours=2)}
+        anterior = EventoAdopcion.objects.create(albergue=Albergue.objects.get(usuario=self.owner), **datos)
+        inactivo = Albergue.objects.get(usuario=self.other)
+        inactivo.activo = False
+        inactivo.save(update_fields=['activo'])
+        EventoAdopcion.objects.create(albergue=inactivo, **datos)
+        self.client.force_authenticate(None)
+
+        def ids(url):
+            respuesta = self.client.get(url)
+            self.assertEqual(respuesta.status_code, 200)
+            datos_lista = respuesta.data
+            return [evento['id'] for evento in (
+                datos_lista['results'] if isinstance(datos_lista, dict) else datos_lista
+            )]
+
+        self.assertEqual(ids('/api/eventos/'), [])
+        self.assertEqual(ids('/api/eventos/?historial=1'), [anterior.id])

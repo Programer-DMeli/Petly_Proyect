@@ -1,5 +1,6 @@
 import PesosCompatibilidad from '../components/PesosCompatibilidad';
 import EventosPage from '../features/albergue/perfil/pages/EventosPage';
+import EventosAdoptantePage from '../features/adoptante/solicitudes/pages/EventosAdoptantePage';
 import NecesidadesPage from '../features/albergue/perfil/pages/NecesidadesPage';
 import FavoritosPage from '../features/adoptante/catalogo/pages/FavoritosPage';
 import DisponibilidadPage from '../features/adoptante/perfil/pages/DisponibilidadPage';
@@ -77,7 +78,7 @@ export const router = createBrowserRouter([
         ),
         children: [
           { index: true, element: <CatalogoPage /> },
-          { path: 'eventos', element: <EventosPage /> },
+          { path: 'eventos', element: <EventosAdoptantePage /> },
           { path: 'necesidades', element: <NecesidadesPage /> },
           { path: 'favoritos', element: <FavoritosPage /> },
           { path: 'catalogo', element: <CatalogoPage /> },

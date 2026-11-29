@@ -63,7 +63,9 @@ test('Sprint 2 real: favoritos, disponibilidad, fotos privadas, eventos y afiche
   await o.screenshot({path:'../docs/evidencias/sprint2-eventos-integrados.png',fullPage:true});
   await nav(a,'/adoptante/eventos');await expect(a.getByRole('heading',{name:title,exact:true})).toBeVisible();
   o.on('dialog',d=>d.accept());await card.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(card.getByText('CANCELADO',{exact:true})).toBeVisible();
-  await a.getByRole('button',{name:'Actualizar eventos',exact:true}).click();await expect(a.locator('article').filter({has:a.getByRole('heading',{name:title,exact:true})}).getByText('CANCELADO',{exact:true})).toBeVisible();
+  await a.getByRole('button',{name:'Actualizar eventos',exact:true}).click();
+  await a.getByRole('button',{name:/^Finalizados/}).click();
+  await expect(a.locator('article').filter({has:a.getByRole('heading',{name:title,exact:true})}).getByText('Cancelado',{exact:true})).toBeVisible();
   await nav(o,'/albergue/mascotas');
   const pet=o.locator('article').filter({has:o.getByRole('heading',{name:'Integración S2 0',exact:true})}).first();
   await pet.getByRole('button',{name:'Preparar afiche',exact:true}).click();

@@ -33,7 +33,10 @@ class EventoViewSet(viewsets.ModelViewSet):
         qs = EventoAdopcion.objects.select_related("albergue")
         if user.is_authenticated and user.rol == "ALBERGUE":
             return qs.filter(albergue__usuario=user)
-        return qs.filter(albergue__activo=True, fin__gte=timezone.now())
+        publicos = qs.filter(albergue__activo=True)
+        if self.action == "list" and self.request.query_params.get("historial") == "1":
+            return publicos.order_by("inicio", "id")
+        return publicos.filter(fin__gte=timezone.now())
 
     def propietario(self):
         user = self.request.user
