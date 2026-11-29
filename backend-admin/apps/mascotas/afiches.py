@@ -28,7 +28,8 @@ from apps.albergues.models import EventoAdopcion
 from apps.acceso.models import SolicitudEvento
 from .models import IdeaPublicacion, Mascota, PedidoAfiche
 from . import gemini
-from .descripcion_ia import DescripcionIAError, ProveedorDescripcionNoConfigurado, _rasgos_clave
+from .descripcion_ia import DescripcionIAError, ProveedorDescripcionNoConfigurado
+from .componer_publicacion import PLANTILLA_MASCOTA, RESUMEN_NEUTRO
 
 Estado = PedidoAfiche.Estado
 MAX_INTENTOS = 3
@@ -44,6 +45,51 @@ class TextoPublicacionSerializer(serializers.Serializer):
     titulo = serializers.CharField(max_length=75)
     texto_redes = serializers.CharField(max_length=1000)
     llamada_accion = serializers.CharField(max_length=70)
+
+
+class TextoAficheMascotaSerializer(serializers.Serializer):
+    titulo = serializers.CharField(max_length=110)
+    resumen_afiche = serializers.CharField(max_length=140)
+    texto_redes = serializers.CharField(max_length=1000)
+
+
+def usa_plantilla_mascota(pedido):
+    return pedido.datos_afiche.get("plantilla") == PLANTILLA_MASCOTA
+
+
+def ficha_publica_mascota(mascota):
+    anos, meses = mascota.edad_anos, mascota.edad_meses
+    edad = mascota.edad_texto if anos or meses else (
+        "0 meses" if anos is not None or meses is not None else None
+    )
+    return {
+        "nombre": mascota.nombre,
+        "edad": edad,
+        "tamanio": mascota.get_tamanio_display() if mascota.tamanio else None,
+        "temperamento": (
+            mascota.get_temperamento_display()
+            if mascota.temperamento in Mascota.Temperamento.values
+            and mascota.temperamento != Mascota.Temperamento.POR_EVALUAR else None
+        ),
+    }
+
+
+def opciones_redaccion_mascota(ficha):
+    resumenes = [RESUMEN_NEUTRO, "Busco una familia con quien compartir mi vida. ¿Quieres conocerme?"]
+    textos = [
+        "Estoy buscando un hogar. Si quieres conocerme, contacta con el albergue.",
+        "¿Te gustaría conocerme? Escribe al albergue para preguntar por mi adopción.",
+    ]
+    if ficha.get("temperamento"):
+        temperamento = ficha["temperamento"].lower()
+        historia = f"Según mi ficha, mi temperamento es {temperamento}."
+        resumenes.append(f"{historia} ¿Quieres conocerme?")
+        textos.append(f"{historia} Si quieres conocerme, contacta con el albergue para saber más.")
+    return {"resumen_afiche": resumenes, "texto_redes": textos}
+
+
+def titulo_afiche_mascota(ficha):
+    return f"Conoce a {ficha['nombre'].strip()}"
 
 
 class ProgramacionSerializer(serializers.Serializer):
@@ -225,19 +271,18 @@ def encolar_mascota(mascota_id, usuario, publicacion, necesario_para=None):
     if not (datos["telefono"] or datos["email"]):
         raise ValidationError({"contacto": "Completa un teléfono o correo público válido del albergue."})
     version = version_foto(mascota.foto_principal)
-    pedido = PedidoAfiche.objects.select_for_update().filter(
+    activos = PedidoAfiche.objects.select_for_update().filter(
         mascota=mascota, albergue=albergue, foto_version=version, publicacion=publicacion,
         estado__in=[Estado.PENDIENTE, Estado.RESERVADO],
-    ).order_by("pk").first()
+    ).order_by("pk")
+    pedido = next((activo for activo in activos if usa_plantilla_mascota(activo)), None) if publicacion else activos.first()
     if pedido:
         if necesario_para:
             actualizar_programacion(pedido, necesario_para)
         return pedido, False
     if publicacion:
-        ficha = _rasgos_clave(mascota)
-        if ficha.get("observaciones"):
-            ficha["observaciones"] = ficha["observaciones"][:600]
-        datos["mascota"] = ficha
+        datos["mascota"] = ficha_publica_mascota(mascota)
+        datos["plantilla"] = PLANTILLA_MASCOTA
     pedido = PedidoAfiche.objects.create(
         mascota=mascota, albergue=albergue, foto_ruta=mascota.foto_principal.name,
         foto_version=version, datos_afiche=datos, publicacion=publicacion,
@@ -272,7 +317,8 @@ class ConsultarPedidoAfiche(APIView):
             PedidoAfiche.objects.select_for_update(), pk=pedido_id,
             albergue__usuario=request.user, publicacion=True, estado=Estado.COMPLETADO,
         )
-        texto = TextoPublicacionSerializer(data={
+        clase = TextoAficheMascotaSerializer if usa_plantilla_mascota(pedido) else TextoPublicacionSerializer
+        texto = clase(data={
             **pedido.texto_publicacion,
             "texto_redes": request.data.get("texto_redes"),
         })
@@ -479,6 +525,31 @@ class GenerarTextoPublicacion(OperacionTrabajador):
             texto = TextoPublicacionSerializer(data=pedido.texto_publicacion)
             texto.is_valid(raise_exception=True)
             return Response(texto.validated_data)
+        if usa_plantilla_mascota(pedido):
+            ficha = pedido.datos_afiche["mascota"]
+            opciones = opciones_redaccion_mascota(ficha)
+            schema = {
+                "type": "OBJECT",
+                "properties": {campo: {"type": "STRING", "enum": valores} for campo, valores in opciones.items()},
+                "required": list(opciones),
+            }
+            prompt = (
+                "Elige una presentación breve en primera persona para el afiche y un texto distinto para redes. "
+                "Copia literalmente una opción por campo. No agregues hechos, datos ni menciones de salud. "
+                "Cuando exista una opción que cuente algo de la ficha oficial, dale preferencia. "
+                "Opciones autorizadas: " + json.dumps(opciones, ensure_ascii=False)
+            )
+            try:
+                propuesto = gemini.generar(None, prompt, schema, incluir_foto=False)
+            except DescripcionIAError:
+                propuesto = {}
+            if not isinstance(propuesto, dict):
+                propuesto = {}
+            resultado = {
+                campo: propuesto.get(campo) if propuesto.get(campo) in valores else valores[0]
+                for campo, valores in opciones.items()
+            }
+            return Response({"titulo": titulo_afiche_mascota(ficha), **resultado})
         schema = {
             "type": "OBJECT",
             "properties": {campo: {"type": "STRING"} for campo in TextoPublicacionSerializer().fields},
@@ -512,6 +583,12 @@ class EntregaAficheSerializer(serializers.Serializer):
     texto_publicacion = TextoPublicacionSerializer(required=False)
     error_codigo = serializers.ChoiceField(choices=ERRORES, required=False)
     reintentar = serializers.BooleanField(default=True)
+
+    def get_fields(self):
+        campos = super().get_fields()
+        if self.context.get("plantilla_mascota"):
+            campos["texto_publicacion"] = TextoAficheMascotaSerializer(required=False)
+        return campos
 
     def validate(self, datos):
         if datos["estado"] == Estado.COMPLETADO:
@@ -549,7 +626,9 @@ class EntregarPedidoAfiche(OperacionTrabajador):
                 datos_entrada["texto_publicacion"] = json.loads(datos_entrada["texto_publicacion"])
             except ValueError as exc:
                 raise ValidationError({"texto_publicacion": "El texto debe ser un objeto JSON."}) from exc
-        entrada = EntregaAficheSerializer(data=datos_entrada, context={"publicacion": pedido.publicacion})
+        entrada = EntregaAficheSerializer(data=datos_entrada, context={
+            "publicacion": pedido.publicacion, "plantilla_mascota": usa_plantilla_mascota(pedido),
+        })
         entrada.is_valid(raise_exception=True)
         datos = entrada.validated_data
         if (
@@ -560,6 +639,13 @@ class EntregarPedidoAfiche(OperacionTrabajador):
             return Response({"detail": "La reserva ya no está vigente."}, status=409)
 
         if datos["estado"] == Estado.COMPLETADO:
+            if usa_plantilla_mascota(pedido):
+                ficha = pedido.datos_afiche["mascota"]
+                texto = datos["texto_publicacion"]
+                if texto["titulo"] != titulo_afiche_mascota(ficha) or any(
+                    texto[campo] not in opciones for campo, opciones in opciones_redaccion_mascota(ficha).items()
+                ):
+                    raise ValidationError({"texto_publicacion": "El afiche debe usar el texto validado de la ficha."})
             storage = almacenamiento_afiches()
             destino = ruta_del_intento(pedido)
             storage.delete(destino)  # Limpia un archivo huérfano de la misma reserva.

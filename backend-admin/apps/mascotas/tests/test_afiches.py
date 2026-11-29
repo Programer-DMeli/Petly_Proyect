@@ -10,19 +10,58 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connections
-from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageDraw
 from rest_framework.test import APIClient
 
 from apps.acceso.models import SolicitudEvento
 from apps.albergues.models import Albergue
 from apps.mascotas.afiches import MAX_INTENTOS
+from apps.mascotas.componer_publicacion import (
+    PLANTILLA_MASCOTA, RESUMEN_NEUTRO, caja_centrada, componer_mascota,
+)
 from apps.mascotas.models import Mascota, PedidoAfiche
 
 TOKEN_TRABAJADOR = {"HTTP_X_AFICHE_WORKER_TOKEN": "solo-pruebas"}
 Estado = PedidoAfiche.Estado
+TEXTO_LAZY = {
+    "titulo": "Conoce a Lazy",
+    "resumen_afiche": RESUMEN_NEUTRO,
+    "texto_redes": "Estoy buscando un hogar. Si quieres conocerme, contacta con el albergue.",
+}
+
+
+class PlantillaMascotaTest(SimpleTestCase):
+    def test_retrato_vertical_completo_y_texto_dentro_de_sus_cajas(self):
+        foto = BytesIO()
+        imagen = Image.new("RGB", (140, 310), "#c49254")
+        ImageDraw.Draw(imagen).rectangle((0, 255, 28, 309), fill="#f23592")
+        imagen.save(foto, "PNG")
+        foto.seek(0)
+        correo = f"{'adopciones' * 6}@{'refugio' * 8}.example"
+        ficha = {
+            "mascota": {"nombre": "Estrellita del Valle de los Jardines de Lima"},
+            "nombre": "Refugio MisCorazones",
+            "email": correo,
+        }
+        salida = BytesIO()
+        textos = {}
+
+        def registrar(draw, texto, *args, **kwargs):
+            textos[texto] = caja_centrada(draw, texto, *args, **kwargs)
+            return textos[texto]
+
+        with patch("apps.mascotas.componer_publicacion.caja_centrada", side_effect=registrar) as dibujo:
+            componer_mascota(foto, ficha, {}, salida)
+        self.assertEqual(sum(args.args[1] == "Por confirmar" for args in dibujo.call_args_list), 2)
+        self.assertTrue(textos[f"Correo: {correo}"])
+        self.assertTrue(textos[ficha["mascota"]["nombre"].upper()])
+        with Image.open(salida) as render:
+            self.assertEqual(render.size, (1080, 1350))
+            self.assertEqual(render.format, "PNG")
+            self.assertEqual(render.getpixel((457, 605)), (242, 53, 146))
 
 
 class DatosAfiche:
@@ -105,7 +144,7 @@ class PedidoAficheTest(DatosAfiche, TestCase):
             self.assertTrue(recuperado["atrasada"])
             png = BytesIO()
             Image.new("RGB", (1080, 1350), "white").save(png, "PNG")
-            texto = json.dumps({"titulo": "Lazy", "texto_redes": "Conoce a Lazy.", "llamada_accion": "Escríbenos"})
+            texto = json.dumps(TEXTO_LAZY)
             entrega = self.entregar(recuperado, Estado.COMPLETADO, png.getvalue(), texto_publicacion=texto)
             self.assertEqual(entrega.status_code, 200)
             self.assertTrue(entrega.data["atrasada"])
@@ -146,6 +185,12 @@ class PedidoAficheTest(DatosAfiche, TestCase):
         self.assertEqual(self.cliente.get(reverse("publicaciones-ideas")).data["results"], [])
 
     def test_publicacion_conserva_ficha_png_y_texto_editable(self):
+        self.mascota.edad_anos = 1
+        self.mascota.edad_meses = 1
+        self.mascota.tamanio = Mascota.Tamanio.PEQUENO
+        self.mascota.raza = "Información de raza de prueba"
+        self.mascota.estado_salud_general = "Información clínica"
+        self.mascota.save()
         url = reverse("publicaciones")
         creado = self.cliente.post(url, {"mascota": self.mascota.pk}, format="json")
         repetido = self.cliente.post(url, {"mascota": self.mascota.pk}, format="json")
@@ -156,18 +201,29 @@ class PedidoAficheTest(DatosAfiche, TestCase):
         trabajador = APIClient()
         tomado = trabajador.post(self.tomar_url, **TOKEN_TRABAJADOR).data
         self.assertEqual(tomado["datos_afiche"]["mascota"]["nombre"], "Lazy")
-        texto = {"titulo": "Conoce a Lazy", "texto_redes": "Ven a conocer a Lazy.", "llamada_accion": "Escríbenos"}
-        with patch("apps.mascotas.gemini.generar", return_value=texto) as proveedor:
+        self.assertEqual(tomado["datos_afiche"]["plantilla"], PLANTILLA_MASCOTA)
+        self.assertEqual(tomado["datos_afiche"]["mascota"]["edad"], "1 año 1 mes")
+        self.assertEqual(tomado["datos_afiche"]["mascota"]["tamanio"], "Pequeño")
+        texto = TEXTO_LAZY
+        invencion = {"resumen_afiche": "Juguetón y con todas mis vacunas.", "texto_redes": "Soy de raza pura."}
+        with patch("apps.mascotas.gemini.generar", return_value=invencion) as proveedor:
             borrador = trabajador.post(
                 reverse("afiche-texto", args=[tomado["id"]]),
                 {"reserva": tomado["reserva"]}, format="json", **TOKEN_TRABAJADOR,
             )
         self.assertEqual(borrador.data, texto)
-        self.assertIn('"nombre": "Lazy"', proveedor.call_args.args[1])
+        prompt = proveedor.call_args.args[1]
+        self.assertTrue(proveedor.call_args.kwargs["incluir_foto"] is False)
+        self.assertNotIn("Información clínica", prompt)
+        self.assertNotIn("Información de raza de prueba", prompt)
 
         png = BytesIO()
         Image.new("RGB", (1080, 1350), "white").save(png, "PNG")
         self.assertEqual(self.entregar(tomado, Estado.COMPLETADO).status_code, 400)
+        self.assertEqual(self.entregar(
+            tomado, Estado.COMPLETADO, png.getvalue(),
+            texto_publicacion=json.dumps({**texto, **invencion}),
+        ).status_code, 400)
         terminado = self.entregar(
             tomado, Estado.COMPLETADO, png.getvalue(),
             texto_publicacion=json.dumps(texto),
@@ -187,6 +243,7 @@ class PedidoAficheTest(DatosAfiche, TestCase):
         nuevo = self.cliente.post(regenerar)
         self.assertEqual(nuevo.status_code, 201)
         self.assertNotEqual(nuevo.data["id"], tomado["id"])
+        self.assertEqual(nuevo.data["datos_afiche"]["plantilla"], PLANTILLA_MASCOTA)
         self.assertEqual(self.cliente.post(regenerar).data["id"], nuevo.data["id"])
         self.assertEqual(self.cliente.get(consulta).data["texto_publicacion"]["texto_redes"], "Texto ajustado.")
 

@@ -188,7 +188,9 @@ async function generarTexto(pedido) {
   const respuesta = await api(`/api/mascotas/interno/afiches/${pedido.id}/texto/`, {
     reserva: pedido.reserva,
   }, Math.min(65_000, restante));
-  const limites = { titulo: 75, texto_redes: 1000, llamada_accion: 70 };
+  const limites = pedido.datos_afiche?.plantilla === 'adoptame-v1'
+    ? { titulo: 110, texto_redes: 1000, resumen_afiche: 140 }
+    : { titulo: 75, texto_redes: 1000, llamada_accion: 70 };
   const pares = Object.entries(limites).map(([campo, limite]) => {
     const valor = respuesta?.[campo];
     if (typeof valor !== 'string' || !valor.trim() || [...valor.trim()].length > limite) {
@@ -241,8 +243,13 @@ async function procesar(pedido) {
     let fallo;
     try {
       if (pedido.publicacion) texto = await generarTexto(pedido);
-      const { fondo, foto } = await generar(pedido, carpeta);
-      imagen = pedido.publicacion ? await componer(pedido, carpeta, foto, texto) : fondo;
+      if (pedido.datos_afiche?.plantilla === 'adoptame-v1') {
+        const foto = await descargarFoto(pedido, carpeta);
+        imagen = await componer(pedido, carpeta, foto, texto);
+      } else {
+        const { fondo, foto } = await generar(pedido, carpeta);
+        imagen = pedido.publicacion ? await componer(pedido, carpeta, foto, texto) : fondo;
+      }
     } catch (error) {
       if (PARADA.signal.aborted) throw error;
       fallo = error instanceof Fallo ? error : new Fallo('GENERACION', true);

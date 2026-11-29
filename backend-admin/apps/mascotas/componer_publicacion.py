@@ -4,6 +4,7 @@ import json
 import sys
 from datetime import datetime
 from functools import lru_cache
+from math import hypot
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -14,6 +15,9 @@ ANCHO, ALTO = 1080, 1350
 VERDE = "#103f32"
 CREMA = "#fffaf0"
 MENTA = "#d8f1e4"
+PLANTILLA_MASCOTA = "adoptame-v1"
+FONDO_MASCOTA = Path(__file__).with_name("arte") / f"{PLANTILLA_MASCOTA}.webp"
+RESUMEN_NEUTRO = "Estoy buscando un hogar. Si quieres conocerme, escribe al albergue."
 
 
 @lru_cache(maxsize=64)
@@ -102,6 +106,100 @@ def componer(fondo, foto, ficha, texto, destino):
     imagen.save(destino, format="PNG", optimize=True)
 
 
+def caja_centrada(draw, texto, caja, tamano, *, minimo=20, max_lineas=4,
+                  color="#154d35", negrita=False, contorno=None):
+    x0, y0, x1, y1 = caja
+    for puntos in range(tamano, minimo - 1, -1):
+        tipo = fuente(puntos, negrita)
+        lineas = partir(draw, texto, tipo, x1 - x0)
+        paso = round(puntos * 1.23)
+        alto = len(lineas) * paso
+        if len(lineas) <= max_lineas and alto <= y1 - y0:
+            y = (y0 + y1 - alto) / 2
+            for linea in lineas:
+                draw.text(
+                    ((x0 + x1) / 2, y), linea, font=tipo, fill=color, anchor="mt",
+                    stroke_width=4 if contorno else 0, stroke_fill=contorno,
+                )
+                y += paso
+            return True
+    return False
+
+
+def retrato_circular(imagen, foto):
+    diametro = 510
+    with Image.open(foto) as original:
+        rgba = ImageOps.exif_transpose(original).convert("RGBA")
+        opaco = Image.new("RGBA", rgba.size, "#fff6e5")
+        opaco.alpha_composite(rgba)
+        original_rgb = opaco.convert("RGB")
+
+    # La diagonal completa queda dentro del círculo. La placa no tapa la foto.
+    escala = 446 / hypot(*original_rgb.size)
+    tamano = tuple(max(1, round(lado * escala)) for lado in original_rgb.size)
+    completo = original_rgb.resize(tamano, Image.Resampling.LANCZOS)
+    ancho, alto = completo.size
+    x, y = (diametro - ancho) // 2, (diametro - alto) // 2 - 13
+    banda = Image.new("RGB", (diametro, alto))
+    banda.paste(completo.crop((0, 0, 1, alto)).resize((x, alto)), (0, 0))
+    banda.paste(completo, (x, 0))
+    banda.paste(completo.crop((ancho - 1, 0, ancho, alto)).resize((diametro - x - ancho, alto)), (x + ancho, 0))
+    relleno = Image.new("RGB", (diametro, diametro))
+    relleno.paste(banda.crop((0, 0, diametro, 1)).resize((diametro, y)), (0, 0))
+    relleno.paste(banda, (0, y))
+    relleno.paste(banda.crop((0, alto - 1, diametro, alto)).resize((diametro, diametro - y - alto)), (0, y + alto))
+    suavizado = relleno.filter(ImageFilter.GaussianBlur(24))
+    transicion = Image.new("L", relleno.size)
+    ImageDraw.Draw(transicion).rectangle((x - 15, y - 15, x + ancho + 15, y + alto + 15), fill=255)
+    relleno = Image.composite(relleno, suavizado, transicion.filter(ImageFilter.GaussianBlur(12)))
+    relleno.paste(completo, (x, y))
+    mascara = Image.new("L", relleno.size)
+    ImageDraw.Draw(mascara).ellipse((0, 0, diametro - 1, diametro - 1), fill=255)
+    imagen.paste(relleno, (285, 190), mascara)
+    ImageDraw.Draw(imagen).ellipse((281, 186, 799, 704), outline="#154d35", width=9)
+
+
+def componer_mascota(foto, ficha, texto, destino):
+    verde, marfil = "#154d35", "#fffbee"
+    with Image.open(FONDO_MASCOTA) as fondo:
+        imagen = fondo.convert("RGB")
+    draw = ImageDraw.Draw(imagen)
+    draw.rounded_rectangle((45, 29, 1035, 1321), radius=51, outline=verde, width=5)
+    caja_centrada(draw, "¡ADÓPTAME!", (85, 64, 995, 175), 94, negrita=True, contorno="#cce4d5")
+    retrato_circular(imagen, foto)
+
+    mascota = ficha["mascota"]
+    draw.rounded_rectangle((237, 641, 843, 737), radius=47, fill=verde)
+    caja_centrada(draw, mascota["nombre"].upper(), (257, 647, 753, 730), 65,
+                  minimo=15, max_lineas=4, color=marfil, negrita=True)
+    draw.ellipse((754, 624, 854, 724), fill=MENTA, outline=verde, width=5)
+    draw.ellipse((785, 671, 823, 695), fill=verde)
+    for caja in ((773, 660, 786, 678), (783, 645, 797, 665),
+                 (802, 642, 816, 663), (821, 652, 835, 674)):
+        draw.ellipse(caja, fill=verde)
+
+    draw.rounded_rectangle((92, 767, 988, 1063), radius=48, fill="#eadfc7")
+    draw.rounded_rectangle((87, 757, 993, 1055), radius=48, fill=marfil, outline="#f1e7d2", width=3)
+    caja = (133, 780, 947, 915)
+    if not caja_centrada(draw, texto.get("resumen_afiche") or RESUMEN_NEUTRO, caja, 37, minimo=33, max_lineas=3):
+        caja_centrada(draw, RESUMEN_NEUTRO, caja, 37, max_lineas=3)
+    for x, etiqueta, dato in ((211, "EDAD", mascota.get("edad")), (574, "TAMAÑO", mascota.get("tamanio"))):
+        draw.rounded_rectangle((x, 929, x + 295, 979), radius=19, fill=verde)
+        caja_centrada(draw, etiqueta, (x, 931, x + 295, 979), 29, color=marfil, negrita=True)
+        caja_centrada(draw, dato or "Por confirmar", (x - 20, 987, x + 315, 1041),
+                      35, max_lineas=1, negrita=True)
+
+    caja_centrada(draw, "Más información", (93, 1071, 987, 1133), 47, negrita=True)
+    draw.rounded_rectangle((87, 1139, 993, 1290), radius=34, fill=MENTA)
+    caja_centrada(draw, ficha["nombre"], (109, 1147, 971, 1191), 30, max_lineas=2, negrita=True)
+    contacto = "  ·  ".join(
+        f"{etiqueta} {ficha[campo]}" for campo, etiqueta in (("telefono", "Tel.:"), ("email", "Correo:"))
+        if ficha.get(campo)
+    )
+    caja_centrada(draw, contacto, (109, 1194, 971, 1280), 30, minimo=14, max_lineas=5)
+    imagen.save(destino, format="PNG", optimize=True)
+
+
 def horario_evento(evento):
     lima = ZoneInfo("America/Lima")
     inicio, fin = (
@@ -145,5 +243,7 @@ if __name__ == "__main__":
         componer_evento("fondo.png", datos["ficha"], datos["texto"], "publicacion.png")
     elif datos.get("tipo") == "CAMPANA":
         componer_campana("fondo.png", datos["ficha"], datos["texto"], "publicacion.png")
+    elif datos["ficha"].get("plantilla") == PLANTILLA_MASCOTA:
+        componer_mascota(sys.argv[1], datos["ficha"], datos["texto"], "publicacion.png")
     else:
         componer("fondo.png", sys.argv[1], datos["ficha"], datos["texto"], "publicacion.png")
