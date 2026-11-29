@@ -37,18 +37,20 @@ def entregas_adopcion(*, desde=None, hasta=None):
     return entregas
 
 
-def resumir_adopciones(entregas):
-    """Agrupa un mismo conjunto filtrado por mes y especie para la analítica."""
-    por_mes = list(
+def conteos_mensuales(entregas, *campos):
+    return list(
         entregas.annotate(
             anio=ExtractYear("fecha_entrega"),
             mes=ExtractMonth("fecha_entrega"),
         )
-        .values("anio", "mes")
+        .values("anio", "mes", *campos)
         .annotate(total=Count("mascota_id", distinct=True))
-        .order_by("anio", "mes")
+        .order_by("anio", "mes", *campos)
     )
 
+
+def resumir_adopciones(entregas):
+    """Agrupa un mismo conjunto filtrado por mes y especie para la analítica."""
     conteos_especie = {
         fila["mascota__especie"]: fila["total"]
         for fila in entregas.values("mascota__especie")
@@ -65,7 +67,7 @@ def resumir_adopciones(entregas):
 
     return {
         "total_adopciones": contar_mascotas_entregadas(entregas),
-        "por_mes": por_mes,
+        "por_mes": conteos_mensuales(entregas),
         "por_especie": por_especie,
     }
 
@@ -95,6 +97,10 @@ class AnaliticaAdopcionesView(APIView):
         filtros = FiltroRangoAnaliticaSerializer(data=request.query_params)
         filtros.is_valid(raise_exception=True)
         rango = filtros.validated_data
-        return Response(resumir_adopciones(
-            entregas_adopcion(desde=rango.get("desde"), hasta=rango.get("hasta"))
-        ))
+        entregas = entregas_adopcion(desde=rango.get("desde"), hasta=rango.get("hasta"))
+        resumen = resumir_adopciones(entregas)
+        resumen["por_mes_especie"] = [
+            {"anio": fila["anio"], "mes": fila["mes"], "especie": fila["mascota__especie"], "total": fila["total"]}
+            for fila in conteos_mensuales(entregas, "mascota__especie")
+        ]
+        return Response(resumen)

@@ -1,14 +1,12 @@
 import AdminSectionHeader from '../../../../components/AdminSectionHeader';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
 import { django, downloadDjango, errorMessage } from '../../../../services/http';
+import EvolucionAdopciones, { type AdopcionesPorMes, type AdopcionesPorMesEspecie } from './EvolucionAdopciones';
 import RankingAdopciones from './RankingAdopciones';
+import './analisis-adopciones.css';
 
-type AdopcionesPorMes = {
-  anio: number;
-  mes: number;
-  total: number;
-};
 type AdopcionesPorEspecie = {
   especie: string;
   nombre: string;
@@ -17,75 +15,33 @@ type AdopcionesPorEspecie = {
 type AnaliticaAdopciones = {
   total_adopciones: number;
   por_mes: AdopcionesPorMes[];
+  por_mes_especie?: AdopcionesPorMesEspecie[];
   por_especie: AdopcionesPorEspecie[];
 };
 
 const API = '/api/acceso/analitica/adopciones/';
 const EXPORT_API = '/api/acceso/analitica/adopciones/exportar/';
-const MESES = new Intl.DateTimeFormat('es-PE', { month: 'short' });
+const FECHAS = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' });
 type RangoFechas = { desde: string; hasta: string };
 type FormatoExportacion = 'xlsx' | 'pdf';
 
-function nombreMes(anio: number, mes: number) {
-  const abreviado = MESES.format(new Date(anio, mes - 1, 1));
-  return abreviado.replace('.', '') + ' ' + anio;
+function TotalesEspecies({ datos }: { datos: AdopcionesPorEspecie[] }) {
+  const especiesVisibles = datos.filter(item => item.especie === 'PERRO' || item.especie === 'GATO');
+  if (!especiesVisibles.length) return <p className="adoption-analytics__empty">No hay categorías de especies disponibles.</p>;
+  return <dl className="adoption-analytics__species">
+    {especiesVisibles.map(item => <div key={item.especie}>
+      <dt>
+        <span className="adoption-analytics__species-icon" data-especie={item.especie} aria-hidden="true" />
+        {item.nombre}
+        <span className="adoption-analytics__species-paw" aria-hidden="true"><PetlyIcon name="paw" /></span>
+      </dt>
+      <dd>{item.total.toLocaleString('es-PE')}</dd>
+    </div>)}
+  </dl>;
 }
 
-function BarraHorizontal({
-  label,
-  value,
-  maximum,
-}: {
-  label: string;
-  value: number;
-  maximum: number;
-}) {
-  const porcentaje = maximum > 0 ? (value / maximum) * 100 : 0;
-  return <div className="adoption-bar-chart__row" role="listitem" aria-label={label + ': ' + value + ' adopciones'}>
-    <span className="adoption-bar-chart__label">{label}</span>
-    <div className="adoption-bar-chart__track" aria-hidden="true">
-      <span className="adoption-bar-chart__bar" style={{ width: porcentaje + '%' }} />
-    </div>
-    <strong className="adoption-bar-chart__value">{value}</strong>
-  </div>;
-}
-
-function GraficoMensual({ datos }: { datos: AdopcionesPorMes[] }) {
-  const maximo = Math.max(0, ...datos.map(item => item.total));
-  if (datos.length === 0) {
-    return <p className="adoption-analytics__empty">Aún no hay adopciones entregadas para mostrar.</p>;
-  }
-
-  return <div
-    className="adoption-bar-chart"
-    role="list"
-    aria-label="Adopciones entregadas agrupadas por mes y año">
-    {datos.map(item => <BarraHorizontal
-      key={item.anio + '-' + item.mes}
-      label={nombreMes(item.anio, item.mes)}
-      value={item.total}
-      maximum={maximo}
-    />)}
-  </div>;
-}
-
-function GraficoEspecies({ datos }: { datos: AdopcionesPorEspecie[] }) {
-  const maximo = Math.max(0, ...datos.map(item => item.total));
-  if (datos.length === 0) {
-    return <p className="adoption-analytics__empty">No hay categorías de especies disponibles.</p>;
-  }
-
-  return <div
-    className="adoption-bar-chart"
-    role="list"
-    aria-label="Adopciones entregadas agrupadas por especie">
-    {datos.map(item => <BarraHorizontal
-      key={item.especie}
-      label={item.nombre}
-      value={item.total}
-      maximum={maximo}
-    />)}
-  </div>;
+function etiquetaFecha(fecha: string, alternativa: string) {
+  return fecha ? FECHAS.format(new Date(fecha)) : alternativa;
 }
 
 export default function AnaliticaAdopcionesPage() {
@@ -96,6 +52,8 @@ export default function AnaliticaAdopcionesPage() {
   const [hasta, setHasta] = useState('');
   const [rangoAplicado, setRangoAplicado] = useState<RangoFechas>({ desde: '', hasta: '' });
   const [descargando, setDescargando] = useState<FormatoExportacion | null>(null);
+  const [errorDescarga, setErrorDescarga] = useState('');
+  const periodoInvalido = Boolean(desde && hasta && desde > hasta);
   const consultaActual = useRef<AbortController | null>(null);
 
   const cargar = useCallback(async (rango: RangoFechas) => {
@@ -128,6 +86,8 @@ export default function AnaliticaAdopcionesPage() {
 
   async function aplicarRango(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (periodoInvalido) return;
+    setErrorDescarga('');
     const rango = { desde, hasta };
     setRangoAplicado(rango);
     await cargar(rango);
@@ -135,7 +95,7 @@ export default function AnaliticaAdopcionesPage() {
 
   async function descargar(formato: FormatoExportacion) {
     setDescargando(formato);
-    setError('');
+    setErrorDescarga('');
     try {
       const parametros = new URLSearchParams({ formato });
       if (rangoAplicado.desde) parametros.set('desde', rangoAplicado.desde);
@@ -147,7 +107,7 @@ export default function AnaliticaAdopcionesPage() {
         `reporte-adopciones-${inicio}-a-${fin}.${formato}`,
       );
     } catch (cause) {
-      setError(errorMessage(cause));
+      setErrorDescarga(errorMessage(cause));
     } finally {
       setDescargando(null);
     }
@@ -156,79 +116,73 @@ export default function AnaliticaAdopcionesPage() {
   return <div className="adoption-analytics">
     <AdminSectionHeader
       label="Administración · Impacto de Petly"
-      title="Analítica de adopciones"
-      description="Consulta las mascotas entregadas, agrupadas por fecha y especie."
-      icon="heart"
+      title="Análisis de adopciones"
+      description="Consulta las mascotas entregadas, agrupadas por fecha y especie"
+      icon="pulse"
     />
-    <form className="card adoption-analytics__filters" onSubmit={event => void aplicarRango(event)}>
-      <div>
-        <label htmlFor="analitica-desde">Desde</label>
-        <input
-          id="analitica-desde"
-          type="date"
-          value={desde}
-          max={hasta || undefined}
-          onChange={event => setDesde(event.target.value)}
-        />
+    <form className="card adoption-analytics__filters" aria-label="Periodo de adopciones"
+      onSubmit={event => void aplicarRango(event)}>
+      <div className="adoption-analytics__dates">
+        <label htmlFor="analitica-desde">
+          <span>Desde</span>
+          <input id="analitica-desde" type="date" value={desde} max={hasta || undefined}
+            onChange={event => setDesde(event.target.value)} />
+        </label>
+        <label htmlFor="analitica-hasta">
+          <span>Hasta</span>
+          <input id="analitica-hasta" type="date" value={hasta} min={desde || undefined}
+            aria-invalid={periodoInvalido} aria-describedby={periodoInvalido ? 'periodo-invalido' : undefined}
+            onChange={event => setHasta(event.target.value)} />
+        </label>
+        <button type="submit" disabled={loading || periodoInvalido}>
+          <PetlyIcon name="refresh" /> {loading ? 'Actualizando…' : 'Aplicar periodo'}
+        </button>
       </div>
-      <div>
-        <label htmlFor="analitica-hasta">Hasta</label>
-        <input
-          id="analitica-hasta"
-          type="date"
-          value={hasta}
-          min={desde || undefined}
-          onChange={event => setHasta(event.target.value)}
-        />
-      </div>
-      <button type="submit" disabled={loading || Boolean(desde && hasta && desde > hasta)}>
-        {loading ? 'Actualizando…' : 'Aplicar periodo'}
-      </button>
-      <div className="adoption-analytics__exports" aria-label="Exportar reporte">
+      <div className="adoption-analytics__exports" role="group" aria-label="Exportar reporte">
         <button type="button" className="secondary" disabled={loading || !datos || descargando !== null}
           onClick={() => void descargar('xlsx')}>
-          {descargando === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
+          <PetlyIcon name="clipboard" /> {descargando === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
         </button>
         <button type="button" className="secondary" disabled={loading || !datos || descargando !== null}
           onClick={() => void descargar('pdf')}>
-          {descargando === 'pdf' ? 'Preparando PDF…' : 'Descargar PDF'}
+          <PetlyIcon name="file" /> {descargando === 'pdf' ? 'Preparando PDF…' : 'Descargar PDF'}
         </button>
       </div>
+      {periodoInvalido && <p id="periodo-invalido" className="feedback error" role="alert">
+        La fecha inicial debe ser igual o anterior a la final.
+      </p>}
     </form>
-    <p className="adoption-analytics__period" role="status">
-      Periodo aplicado: {rangoAplicado.desde || 'sin fecha inicial'} — {rangoAplicado.hasta || 'sin fecha final'}
-    </p>
-    <Feedback error={error} />
-    {error && <button type="button" className="secondary" onClick={() => void cargar(rangoAplicado)}>
-      Reintentar
-    </button>}
-    {loading ? <p role="status">Cargando estadísticas de adopción…</p>
-      : datos && <>
-        <section className="adoption-analytics__summary" aria-label="Resumen de adopciones">
-          <article className="card adoption-analytics__total">
-            <span>Total de mascotas entregadas</span>
-            <strong>{datos.total_adopciones.toLocaleString('es-PE')}</strong>
-          </article>
+
+    <section className="adoption-analytics__summary" aria-label="Resumen de adopciones" aria-live="polite">
+      <div className="adoption-analytics__total">
+        <span className="adoption-analytics__total-icon"><PetlyIcon name="paw" /></span>
+        <p>Total de mascotas entregadas
+          <strong>{datos ? datos.total_adopciones.toLocaleString('es-PE') : '—'}</strong>
+        </p>
+      </div>
+      <p className="adoption-analytics__period"><strong>Periodo aplicado:</strong>{' '}
+        {etiquetaFecha(rangoAplicado.desde, 'sin fecha inicial')} — {etiquetaFecha(rangoAplicado.hasta, 'sin fecha final')}</p>
+      <span className="adoption-analytics__summary-paw" aria-hidden="true"><PetlyIcon name="paw" /></span>
+    </section>
+    <Feedback error={errorDescarga} />
+    {loading ? <p role="status" className="card adoption-analytics__empty">Cargando estadísticas de adopción…</p>
+      : error ? <div className="card">
+        <Feedback error={error} />
+        <button type="button" className="secondary" onClick={() => void cargar(rangoAplicado)}>Reintentar</button>
+      </div>
+      : datos && <div className="adoption-analytics__charts">
+        <section className="card adoption-analytics__chart" aria-labelledby="adopciones-mes-titulo">
+          <h2 id="adopciones-mes-titulo"><PetlyIcon name="pulse" /> Evolución</h2>
+          <EvolucionAdopciones datos={datos.por_mes} desglose={datos.por_mes_especie} rango={rangoAplicado} />
         </section>
-        <div className="adoption-analytics__charts">
-          <section className="card adoption-analytics__chart" aria-labelledby="adopciones-mes-titulo">
-            <div>
-              <p className="eyebrow">Evolución</p>
-              <h2 id="adopciones-mes-titulo">Adopciones por mes</h2>
-              <p className="muted">Cada barra representa mascotas con entrega registrada en ese mes.</p>
-            </div>
-            <GraficoMensual datos={datos.por_mes} />
-          </section>
-          <section className="card adoption-analytics__chart" aria-labelledby="adopciones-especie-titulo">
-            <div>
-              <p className="eyebrow">Especies</p>
-              <h2 id="adopciones-especie-titulo">Adopciones por especie</h2>
-              <p className="muted">El total incluye solo solicitudes en estado entregado.</p>
-            </div>
-            <GraficoEspecies datos={datos.por_especie} />
-          </section>
-        </div>
-      </>}
+        <section className="card adoption-analytics__chart" aria-labelledby="adopciones-especie-titulo">
+          <h2 id="adopciones-especie-titulo"><PetlyIcon name="paw" /> Adopciones por especie</h2>
+          <div className="adoption-analytics__chart-intro">
+            <p className="muted">El total incluye solo solicitudes con entrega confirmada.</p>
+          </div>
+          <TotalesEspecies datos={datos.por_especie} />
+        </section>
+      </div>}
     <RankingAdopciones desde={rangoAplicado.desde} hasta={rangoAplicado.hasta} />
   </div>;
 }

@@ -69,7 +69,7 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
     if (path === '/api/admin/compatibilidad/reglas') return send({ pesos: { vivienda: 40, rutina: 30, convivencia: 30 }, versionReglas: 'v1' });
     if (path === '/api/admin/configuracion-global') return send({ maxImagenMb: 5, expiracionSesionDias: 30, actualizadoEn: null });
     if (path === '/api/acceso/analitica/adopciones/') return send({ total_adopciones: 0, por_mes: [], por_especie: [] });
-    if (path === '/api/acceso/analitica/adopciones/ranking/') return send({ hasta: today, grupos: [] });
+    if (path === '/api/acceso/analitica/adopciones/ranking/') return send({ hasta: today, grupos: [], totales: { mascotas_ingresadas: 0, mascotas_entregadas: 0, tasa_adopcion: null, dias_promedio: null } });
     if (path === '/api/auth/me') return send({ id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role });
     if (path === '/api/acceso/notificaciones/eventos/') return route.fulfill({ status: 204 });
     if (path === '/api/acceso/notificaciones/') return send({ ...paged([]), no_leidas: 0 });
@@ -299,7 +299,7 @@ const adminDestinations = [
   ['Albergues y responsables', '/administracion/albergues', 'Albergues y responsables'],
   ['Roles y cuentas', '/administracion/usuarios', 'Roles y cuentas'],
   ['Registro de actividad', '/administracion/auditoria', 'Registro de actividad'],
-  ['Analítica de adopciones', '/administracion/analitica/adopciones', 'Analítica de adopciones'],
+  ['Analítica de adopciones', '/administracion/analitica/adopciones', 'Análisis de adopciones'],
   ['Revisión de identidad', '/administracion/verificaciones-kyc', 'Revisión de identidad'],
   ['Revisión de historias', '/administracion/casos-exito', 'Revisión de historias'],
   ['Configurar pesos de compatibilidad', '/administracion/compatibilidad', 'Pesos de compatibilidad'],

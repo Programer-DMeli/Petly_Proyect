@@ -1,42 +1,70 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { django, errorMessage } from '../../../../services/http';
 
-type Agrupacion = 'especie' | 'raza' | 'albergue';
+const agrupaciones = [
+  { valor: 'especie', etiqueta: 'Por especie' },
+  { valor: 'raza', etiqueta: 'Por raza' },
+  { valor: 'albergue', etiqueta: 'Por albergue' },
+] as const;
+type Agrupacion = typeof agrupaciones[number]['valor'];
 type Conteo = {
   mascotas_ingresadas: number;
   mascotas_entregadas: number;
   tasa_adopcion: number | null;
   dias_promedio: number | null;
 };
-type Grupo = Conteo & { especie: string; nombre_especie: string; raza: string | null };
+type Grupo = Conteo & (
+  { especie: string; nombre_especie: string; raza: string | null } |
+  { albergue_id: number; albergue_nombre: string }
+);
 export type AlbergueRank = { albergue_id: number; albergue__nombre: string; total: number };
-type Ranking = { hasta: string; totales: Conteo; grupos: Grupo[] } | { albergues: AlbergueRank[] };
+type Ranking = { hasta: string; totales: Conteo; grupos: Grupo[] };
 type Resultado = { consulta: string; datos: Ranking } | { consulta: string; error: string };
 
 const numeros = new Intl.NumberFormat('es-PE');
 const tasas = new Intl.NumberFormat('es-PE', { style: 'percent', maximumFractionDigits: 2 });
-const fechas = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' });
-
-function porcentaje(valor: number | null) {
-  return valor === null ? 'Sin datos' : tasas.format(valor / 100);
-}
+const fechas = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' });
 
 function Cifras({ conteo }: { conteo: Conteo }) {
   return <>
-    <td>{numeros.format(conteo.mascotas_ingresadas)}</td>
-    <td>{numeros.format(conteo.mascotas_entregadas)}</td>
-    <td>{porcentaje(conteo.tasa_adopcion)}</td>
-    <td>{conteo.dias_promedio === null ? 'Sin datos' : numeros.format(conteo.dias_promedio)}</td>
+    <td role="cell" data-label="Ingresadas">{numeros.format(conteo.mascotas_ingresadas)}</td>
+    <td role="cell" data-label="Entregadas">{numeros.format(conteo.mascotas_entregadas)}</td>
+    <td role="cell" data-label="Tasa de adopción">
+      {conteo.tasa_adopcion === null ? 'Sin datos' : tasas.format(conteo.tasa_adopcion / 100)}
+    </td>
+    <td role="cell" data-label="Permanencia (días)">
+      {conteo.dias_promedio === null ? 'Sin datos' : numeros.format(conteo.dias_promedio)}
+    </td>
   </>;
+}
+
+function FilaGrupo({ grupo, porRaza }: { grupo: Grupo; porRaza: boolean }) {
+  return <tr role="row">
+    {'albergue_id' in grupo
+      ? <th scope="row" role="rowheader">{grupo.albergue_nombre}</th>
+      : porRaza ? <>
+        <td role="cell" data-label="Especie">{grupo.nombre_especie}</td>
+        <th scope="row" role="rowheader">{grupo.raza ?? 'Sin identificar'}</th>
+      </> : <th scope="row" role="rowheader">
+        <span className="adoption-ranking__group">
+          {(grupo.especie === 'PERRO' || grupo.especie === 'GATO') && (
+            <span className="adoption-analytics__species-icon" data-especie={grupo.especie} aria-hidden="true" />
+          )}
+          {grupo.nombre_especie}
+        </span>
+      </th>}
+    <Cifras conteo={grupo} />
+  </tr>;
 }
 
 export default function RankingAdopciones({ desde, hasta }: { desde: string; hasta: string }) {
   const [search] = useSearchParams();
   const { hash } = useLocation();
   const [agrupacion, setAgrupacion] = useState<Agrupacion>(
-    search.get('agrupacion') === 'albergue' ? 'albergue' : 'especie',
+    () => agrupaciones.find(opcion => opcion.valor === search.get('agrupacion'))?.valor ?? 'especie',
   );
   const [intento, setIntento] = useState(0);
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -65,66 +93,51 @@ export default function RankingAdopciones({ desde, hasta }: { desde: string; has
   const actual = resultado?.consulta === consulta ? resultado : null;
   const porRaza = agrupacion === 'raza';
 
-  return <section className="card adoption-analytics__chart adoption-ranking" aria-labelledby="ranking-adopciones">
+  return <section className="card adoption-ranking" aria-labelledby="ranking-adopciones">
     <header className="adoption-ranking__header">
-      <h2 id="ranking-adopciones" tabIndex={-1}>Ranking de adopción</h2>
-      <label htmlFor="ranking-agrupacion">
-        Agrupar por
-        <select id="ranking-agrupacion" value={agrupacion}
-          onChange={event => setAgrupacion(event.target.value as Agrupacion)}>
-          <option value="especie">Por especie</option>
-          <option value="raza">Por raza</option>
-          <option value="albergue">Por albergue</option>
-        </select>
-      </label>
+      <h2 id="ranking-adopciones" tabIndex={-1}><PetlyIcon name="trophy" /> Ranking de adopción</h2>
+      <fieldset className="adoption-ranking__choices">
+        <legend>Agrupar por</legend>
+        <div>
+          {agrupaciones.map(opcion => <label key={opcion.valor}>
+            <input className="visually-hidden" type="radio" name="ranking-agrupacion"
+              checked={agrupacion === opcion.valor} onChange={() => setAgrupacion(opcion.valor)} />
+            <span>{opcion.etiqueta}</span>
+          </label>)}
+        </div>
+      </fieldset>
     </header>
     {actual === null ? <p role="status">Cargando ranking de adopción…</p> : 'error' in actual ? <div>
       <Feedback error={actual.error} />
       <button type="button" className="secondary" onClick={() => setIntento(valor => valor + 1)}>Reintentar ranking</button>
-    </div> : 'albergues' in actual.datos ? (
-      actual.datos.albergues.length ? (
-        <div className="adoption-ranking__scroll" role="region" aria-label="Entregas por albergue" tabIndex={0}>
-          <table>
-            <thead><tr><th scope="col">Puesto</th><th scope="col">Albergue</th><th scope="col" aria-sort="descending">Adopciones</th></tr></thead>
-            <tbody>
-              {actual.datos.albergues.map((albergue, index) => (
-                <tr key={albergue.albergue_id}>
-                  <td>{index + 1}</td><th scope="row">{albergue.albergue__nombre}</th><td>{numeros.format(albergue.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <p className="adoption-analytics__empty" role="status">No hay entregas confirmadas en el periodo seleccionado.</p>
-    ) : actual.datos.grupos.length === 0 ? (
-      <p className="adoption-analytics__empty" role="status">Sin datos. No hubo ingresos en el periodo seleccionado.</p>
-    ) : <>
-      <p className="muted">De las mascotas ingresadas en el periodo, cuántas se entregaron hasta el {fechas.format(new Date(`${actual.datos.hasta}T12:00:00`))}. Ordenado de menor a mayor tasa.</p>
-      <div className="adoption-ranking__scroll" role="region" aria-label="Tasas y permanencia por grupo" tabIndex={0}>
-        <table>
-          <thead><tr>
-            <th scope="col">Especie</th>
-            {porRaza && <th scope="col">Raza</th>}
-            <th scope="col">Ingresadas</th>
-            <th scope="col">Entregadas</th>
-            <th scope="col" aria-sort="ascending">Tasa de adopción</th>
-            <th scope="col">Permanencia (días)</th>
-          </tr></thead>
-          <tbody>
-            {actual.datos.grupos.map(grupo => <tr key={JSON.stringify([grupo.especie, grupo.raza])}>
-              {porRaza ? <>
-                <td>{grupo.nombre_especie}</td>
-                <th scope="row">{grupo.raza ?? 'Sin identificar'}</th>
-              </> : <th scope="row">{grupo.nombre_especie}</th>}
-              <Cifras conteo={grupo} />
-            </tr>)}
-          </tbody>
-          <tfoot><tr>
-            <th scope="row" colSpan={porRaza ? 2 : 1}>Total</th>
-            <Cifras conteo={actual.datos.totales} />
-          </tr></tfoot>
-        </table>
-      </div>
+    </div> : <>
+      <p className="adoption-ranking__cutoff">
+        De las mascotas ingresadas en el periodo, cuántas se entregaron hasta la fecha de corte.
+        {' '}<strong>Fecha de corte:</strong>{' '}
+        <time dateTime={actual.datos.hasta}>{fechas.format(new Date(actual.datos.hasta))}</time>.
+        {' '}Ordenado de menor a mayor tasa.
+      </p>
+      {actual.datos.grupos.length === 0 && (
+        <p className="adoption-analytics__empty" role="status">Sin datos. No hubo ingresos en el periodo seleccionado.</p>
+      )}
+      <table role="table" aria-label="Tasas y permanencia por grupo">
+        <thead role="rowgroup"><tr role="row">
+          <th scope="col" role="columnheader">{agrupacion === 'albergue' ? 'Albergue' : 'Especie'}</th>
+          {porRaza && <th scope="col" role="columnheader">Raza</th>}
+          <th scope="col" role="columnheader">Ingresadas</th>
+          <th scope="col" role="columnheader">Entregadas</th>
+          <th scope="col" role="columnheader" aria-sort="ascending">Tasa de adopción</th>
+          <th scope="col" role="columnheader">Permanencia (días)</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {actual.datos.grupos.map(grupo => <FilaGrupo key={'albergue_id' in grupo
+            ? grupo.albergue_id : JSON.stringify([grupo.especie, grupo.raza])} grupo={grupo} porRaza={porRaza} />)}
+        </tbody>
+        <tfoot role="rowgroup"><tr role="row">
+          <th scope="row" role="rowheader" colSpan={porRaza ? 2 : 1}>Total</th>
+          <Cifras conteo={actual.datos.totales} />
+        </tr></tfoot>
+      </table>
     </>}
   </section>;
 }

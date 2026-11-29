@@ -53,18 +53,28 @@ def ranking_adopciones(*, agrupacion, desde, hasta):
     mascotas = Mascota.objects.filter(fecha_ingreso__lte=hasta)
     if desde is not None:
         mascotas = mascotas.filter(fecha_ingreso__gte=desde)
+    por_albergue = agrupacion == "albergue"
+    campos_grupo = ("albergue_id", "albergue__nombre") if por_albergue else ("especie", "raza")
     filas = mascotas.order_by("pk").annotate(primera_entrega=Subquery(primera_entrega)).values_list(
-        "especie", "raza", "fecha_ingreso", "primera_entrega",
+        *campos_grupo, "fecha_ingreso", "primera_entrega",
     )
 
     totales = ConteoAdopciones()
     grupos = {}
     nombres_especies = dict(Mascota.Especie.choices)
-    for especie, raza, ingreso, entrega in filas.iterator(chunk_size=500):
-        raza = " ".join(raza.split()) if agrupacion == "raza" else ""
-        clave = (especie, raza.casefold())
+    for categoria, etiqueta, ingreso, entrega in filas.iterator(chunk_size=500):
+        if por_albergue:
+            clave = (etiqueta.casefold(), categoria)
+            datos_grupo = {"albergue_id": categoria, "albergue_nombre": etiqueta}
+        else:
+            raza = " ".join(etiqueta.split()) if agrupacion == "raza" else ""
+            clave = (categoria, raza.casefold())
+            datos_grupo = {
+                "especie": categoria, "nombre_especie": nombres_especies.get(categoria, categoria),
+                "raza": raza or None,
+            }
         if clave not in grupos:
-            grupos[clave] = (raza or None, ConteoAdopciones())
+            grupos[clave] = (datos_grupo, ConteoAdopciones())
         dias = (entrega - ingreso).days if entrega is not None else None
         grupos[clave][1].contar(dias)
         totales.contar(dias)
@@ -75,11 +85,7 @@ def ranking_adopciones(*, agrupacion, desde, hasta):
         "desde": desde.isoformat() if desde else None,
         "hasta": hasta.isoformat(),
         "totales": totales.resumen(),
-        "grupos": [
-            {"especie": especie, "nombre_especie": nombres_especies.get(especie, especie),
-             "raza": raza, **conteo.resumen()}
-            for (especie, _), (raza, conteo) in ordenados
-        ],
+        "grupos": [{**datos, **conteo.resumen()} for _, (datos, conteo) in ordenados],
     }
 
 
@@ -98,11 +104,13 @@ class RankingAdopcionesView(APIView):
         filtros = FiltroRankingAdopcionesSerializer(data=request.query_params)
         filtros.is_valid(raise_exception=True)
         rango = filtros.validated_data
-        if rango["agrupacion"] == "albergue":
-            return Response({"albergues": list(ranking_albergues(
-                entregas_adopcion(desde=rango.get("desde"), hasta=rango.get("hasta")),
-            ))})
-        return Response(ranking_adopciones(
+        resultado = ranking_adopciones(
             agrupacion=rango["agrupacion"], desde=rango.get("desde"),
             hasta=rango.get("hasta") or timezone.localdate(),
-        ))
+        )
+        if rango["agrupacion"] == "albergue":
+            # Conserva el conteo histórico por fecha de entrega para los consumidores existentes.
+            resultado["albergues"] = list(ranking_albergues(
+                entregas_adopcion(desde=rango.get("desde"), hasta=rango.get("hasta")),
+            ))
+        return Response(resultado)

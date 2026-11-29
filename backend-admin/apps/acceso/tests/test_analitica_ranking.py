@@ -93,6 +93,29 @@ class RankingAdopcionesTest(APITestCase):
             self.assertEqual(fila["tasa_adopcion"], 0)
             self.assertIsNone(fila["dias_promedio"])
 
+    def test_por_albergue_aplica_la_misma_cohorte_y_ordena_por_tasa(self):
+        responsable = get_user_model().objects.create_user(username="otro-refugio", rol="ALBERGUE")
+        otro = Albergue.objects.create(usuario=responsable, nombre="Otro refugio", direccion="Lima")
+        historica = self.mascota("P-ANTERIOR", "PERRO", date(2025, 12, 31))
+        perro = self.mascota("P-COHORTE", "PERRO", date(2026, 1, 2))
+        gato = self.mascota("G-COHORTE", "GATO", date(2026, 1, 3))
+        Mascota.objects.filter(pk=gato.pk).update(albergue=otro)
+        self.solicitud(historica, date(2026, 1, 3))
+        self.solicitud(perro, date(2026, 1, 5))
+        SolicitudAdopcion.objects.create(
+            mascota=gato, albergue=otro, estado="ENTREGADA", fecha_entrega=date(2026, 1, 11),
+        )
+
+        datos = self.ranking(agrupacion="albergue", **self.filtro)
+        self.assertEqual(datos["hasta"], "2026-01-10")
+        self.assertEqual([
+            (fila["albergue_id"], fila["albergue_nombre"], fila["mascotas_ingresadas"],
+             fila["mascotas_entregadas"], fila["tasa_adopcion"], fila["dias_promedio"])
+            for fila in datos["grupos"]
+        ], [(otro.pk, otro.nombre, 1, 0, 0, None), (self.albergue.pk, self.albergue.nombre, 1, 1, 100, 3)])
+        self.assertEqual(datos["totales"], self.ranking(**self.filtro)["totales"])
+        self.assertEqual(datos["albergues"][0]["total"], 2)
+
     def test_sin_ingresos_no_hay_tasa_y_sin_hasta_se_usa_hoy(self):
         datos = self.ranking(**self.filtro)
         self.assertEqual(datos["grupos"], [])
@@ -171,6 +194,9 @@ class RankingAdopcionesTest(APITestCase):
         self.assertEqual(resumen.status_code, 200)
         self.assertEqual(resumen.data["total_adopciones"], 1)
         self.assertEqual(resumen.data["por_mes"], [{"anio": 2026, "mes": 1, "total": 1}])
+        self.assertEqual(resumen.data["por_mes_especie"], [
+            {"anio": 2026, "mes": 1, "especie": "PERRO", "total": 1},
+        ])
 
         exportar = reverse("analitica_adopciones_exportar")
         xlsx = self.client.get(exportar, {**self.filtro, "formato": "xlsx"})
