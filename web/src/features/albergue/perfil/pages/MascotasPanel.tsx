@@ -8,7 +8,7 @@ import type { AdminPet, Page, Shelter, TipoRegistroClinico } from '../../../../s
 import {
   mascotasRegistradasPath,
   registrarMascotaPath,
-  shelterDataPath,
+  shelterProfilePath,
 } from '../shelterHomeRoute';
 import PosterMascota from './PosterMascota';
 import CertificadosVeterinarios from './CertificadosVeterinarios';
@@ -230,7 +230,7 @@ function MascotasRegistradas({ guardada }: { guardada: boolean }) {
             )}
             {!pet.foto_principal && <small>Añade una foto para generar el afiche.</small>}
             {shelter && !contactoListo && (
-              <Link to={`${shelterDataPath}#contacto-publico`}>Completar contacto público</Link>
+              <Link to={`${shelterProfilePath}#contacto-publico`}>Completar contacto público</Link>
             )}
             {estados
               .filter(estado => estado !== pet.estado)

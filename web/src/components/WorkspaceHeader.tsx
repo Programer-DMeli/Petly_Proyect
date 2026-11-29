@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { logoutSession, roleHome, type Role, type Session } from '../services/session';
 import NotificacionesMenu from './NotificacionesMenu';
 import PetlyIcon, { type PetlyIconName } from './PetlyIcon';
-import { getShelterSection, isShelterHome, mascotasRegistradasPath, registrarMascotaPath, shelterDataPath, shelterProfilePath } from '../features/albergue/perfil/shelterHomeRoute';
+import { getShelterSection, isShelterHome, mascotasRegistradasPath, registrarMascotaPath, shelterProfilePath } from '../features/albergue/perfil/shelterHomeRoute';
 import { MensajesNoLeidosContext } from '../services/mensajesNoLeidos';
 import { guidePath } from '../features/adoptante/perfil/guia/guiaAdopcion';
 
@@ -403,8 +403,8 @@ export default function WorkspaceHeader({
                   <strong className="workspace-account__email">{session.identity.correo}</strong>
                   <span className="badge">{labels[session.identity.rol]}</span>
                   {shelterWorkspace && <Link
-                    to={shelterDataPath}
-                    aria-current={isShelterItemCurrent(shelterDataPath) ? 'page' : undefined}
+                    to={shelterProfilePath}
+                    aria-current={isShelterItemCurrent(shelterProfilePath) ? 'page' : undefined}
                     onClick={event => {
                       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                       setOpen(null);

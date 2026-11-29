@@ -1,4 +1,10 @@
 """Vistas de albergues (US-46, US-18)."""
+import logging
+import urllib.error
+from contextlib import contextmanager
+from functools import partial
+
+from django.http import FileResponse, Http404
 from rest_framework import viewsets, permissions, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -7,7 +13,6 @@ from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction, models
 from rest_framework.exceptions import APIException
 from apps.acceso.authentication import spring_get, AuthorityUnavailable
-import urllib.error
 
 from .models import Albergue, Infraestructura
 from .serializers import (
@@ -17,6 +22,41 @@ from .serializers import (
     InfraestructuraSerializer,
     InfraestructuraCreateUpdateSerializer,
 )
+
+logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def guardar_cambios_albergue():
+    storage = Albergue._meta.get_field("foto_perfil").storage
+    candidata = None
+
+    def guardar(serializer, **attrs):
+        nonlocal candidata
+        foto = serializer.validated_data.get("foto_perfil")
+        if foto is not None:
+            anterior = serializer.instance.foto_perfil.name if serializer.instance else None
+            try:
+                candidata = storage.save(foto.name, foto)
+            except OSError as error:
+                fallo = APIException("No se pudo guardar la foto. Inténtalo de nuevo.")
+                fallo.status_code = 503
+                raise fallo from error
+            attrs["foto_perfil"] = candidata
+            if anterior:
+                transaction.on_commit(partial(storage.delete, anterior), robust=True)
+        serializer.save(**attrs)
+
+    try:
+        with transaction.atomic():
+            yield guardar
+    except Exception:
+        if candidata:
+            try:
+                storage.delete(candidata)
+            except OSError:
+                logger.exception("No se pudo retirar la foto de perfil sin guardar.")
+        raise
 
 
 class IsShelterOwnerOrAdmin(permissions.BasePermission):
@@ -63,18 +103,34 @@ class AlbergueViewSet(viewsets.ModelViewSet):
         albergue = self.get_object()
         return Response(AlberguePublicoSerializer(albergue).data)
 
-    def perform_create(self, serializer):
-        """Asigna el usuario actual como dueño al crear."""
-        if self.request.user.rol == 'ADMIN': serializer.save()
-        else: serializer.save(usuario=self.request.user)
+    @action(detail=True, methods=["get"], url_path="foto-perfil", permission_classes=[permissions.AllowAny])
+    def foto_perfil(self, request, pk=None):
+        visibles = models.Q(activo=True)
+        if request.user.is_authenticated:
+            if request.user.rol == "ADMIN":
+                visibles = models.Q()
+            elif request.user.rol == "ALBERGUE":
+                visibles |= models.Q(usuario=request.user)
+        albergue = get_object_or_404(Albergue.objects.filter(visibles), pk=pk)
+        if not albergue.foto_perfil:
+            raise Http404
+        try:
+            archivo = albergue.foto_perfil.open("rb")
+        except FileNotFoundError as error:
+            raise Http404 from error
+        return FileResponse(archivo, content_type="image/jpeg", headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        })
 
-    @transaction.atomic
     def create(self, request, *args, **kwargs):
         """Override create para retornar serializer de lectura y manejar duplicados."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            self.perform_create(serializer)
+            with guardar_cambios_albergue() as guardar:
+                propietario = {} if request.user.rol == "ADMIN" else {"usuario": request.user}
+                guardar(serializer, **propietario)
         except IntegrityError as e:
             if any(campo in str(e).lower() for campo in ('usuario', 'propietario_django_id')):
                 raise ValidationError({'usuario': 'Ya tienes un albergue registrado.'})
@@ -84,12 +140,13 @@ class AlbergueViewSet(viewsets.ModelViewSet):
         return Response(read_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def update(self, request, *args, **kwargs):
-        partial = kwargs.pop("partial", False)
-        instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        instance._prefetched_objects_cache = {}
+        es_parcial = kwargs.pop("partial", False)
+        with guardar_cambios_albergue() as guardar:
+            pk = self.get_object().pk
+            instance = get_object_or_404(Albergue.objects.select_for_update(), pk=pk)
+            serializer = self.get_serializer(instance, data=request.data, partial=es_parcial)
+            serializer.is_valid(raise_exception=True)
+            guardar(serializer)
         return Response(AlbergueSerializer(instance, context={"request": request}).data)
 
     @transaction.atomic
@@ -100,7 +157,10 @@ class AlbergueViewSet(viewsets.ModelViewSet):
             error = APIException('Este albergue tiene mascotas. Desactívalo o gestiona sus mascotas antes de eliminarlo.')
             error.status_code = 409
             raise error
+        foto = albergue.foto_perfil
         albergue.delete()
+        if foto:
+            transaction.on_commit(partial(foto.storage.delete, foto.name), robust=True)
         return Response(status=204)
 
     @action(detail=False, methods=['get'], url_path='cuentas-disponibles')

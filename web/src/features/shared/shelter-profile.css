@@ -12,13 +12,13 @@
   box-shadow: 0 10px 28px rgb(18 86 67 / 7%);
 }
 
-.shelter-profile__hero {
+.shelter-profile .shelter-profile__hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: clamp(1rem, 3vw, 2.5rem);
-  padding: clamp(1.15rem, 4vw, 2.5rem);
-  background: linear-gradient(125deg, var(--petly-secondary), var(--petly-background) 76%);
+  gap: clamp(1rem, 3cqi, 2.25rem);
+  padding: clamp(1rem, 3cqi, 2.25rem);
+  background: linear-gradient(115deg, #d7eee2, #fbf8ef);
 }
 
 .shelter-profile__photo {
@@ -26,7 +26,6 @@
   place-items: center;
   inline-size: 100%;
   aspect-ratio: 4 / 3;
-  max-block-size: 13rem;
   overflow: hidden;
   border: 1px solid var(--petly-surface);
   border-radius: 1.25rem;
@@ -34,8 +33,10 @@
 }
 
 .shelter-profile__photo img {
+  display: block;
   width: 100%;
-  height: 100%;
+  height: 100% !important;
+  border-radius: 0 !important;
   object-fit: cover;
   min-height: 0;
 }
@@ -55,7 +56,7 @@
   height: 2.25rem;
 }
 
-.shelter-profile__label {
+.shelter-profile .shelter-profile__label {
   margin: 0 0 0.35rem;
   color: var(--petly-primary-dark);
   font-weight: 700;
@@ -70,9 +71,10 @@
   line-height: 1.12;
 }
 
-.shelter-profile__description {
+.shelter-profile .shelter-profile__description {
   max-width: 65ch;
   margin: 0.65rem 0 0;
+  color: var(--petly-text);
   white-space: pre-line;
 }
 
@@ -83,11 +85,93 @@
   margin-top: 1.25rem;
 }
 
-.shelter-profile__actions .button {
+.shelter-profile :is(.shelter-profile__actions, .shelter-profile__preview-bar) :is(.button, button) {
   display: inline-flex;
   align-items: center;
+  gap: 0.45rem;
   min-height: 44px;
   border-radius: 999px;
+}
+
+.shelter-profile__actions svg,
+.shelter-profile__preview-bar svg {
+  flex: none;
+}
+
+.shelter-profile__preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 1rem;
+  background: var(--petly-surface);
+}
+
+.shelter-profile .shelter-profile__preview-bar p {
+  margin: 0.25rem 0 0;
+}
+
+.shelter-profile__management:not([hidden]),
+.shelter-profile__form-side {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.shelter-profile__editor :is(h3, label) {
+  margin-top: 0;
+}
+
+.shelter-profile__editor .shelter-profile__form-side .shelter-form-card {
+  min-width: 0;
+}
+
+.shelter-profile__editor #shelter-profile-photo-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #698c7d;
+  background: var(--petly-surface);
+}
+
+#shelter-profile-photo-input::file-selector-button {
+  min-height: 44px;
+  margin-inline-end: 0.65rem;
+  border: 0;
+  border-radius: 0.5rem;
+  padding-inline: 0.75rem;
+  background: var(--petly-secondary);
+  color: var(--petly-primary-dark);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.shelter-profile__photo-draft {
+  display: block;
+  width: min(100%, 14rem);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.9rem;
+}
+
+.shelter-profile .shelter-profile__clear-photo {
+  width: fit-content;
+  min-height: 44px;
+}
+
+.shelter-profile .shelter-profile__private-note {
+  margin: 0 0 0.5rem;
+  color: var(--petly-text-secondary);
+}
+
+.shelter-profile .shelter-profile__publish-note {
+  margin: 0.75rem 0 0;
+  color: var(--petly-text-secondary);
 }
 
 .shelter-profile__grid {
@@ -173,14 +257,14 @@
   font-weight: 700;
 }
 
-.shelter-profile :is(a, button):focus-visible {
+.shelter-profile :is(a, button, input, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--petly-focus);
   outline-offset: 3px;
 }
 
 @container (min-width: 34rem) {
-  .shelter-profile__hero {
-    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  .shelter-profile .shelter-profile__hero {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
   }
 }
 
@@ -189,6 +273,22 @@
     inline-size: 5.5rem;
     aspect-ratio: 1;
   }
+
+  .shelter-profile__photo-placeholder {
+    width: 3.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shelter-profile__photo-draft,
+  .shelter-profile__hero--preview {
+    animation: shelter-profile-aparecer 260ms ease-out both;
+  }
+}
+
+@keyframes shelter-profile-aparecer {
+  from { opacity: 0.65; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @container (min-width: 50rem) {

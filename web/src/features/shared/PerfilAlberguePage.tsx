@@ -1,27 +1,17 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Feedback from '../../components/Feedback';
 import PetlyIcon, { type PetlyIconName } from '../../components/PetlyIcon';
+import PrivateDjangoImage from '../../components/PrivateDjangoImage';
 import CasoExitoInteracciones from './CasoExitoInteracciones';
 import OpinionesAlbergue from './OpinionesAlbergue';
-import { shelterDataPath } from '../albergue/perfil/shelterHomeRoute';
+import DatosAlberguePanel, { type VistaPerfil } from '../albergue/perfil/pages/DatosAlberguePanel';
+import InfraestructuraPanel from '../albergue/perfil/pages/InfraestructuraPanel';
 import { getSession, subscribe } from '../../services/session';
-import { djangoBase, errorMessage, mediaUrl, request, springBase } from '../../services/http';
+import { ApiError, djangoBase, errorMessage, mediaUrl, request, springBase } from '../../services/http';
+import type { Shelter } from '../../services/types';
 import './shelter-profile.css';
 
-type PerfilAlberguePublico = {
-  id: number;
-  nombre: string;
-  descripcion: string;
-  direccion: string;
-  telefono: string;
-  email: string;
-  sitio_web: string;
-  capacidad_maxima: number;
-  horario_atencion: string;
-  foto_url?: string;
-  activo?: boolean;
-};
 type FotoTestimonio = { id: number; descarga_url: string; mime_type: string };
 type Testimonio = {
   id: number;
@@ -80,22 +70,23 @@ function fecha(value: string) {
     : new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' }).format(date);
 }
 
-function PerfilFoto({ url, nombre }: { url?: string; nombre: string }) {
+function PerfilFoto({ url, privada, nombre }: { url?: string; privada?: string; nombre: string }) {
   const [fallida, setFallida] = useState(false);
   return <div className="shelter-profile__photo">
-    {url && !fallida
+    {privada ? <PrivateDjangoImage src={privada} alt={`Foto de ${nombre}`} /> : url && !fallida
       ? <img src={url} alt={`Foto de ${nombre}`} referrerPolicy="no-referrer" onError={() => setFallida(true)} />
       : <span aria-hidden="true" className="shelter-profile__photo-placeholder"><PetlyIcon name="paw" /></span>}
   </div>;
 }
 
-function PerfilDatos({ perfil }: { perfil: PerfilAlberguePublico }) {
+function PerfilDatos({ perfil }: { perfil: VistaPerfil['datos'] }) {
   const datos: { etiqueta: string; valor: string; icono: PetlyIconName; href?: string }[] = [
     { etiqueta: 'Dirección', valor: perfil.direccion, icono: 'home' },
     { etiqueta: 'Horario de atención', valor: perfil.horario_atencion, icono: 'calendar' },
     { etiqueta: 'Teléfono', valor: perfil.telefono, icono: 'phone', href: `tel:${perfil.telefono}` },
     { etiqueta: 'Correo electrónico', valor: perfil.email, icono: 'mail', href: `mailto:${perfil.email}` },
-    { etiqueta: 'Sitio web', valor: perfil.sitio_web, icono: 'globe', href: perfil.sitio_web },
+    { etiqueta: 'Sitio web', valor: perfil.sitio_web, icono: 'globe',
+      href: /^https?:\/\//i.test(perfil.sitio_web) ? perfil.sitio_web : undefined },
   ];
   const visibles = datos.filter(({ valor }) => valor?.trim());
   return <section className="shelter-profile__section" aria-labelledby="perfil-contacto-titulo">
@@ -115,7 +106,21 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
   const { albergueId: parametro } = useParams();
   const albergueId = Number(parametro);
   const session = useSyncExternalStore(subscribe, getSession);
-  const [perfil, setPerfil] = useState<PerfilAlberguePublico | null>(null);
+  const [perfil, setPerfil] = useState<Shelter | null>(null);
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const { hash } = location;
+  const origenVista: unknown = location.state;
+  const navigate = useNavigate();
+  const [borrador, setBorrador] = useState<VistaPerfil>();
+  const previsualizando = gestion && params.get('vista') === 'publica';
+  const vista = previsualizando ? borrador?.datos ?? perfil : perfil;
+  const mostrarGestion = gestion && !previsualizando;
+  const perfilId = perfil?.id;
+  const tituloVista = useRef<HTMLHeadingElement>(null);
+  const editor = useRef<{ preview: () => Promise<void> }>(null);
+  const verPerfil = useRef<HTMLButtonElement>(null);
+  const estabaEnVista = useRef(false);
   const [testimonios, setTestimonios] = useState<Testimonio[]>([]);
   const [indice, setIndice] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -126,53 +131,73 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
   const [resenasCargando, setResenasCargando] = useState(true);
   const [resenasError, setResenasError] = useState('');
 
-  const cargar = useCallback(async (signal: AbortSignal) => {
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     setLoading(true);
     setError('');
     setPerfil(null);
+    async function cargar() {
+      try {
+        if (!gestion && (!Number.isSafeInteger(albergueId) || albergueId < 1)) {
+          setError('El perfil del albergue no es válido.');
+          return;
+        }
+        const perfilActual = await request<Shelter>(
+          djangoBase,
+          gestion ? '/api/albergues/mi-perfil/' : `/api/albergues/${albergueId}/publico/`,
+          { signal, cache: 'no-store' },
+          gestion,
+        );
+        if (!signal.aborted) setPerfil(perfilActual);
+      } catch (cause) {
+        if (!signal.aborted && !(gestion && cause instanceof ApiError && cause.status === 404)) {
+          setError(errorMessage(cause));
+        }
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+    void cargar();
+    return () => controller.abort();
+  }, [albergueId, gestion]);
+
+  useEffect(() => {
+    if (!perfilId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     setTestimonios([]);
     setResumenResenas(null);
     setIndice(0);
     setTestimoniosCargando(true);
     setTestimoniosError('');
-    setResenasCargando(!gestion);
+    setResenasCargando(true);
     setResenasError('');
-    try {
-      if (!gestion && (!Number.isSafeInteger(albergueId) || albergueId < 1)) {
-        setError('El perfil del albergue no es válido.');
-        return;
-      }
-      const perfilActual = await request<PerfilAlberguePublico>(
-        djangoBase,
-        gestion ? '/api/albergues/mi-perfil/' : `/api/albergues/${albergueId}/publico/`,
-        { signal },
-        gestion,
-      );
-      if (signal.aborted) return;
-      setPerfil(perfilActual);
-      setLoading(false);
-      await Promise.all([
-        cargarDestacados(perfilActual.id, signal)
-          .then(result => { if (!signal.aborted) setTestimonios(result); })
-          .catch(cause => { if (!signal.aborted) setTestimoniosError(errorMessage(cause)); })
-          .finally(() => { if (!signal.aborted) setTestimoniosCargando(false); }),
-        !gestion && request<ResumenResenas>(springBase, `/api/albergues/${albergueId}/resenas`, { signal }, false)
-          .then(result => { if (!signal.aborted) setResumenResenas(result); })
-          .catch(cause => { if (!signal.aborted) setResenasError(errorMessage(cause)); })
-          .finally(() => { if (!signal.aborted) setResenasCargando(false); }),
-      ]);
-    } catch (cause) {
-      if (!signal?.aborted) setError(errorMessage(cause));
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [albergueId, gestion]);
+    void cargarDestacados(perfilId, signal)
+      .then(result => { if (!signal.aborted) setTestimonios(result); })
+      .catch(cause => { if (!signal.aborted) setTestimoniosError(errorMessage(cause)); })
+      .finally(() => { if (!signal.aborted) setTestimoniosCargando(false); });
+    void request<ResumenResenas>(springBase, `/api/albergues/${perfilId}/resenas`, { signal }, false)
+      .then(result => { if (!signal.aborted) setResumenResenas(result); })
+      .catch(cause => { if (!signal.aborted) setResenasError(errorMessage(cause)); })
+      .finally(() => { if (!signal.aborted) setResenasCargando(false); });
+    return () => controller.abort();
+  }, [perfilId]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void cargar(controller.signal);
-    return () => controller.abort();
-  }, [cargar]);
+    if (loading) return;
+    if (previsualizando) tituloVista.current?.focus();
+    else if (estabaEnVista.current) verPerfil.current?.focus();
+    else if (mostrarGestion && ['#contacto-publico', '#editar-perfil'].includes(hash)) {
+      document.getElementById(hash.slice(1))?.focus();
+    }
+    estabaEnVista.current = previsualizando;
+  }, [previsualizando, loading, mostrarGestion, hash]);
+
+  function abrirVistaPrevia(nuevaVista: VistaPerfil) {
+    setBorrador(nuevaVista);
+    setParams({ vista: 'publica' }, { state: 'editor-perfil' });
+  }
 
   const testimonio = testimonios[indice];
   const anterior = () => setIndice(actual => (actual - 1 + testimonios.length) % testimonios.length);
@@ -185,32 +210,49 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
       : new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(date);
   };
 
-  const foto = mediaUrl(perfil?.foto_url);
+  const fotoNueva = previsualizando ? borrador?.foto : undefined;
+  const fotoPrivada = gestion && perfil?.activo === false && !fotoNueva ? perfil.foto_perfil_url ?? undefined : undefined;
+  const foto = fotoNueva ?? mediaUrl(perfil?.foto_perfil_url || perfil?.foto_url);
+  const nombre = vista?.nombre.trim() || 'Perfil del albergue';
 
   return <section className="shelter-profile" aria-label="Perfil del albergue">
     <Feedback error={error} />
+    {previsualizando && <div className="shelter-profile__preview-bar">
+      <div>
+        <strong>Vista previa del perfil público</strong>
+        <p>{borrador ? 'Guarda el perfil para publicar los cambios.' : 'Así se muestran los datos guardados.'}</p>
+      </div>
+      <button className="secondary" type="button" onClick={() => {
+        if (origenVista === 'editor-perfil') void navigate(-1);
+        else setParams({}, { replace: true });
+      }}>
+        <PetlyIcon name="left" /> Volver a editar
+      </button>
+    </div>}
     {loading ? <p role="status">Cargando perfil del albergue…</p>
-      : perfil && <>
-        <header className="shelter-profile__hero">
-          <PerfilFoto key={foto} url={foto} nombre={perfil.nombre} />
+      : !error && <>
+        <header className={`shelter-profile__hero${previsualizando ? ' shelter-profile__hero--preview' : ''}`}>
+          <PerfilFoto key={foto} url={foto} privada={fotoPrivada} nombre={nombre} />
           <div className="shelter-profile__intro">
             <p className="shelter-profile__label">Perfil del albergue</p>
-            <h1>{perfil.nombre}</h1>
+            <h1 ref={tituloVista} tabIndex={previsualizando ? -1 : undefined}>{nombre}</h1>
             <p className="shelter-profile__description">
-              {perfil.descripcion?.trim() || 'Este albergue todavía no ha añadido una descripción.'}
+              {vista?.descripcion?.trim() || 'Este albergue todavía no ha añadido una descripción.'}
             </p>
-            {gestion && <div className="shelter-profile__actions">
-              <Link className="button" to={shelterDataPath}>Editar datos</Link>
-              {perfil.activo && <Link className="button secondary" to={`/albergues/${perfil.id}`}>Ver perfil público</Link>}
+            {mostrarGestion && <div className="shelter-profile__actions">
+              <a className="button" href="#editar-perfil"><PetlyIcon name="file" /> Editar perfil</a>
+              <button className="secondary" type="button" ref={verPerfil} onClick={() => void editor.current?.preview()}>
+                <PetlyIcon name="forward" /> Ver perfil público
+              </button>
             </div>}
           </div>
         </header>
 
-        <div className="shelter-profile__grid">
-          <PerfilDatos perfil={perfil} />
+        {vista && <div className="shelter-profile__grid">
+          <PerfilDatos perfil={vista} />
           <section className="shelter-profile__section" aria-labelledby="testimonios-destacados-titulo">
             <h2 id="testimonios-destacados-titulo"><PetlyIcon name="heart" /> Testimonios destacados</h2>
-            {testimoniosCargando ? <p role="status">Cargando testimonios…</p>
+            {perfilId && testimoniosCargando ? <p role="status">Cargando testimonios…</p>
               : testimoniosError ? <Feedback error={testimoniosError} />
               : testimonio ? <div className="testimonials-carousel" aria-roledescription="carrusel">
               <button type="button" className="secondary testimonials-carousel__arrow"
@@ -221,7 +263,7 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
                 <div className="success-story-card__heading">
                   <div>
                     <h3>{testimonio.mascota_nombre}</h3>
-                    <p className="muted">Adoptada con {perfil.nombre}</p>
+                    <p className="muted">Adoptada con {nombre}</p>
                   </div>
                   <time dateTime={testimonio.publicado_en}>{fecha(testimonio.publicado_en)}</time>
                 </div>
@@ -244,16 +286,16 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
             </div> : <p className="shelter-profile__empty">
               Este albergue todavía no tiene testimonios destacados.
             </p>}
-            <Link className="shelter-profile__stories-link" to={gestion ? '/albergue/testimonios' : '/historias-exito'}>
-              {gestion ? 'Gestionar testimonios' : 'Ver todas las historias de adopción'}
+            <Link className="shelter-profile__stories-link" to={mostrarGestion ? '/albergue/testimonios' : '/historias-exito'}>
+              {mostrarGestion ? 'Gestionar testimonios' : 'Ver todas las historias de adopción'}
               <PetlyIcon name="forward" />
             </Link>
           </section>
-        </div>
-        {!gestion && <section className="shelter-profile__section shelter-reviews" aria-labelledby="resenas-albergue-titulo">
+        </div>}
+        {perfilId && <section className="shelter-profile__section shelter-reviews" aria-labelledby="resenas-albergue-titulo">
           <div className="shelter-reviews__heading">
             <div>
-              <h2 id="resenas-albergue-titulo"><PetlyIcon name="star" /> Reseñas de {perfil.nombre}</h2>
+              <h2 id="resenas-albergue-titulo"><PetlyIcon name="star" /> Reseñas de {nombre}</h2>
             </div>
             <div className="shelter-reviews__summary" aria-live="polite">
               {resenasCargando ? <span role="status">Cargando reseñas…</span>
@@ -279,12 +321,17 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
               </div>
               <p>{resena.comentario}</p>
               {resena.respuesta_albergue && <aside className="shelter-review__reply">
-                <strong>Respuesta de {perfil.nombre}</strong>
+                <strong>Respuesta de {nombre}</strong>
                 <p>{resena.respuesta_albergue}</p>
               </aside>}
             </article>)}
           </div> : resumenResenas && <p className="shelter-profile__empty">Todavía no hay reseñas para este albergue.</p>}
         </section>}
+        {gestion && <div className="shelter-profile__management" hidden={previsualizando}>
+          <DatosAlberguePanel ref={editor} shelter={perfil} onSave={value => { setPerfil(value); setBorrador(undefined); }}
+            onPreview={abrirVistaPrevia} />
+          {perfilId && <InfraestructuraPanel key={perfilId} shelterId={perfilId} />}
+        </div>}
       </>}
   </section>;
 }

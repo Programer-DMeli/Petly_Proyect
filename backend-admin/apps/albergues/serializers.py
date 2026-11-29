@@ -1,5 +1,9 @@
 """Serializadores de albergues (US-46)."""
+from pathlib import PurePosixPath
+
 from rest_framework import serializers
+from django.urls import reverse
+from .fotos_perfil import normalizar_foto_perfil
 from .models import Albergue, Infraestructura
 
 
@@ -26,7 +30,17 @@ class InfraestructuraSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "creado_en", "actualizado_en", "tipo_display"]
 
 
-class AlbergueSerializer(serializers.ModelSerializer):
+class FotoPerfilSerializer(serializers.ModelSerializer):
+    foto_perfil_url = serializers.SerializerMethodField()
+
+    def get_foto_perfil_url(self, albergue):
+        if not albergue.foto_perfil:
+            return None
+        ruta = reverse("albergue-foto-perfil", args=[albergue.pk])
+        return f"{ruta}?v={PurePosixPath(albergue.foto_perfil.name).stem}"
+
+
+class AlbergueSerializer(FotoPerfilSerializer):
     """Serializador para el perfil del albergue."""
 
     infraestructura = InfraestructuraSerializer(many=True, read_only=True)
@@ -43,6 +57,7 @@ class AlbergueSerializer(serializers.ModelSerializer):
             "descripcion",
             "direccion",
             "foto_url",
+            "foto_perfil_url",
             "telefono",
             "email",
             "sitio_web",
@@ -72,7 +87,7 @@ class AlbergueSerializer(serializers.ModelSerializer):
         ]
 
 
-class AlberguePublicoSerializer(serializers.ModelSerializer):
+class AlberguePublicoSerializer(FotoPerfilSerializer):
     """Información institucional aprobada para el perfil público del albergue."""
 
     class Meta:
@@ -83,6 +98,7 @@ class AlberguePublicoSerializer(serializers.ModelSerializer):
             "descripcion",
             "direccion",
             "foto_url",
+            "foto_perfil_url",
             "telefono",
             "email",
             "sitio_web",
@@ -115,6 +131,10 @@ class AlbergueCreateUpdateSerializer(DatosInstitucionSerializer):
 
     propietario_spring_id = serializers.IntegerField(min_value=1, write_only=True, required=False)
     activo = OptionalBooleanField(required=False)
+    foto_perfil = serializers.FileField(write_only=True, required=False)
+
+    def validate_foto_perfil(self, archivo):
+        return normalizar_foto_perfil(archivo)
 
     def validate(self, attrs):
         request = self.context['request']
@@ -170,7 +190,7 @@ class AlbergueCreateUpdateSerializer(DatosInstitucionSerializer):
         return super().update(instance, validated_data)
 
     class Meta(DatosInstitucionSerializer.Meta):
-        fields = ("propietario_spring_id", "activo", *DatosInstitucionSerializer.Meta.fields)
+        fields = ("propietario_spring_id", "activo", *DatosInstitucionSerializer.Meta.fields, "foto_perfil")
 
 
 class InfraestructuraCreateUpdateSerializer(serializers.ModelSerializer):

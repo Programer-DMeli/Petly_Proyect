@@ -2,7 +2,6 @@ export function isShelterHome(pathname: string, search: string) {
   return /^\/albergue\/?$/i.test(pathname) && !new URLSearchParams(search).has('seccion');
 }
 
-export const shelterDataPath = '/albergue?seccion=datos';
 export const shelterProfilePath = '/albergue/perfil';
 export const mascotasRegistradasPath = '/albergue/mascotas';
 export const registrarMascotaPath = '/albergue/registrar-mascota';

@@ -124,6 +124,7 @@ export interface Shelter {
   direccion: string;
   descripcion: string;
   foto_url?: string;
+  foto_perfil_url?: string | null;
   telefono: string;
   email: string;
   capacidad_maxima: number;

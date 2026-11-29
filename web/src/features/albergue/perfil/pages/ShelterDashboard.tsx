@@ -16,7 +16,7 @@ import {
   type DashboardRequest,
 } from '../shelterDashboardData';
 import ShelterAgenda from './ShelterAgenda';
-import { registrarMascotaPath } from '../shelterHomeRoute';
+import { registrarMascotaPath, shelterProfilePath } from '../shelterHomeRoute';
 
 type StoryCard = {
   id: string | number;
@@ -250,7 +250,7 @@ export default function ShelterDashboard() {
       <div className="shelter-dashboard__body">
         <header className="shelter-dashboard__heading">
           <nav aria-label="Ruta de navegación" className="shelter-breadcrumb">
-            <Link to="/albergue?seccion=datos">Mi albergue</Link>
+            <Link to={shelterProfilePath}>Mi albergue</Link>
             <PetlyIcon name="right" />
             <strong aria-current="page">Inicio</strong>
             <Link className="shelter-breadcrumb__agenda" to="#agenda-albergue">
@@ -264,7 +264,7 @@ export default function ShelterDashboard() {
             <LoadError message={profile.result.message} retry={profile.retry} />
           )}
           {profile.result.state === 'ready' && !shelter && (
-            <Link className="shelter-text-link" to="/albergue?seccion=datos">
+            <Link className="shelter-text-link" to={`${shelterProfilePath}#editar-perfil`}>
               Registrar mi albergue <PetlyIcon name="forward" />
             </Link>
           )}

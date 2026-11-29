@@ -52,7 +52,7 @@ async function ensureOk(response: Response) {
       };
       retryAfter = Number(data.reintentarEnSegundos) || retryAfter;
       const labels: Record<string, string> = {
-        foto_principal: 'Fotografía', nombre: 'Nombre de la mascota', especie: 'Especie',
+        foto_principal: 'Fotografía', foto_perfil: 'Foto del albergue', nombre: 'Nombre de la mascota', especie: 'Especie',
         sexo: 'Sexo', tamanio: 'Tamaño', temperamento: 'Temperamento', energia: 'Energía',
         edad_anos: 'Edad: años', edad_meses: 'Edad: meses adicionales', raza: 'Raza',
         descripcion: 'Descripción', estado_salud_general: 'Estado de salud general',

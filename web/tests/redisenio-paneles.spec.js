@@ -136,6 +136,9 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
     if (path === '/api/autorizaciones') { if(method === 'POST') consents = [{albergueId:1,estado:'ACTIVA'}]; return send(method === 'POST' ? consents[0] : consents, method === 'POST' ? 201 : 200); }
     if (/^\/api\/autorizaciones\/\d+$/.test(path)) { consents=[]; return send({ detail: 'Autorización revocada.' }); }
     if (path === '/api/albergues/mi-perfil/') return send(shelter);
+    if (/^\/api\/albergues\/\d+\/resenas$/.test(path)) {
+      return send({ albergue_id: shelter.id, promedio: 0, total: 0, resenas: [] });
+    }
     if (path === '/api/albergues/mi-solicitud-alta/') return send({ solicitud: null });
     if (path === '/api/albergues/cuentas-disponibles/') return send([{ id: 8, correo: 'albergue@example.test', asignada: true }, { id: 9, correo: 'otro@example.test', asignada: false }]);
     if (path === '/api/albergues/') return send(paged([shelter]));
@@ -328,7 +331,7 @@ const shelterNav = page => page.getByRole('navigation', { name: 'Navegación del
 async function shelterProfile(page) {
   const account = page.getByRole('button', { name: 'Abrir menú de usuario' });
   await account.click();
-  await page.locator('#workspace-account-menu').getByRole('link', { name: 'Datos del albergue' }).click();
+  await page.locator('#workspace-account-menu').getByRole('link', { name: 'Perfil del albergue' }).click();
 }
 async function openShelterMenu(page) {
   const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
@@ -407,7 +410,7 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await shelterProfile(page);
       const name = page.getByLabel('Nombre del albergue', { exact: true });
       await name.fill('');
-      await page.getByRole('button', { name: 'Actualizar albergue', exact: true }).click();
+      await page.getByRole('button', { name: 'Guardar perfil', exact: true }).click();
       await expect(name).toHaveAttribute('aria-invalid', 'true');
       await expect(name).toHaveAccessibleDescription('Ingresa el nombre del albergue.');
       await expect(name).toBeFocused();
@@ -706,11 +709,11 @@ for (const viewport of [{ width: 1672, height: 941 }, { width: 834, height: 1112
 
 const shelterDestinations = [
   ['Perfil del albergue', '/albergue/perfil', initialShelter.nombre],
+  ['Preparar Publicaciones', '/albergue/publicaciones', 'Preparar Publicaciones'],
+  ['Mi galería', '/albergue/galeria', 'Mi galería'],
   ['Respuestas del chatbot', '/albergue/respuestas-chatbot', 'Respuestas automáticas del chatbot'],
   ['Mascotas registradas', '/albergue/mascotas', 'Mascotas registradas'],
   ['Registrar mascota', '/albergue/registrar-mascota', 'Registrar mascota'],
-  ['Preparar Publicaciones', '/albergue/publicaciones', 'Preparar Publicaciones'],
-  ['Mi galería', '/albergue/galeria', 'Mi galería'],
   ['Solicitudes', '/albergue/solicitudes', 'Solicitudes de adopción'],
   ['Mensajes', '/albergue/mensajes', 'Mensajes'],
   ['Perfiles autorizados', '/albergue?seccion=perfiles', 'Perfiles autorizados'],
@@ -907,8 +910,8 @@ for (const size of [sizes[0], sizes[2]]) {
     await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
     await page.keyboard.press('Escape');
     await shelterProfile(page);
-    await expect(page).toHaveURL('/albergue?seccion=datos');
-    await expect(main.getByRole('heading', { name: 'Datos del albergue', exact: true })).toBeVisible();
+    await expect(page).toHaveURL('/albergue/perfil');
+    await expect(main.getByRole('heading', { name: 'Editar perfil', exact: true })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Infraestructura', exact: true })).toBeVisible();
     await fits(page);
     const support = main.locator('.shelter-workspace__support');
@@ -955,7 +958,8 @@ for (const size of [sizes[0], sizes[2]]) {
       await page.keyboard.press('Escape');
     }
     await page.goto('/albergue?seccion=infraestructura');
-    await expect(main.getByRole('heading', { name: 'Datos del albergue', exact: true })).toBeVisible();
+    await expect(page).toHaveURL('/albergue/perfil');
+    await expect(main.getByRole('heading', { name: 'Editar perfil', exact: true })).toBeVisible();
     await page.goto('/albergue?seccion=mascotas');
     await expect(main.getByRole('heading', { name: /^(Permanencia promedio|Conversión de solicitudes)$/i })).toHaveCount(0);
     await expect(main.getByRole('heading', { name: 'Mascotas registradas' })).toBeVisible();
@@ -1424,6 +1428,85 @@ for (const size of [sizes[0], sizes[2]]) {
     expect(unknown).toEqual([]);
   });
 }
+
+test('Perfil del albergue previsualiza un borrador y publica la foto al guardar', async ({ page }, testInfo) => {
+  await page.setViewportSize(sizes[0]);
+  await mockApis(page, 'ALBERGUE', false, true);
+  const png = await readFile('public/images/carruseles/imagen_4.png');
+  let publicado = { ...initialShelter };
+  let guardados = 0;
+  const fotoPublicada = '/api/albergues/1/foto-perfil/?v=1';
+  await page.route('**/api/albergues/mi-perfil/', route => route.fulfill({ json: publicado }));
+  await page.route('**/api/albergues/1/publico/', route => route.fulfill({ json: {
+    id: publicado.id, nombre: publicado.nombre, descripcion: publicado.descripcion,
+    direccion: publicado.direccion, telefono: publicado.telefono, email: publicado.email,
+    sitio_web: publicado.sitio_web, horario_atencion: publicado.horario_atencion,
+    foto_perfil_url: publicado.foto_perfil_url,
+  } }));
+  await page.route('**/api/albergues/1/foto-perfil/?*', route => route.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/albergues/1/', async route => {
+    const request = route.request();
+    expect(request.method()).toBe('PATCH');
+    const datos = await new Response(request.postDataBuffer(), {
+      headers: { 'Content-Type': request.headers()['content-type'] },
+    }).formData();
+    expect(datos.get('foto_perfil').name).toBe('albergue.png');
+    expect(Buffer.from(await datos.get('foto_perfil').arrayBuffer())).toEqual(png);
+    guardados++;
+    publicado = { ...publicado, descripcion: datos.get('descripcion'), foto_perfil_url: fotoPublicada };
+    return route.fulfill({ json: publicado });
+  });
+
+  await login(page, 'ALBERGUE');
+  await shelterLink(page, 'Perfil del albergue');
+  const editor = page.getByRole('region', { name: 'Editar perfil' });
+  const resenas = page.getByRole('region', { name: `Reseñas de ${initialShelter.nombre}` });
+  await expect(resenas.getByText('Todavía no hay reseñas para este albergue.')).toBeVisible();
+  const botonVista = page.getByRole('button', { name: 'Ver perfil público' });
+  const archivo = editor.getByLabel('Subir foto del albergue');
+  const texto = 'Un espacio seguro para conocer a tu futuro compañero.';
+  await editor.getByLabel('Descripción', { exact: true }).fill(texto);
+  await archivo.setInputFiles({ name: 'invalida.txt', mimeType: 'text/plain', buffer: Buffer.from('texto') });
+  await expect(archivo).toHaveAccessibleDescription(/Selecciona una foto JPEG o PNG/);
+  await archivo.setInputFiles({ name: 'albergue.png', mimeType: 'image/png', buffer: png });
+  await expect(editor.getByRole('img', { name: 'Foto seleccionada' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('perfil-unificado-escritorio.png'), fullPage: true });
+
+  await botonVista.press('Enter');
+  await expect(page).toHaveURL('/albergue/perfil?vista=publica');
+  const nombre = page.getByRole('heading', { name: initialShelter.nombre, exact: true });
+  await expect(nombre).toBeFocused();
+  await expect(page.getByText(texto, { exact: true })).toBeVisible();
+  const foto = page.getByRole('img', { name: `Foto de ${initialShelter.nombre}` });
+  await expect(foto).toHaveAttribute('src', /^blob:/);
+  await expect(editor).toBeHidden();
+  expect(publicado.descripcion).toBe(initialShelter.descripcion);
+  expect(guardados).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath('perfil-vista-previa.png'), fullPage: true });
+
+  await page.goBack();
+  await expect(botonVista).toBeFocused();
+  await expect(editor.getByLabel('Descripción', { exact: true })).toHaveValue(texto);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(sizes[2]);
+  await botonVista.press('Enter');
+  await expect(page.locator('.shelter-profile__hero')).toHaveCSS('animation-name', 'none');
+  await fits(page);
+  await page.getByRole('button', { name: 'Volver a editar' }).press('Enter');
+  await expect(botonVista).toBeFocused();
+  await fits(page);
+  await page.screenshot({ path: testInfo.outputPath('perfil-unificado-movil.png'), fullPage: true });
+  await editor.getByRole('button', { name: 'Guardar perfil' }).press('Enter');
+  await expect(page.getByText('Información del albergue guardada.')).toBeVisible();
+  expect(guardados).toBe(1);
+  await page.reload();
+  await expect(foto).toHaveAttribute('src', new RegExp('foto-perfil'));
+  await page.goto('/albergues/1');
+  await expect(page.getByText(texto, { exact: true })).toBeVisible();
+  await expect(foto).toHaveAttribute('src', new RegExp('foto-perfil'));
+  await expect(resenas).toBeVisible();
+  await expect(editor).toHaveCount(0);
+});
 
 const publicSidebarCases = [
   ['ALBERGUE', 'Navegación del albergue', 'Mascotas registradas', '/albergue/mascotas'],

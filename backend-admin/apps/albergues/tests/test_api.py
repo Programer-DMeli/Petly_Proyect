@@ -1,6 +1,12 @@
 """Tests de API para Albergues."""
+from io import BytesIO
+from contextlib import closing
+from tempfile import TemporaryDirectory
+
 from django.test import TestCase
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 from rest_framework.test import APIClient
 from rest_framework import status
 from apps.albergues.models import Albergue, Infraestructura
@@ -80,6 +86,58 @@ class AlbergueAPITest(TestCase):
         self.assertEqual(response.data['nombre'], 'Actualizado')
         self.assertEqual(response.data['id'], self.albergue.id)
         self.assertIn('infraestructura', response.data)
+
+    def test_foto_perfil_se_publica_al_guardar_y_se_reemplaza(self):
+        def foto():
+            contenido = BytesIO()
+            Image.new("RGB", (1600, 800), "green").save(contenido, "PNG")
+            return SimpleUploadedFile("foto.png", contenido.getvalue(), content_type="image/png")
+
+        carpeta = self.enterContext(TemporaryDirectory())
+        self.enterContext(self.settings(PRIVATE_FILES_ROOT=carpeta))
+        ruta = f"/api/albergues/{self.albergue.id}/"
+        self._auth(self.other_user)
+        self.assertEqual(self.client.patch(ruta, {"foto_perfil": foto()}, format="multipart").status_code, 404)
+        self._auth(self.user)
+        primera = self.client.patch(ruta, {
+            "foto_perfil": foto(), "descripcion": "Cuidamos mascotas en Lima",
+        }, format="multipart")
+        self.assertEqual(primera.status_code, 200, primera.data)
+        self.albergue.refresh_from_db()
+        anterior = self.albergue.foto_perfil.name
+        with self.captureOnCommitCallbacks(execute=True):
+            segunda = self.client.patch(ruta, {"foto_perfil": foto()}, format="multipart")
+        self.assertEqual(segunda.status_code, 200, segunda.data)
+        self.assertNotEqual(segunda.data["foto_perfil_url"], primera.data["foto_perfil_url"])
+        self.assertFalse(self.albergue.foto_perfil.storage.exists(anterior))
+
+        self._auth(None)
+        perfil = self.client.get(f"{ruta}publico/").data
+        self.assertEqual(perfil["descripcion"], "Cuidamos mascotas en Lima")
+        self.assertNotIn("responsable_email", perfil)
+        url = perfil["foto_perfil_url"]
+        with closing(self.client.get(url)) as imagen:
+            self.assertEqual(imagen.status_code, 200)
+            self.assertEqual(imagen["Content-Type"], "image/jpeg")
+            with Image.open(BytesIO(b"".join(imagen.streaming_content))) as foto_publicada:
+                self.assertEqual(foto_publicada.size, (1400, 700))
+
+        Albergue.objects.filter(pk=self.albergue.pk).update(activo=False)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self._auth(self.user)
+        with closing(self.client.get(url)) as imagen:
+            self.assertEqual(imagen.status_code, 200)
+
+    def test_foto_invalida_no_publica_otros_cambios(self):
+        self._auth(self.user)
+        respuesta = self.client.patch(f"/api/albergues/{self.albergue.id}/", {
+            "foto_perfil": SimpleUploadedFile("foto.png", b"archivo invalido", content_type="image/png"),
+            "descripcion": "No debe guardarse",
+        }, format="multipart")
+        self.assertEqual(respuesta.status_code, 400)
+        self.albergue.refresh_from_db()
+        self.assertEqual(self.albergue.descripcion, "")
+        self.assertFalse(self.albergue.foto_perfil)
 
     def test_no_puede_actualizar_ajeno_retorna_404(self):
         """No puede actualizar albergue de otro usuario (retorna 404 por seguridad)."""

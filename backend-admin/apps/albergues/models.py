@@ -1,6 +1,7 @@
 """Modelos de albergues (US-46)."""
 from django.db import models
 from django.conf import settings
+from .fotos_perfil import AlmacenamientoFotoAlbergue
 
 
 class Albergue(models.Model):
@@ -9,6 +10,7 @@ class Albergue(models.Model):
     nombre = models.CharField("Nombre", max_length=150)
     descripcion = models.TextField("Descripción", blank=True)
     foto_url = models.URLField("URL de la foto", max_length=500, blank=True)
+    foto_perfil = models.ImageField("Foto del perfil", storage=AlmacenamientoFotoAlbergue, blank=True)
     direccion = models.CharField("Dirección", max_length=255)
     telefono = models.CharField("Teléfono", max_length=20, blank=True)
     email = models.EmailField("Email de contacto", blank=True)

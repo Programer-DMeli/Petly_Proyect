@@ -1,21 +1,20 @@
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import Feedback from '../../../../components/Feedback';
 import { django, errorMessage } from '../../../../services/http';
 import type { Profile } from '../../../../services/types';
 import MascotasPanel from './MascotasPanel';
-import DatosAlberguePanel from './DatosAlberguePanel';
-import { getShelterSection } from '../shelterHomeRoute';
+import { getShelterSection, shelterProfilePath } from '../shelterHomeRoute';
 
 export default function PanelAlberguePage() {
-  const [searchParams] = useSearchParams();
-  switch (getShelterSection(searchParams)) {
+  const { search, hash } = useLocation();
+  switch (getShelterSection(search)) {
     case 'perfiles':
       return <PerfilesCompartidos />;
     case 'mascotas':
       return <MascotasPanel />;
     default:
-      return <DatosAlberguePanel />;
+      return <Navigate to={{ pathname: shelterProfilePath, hash }} replace />;
   }
 }
 
