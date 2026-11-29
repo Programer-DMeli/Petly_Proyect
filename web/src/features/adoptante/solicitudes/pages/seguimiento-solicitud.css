@@ -1,0 +1,35 @@
+.request-tracking__header {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.request-tracking__header h1 {
+  margin-block-start: 0;
+}
+
+.request-tracking__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline-end: 10px;
+  border-radius: 10px;
+  color: #166653;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.request-tracking__back svg {
+  flex: none;
+}
+
+.request-tracking__back:hover {
+  background: #e3faf1;
+}
+
+.request-tracking__header .request-tracking__back:focus-visible {
+  outline: 2px solid #166653;
+  outline-offset: 2px;
+  box-shadow: none;
+}

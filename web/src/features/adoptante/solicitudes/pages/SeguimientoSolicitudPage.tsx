@@ -7,6 +7,7 @@ import { avisosConectados, observarAvisos } from '../../../../services/avisosEnV
 import { INTERVALO_AVISOS_MS } from '../../../../services/notificacionesApi';
 import type { SeguimientoSolicitud } from '../../../../services/types';
 import OpinionesAlbergue from '../../../shared/OpinionesAlbergue';
+import './seguimiento-solicitud.css';
 
 const estadoLabel: Record<string, string> = {
   PENDIENTE: 'Pendiente',
@@ -98,8 +99,15 @@ export default function SeguimientoSolicitudPage() {
 
   return (
     <section className="card">
-      <Link to="/adoptante/solicitudes">Volver a Mis solicitudes</Link>
-      <h1>Seguimiento de solicitud</h1>
+      <header className="request-tracking__header">
+        <Link className="request-tracking__back" to="/adoptante/solicitudes" aria-label="Volver a Mis solicitudes">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 12H4m7-7-7 7 7 7" />
+          </svg>
+          Mis solicitudes
+        </Link>
+        <h1>Seguimiento de solicitud</h1>
+      </header>
       {state?.recienEnviada === true && <Feedback success="Solicitud enviada al albergue." />}
       {loading && <p role="status">Cargando el historial de tu solicitud…</p>}
       {error && (

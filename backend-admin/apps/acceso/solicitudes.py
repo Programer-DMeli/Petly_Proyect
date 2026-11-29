@@ -33,6 +33,7 @@ def cambiar_estado_solicitud(solicitud_id, nuevo_estado, usuario, observaciones=
     mascota_id = SolicitudAdopcion.objects.values_list("mascota_id", flat=True).get(pk=solicitud_id)
     mascota = Mascota.objects.select_for_update().get(pk=mascota_id)
     solicitud = SolicitudAdopcion.objects.select_for_update().get(pk=solicitud_id)
+    solicitud.mascota = mascota
     actual = solicitud.estado
 
     if nuevo_estado == SolicitudAdopcion.Estado.CANCELADA and (

@@ -141,7 +141,7 @@ export default function SolicitudesAdoptantePage() {
       <button type="button" className="secondary" disabled={busy} onClick={() => setRefresh(v => v + 1)}><RequestIcon name="refresh" />Actualizar</button>
     </div>
     {busy ? <p role="status">Cargando solicitudes…</p> : visible.length === 0
-      ? <p className="adoption-request">{items.length === 0 ? 'Aún no has enviado solicitudes.' : 'No hay solicitudes con este estado.'}</p>
+      ? !error && <p className="adoption-request">{items.length === 0 ? 'Aún no has enviado solicitudes.' : 'No hay solicitudes con este estado.'}</p>
       : visible.map(item => {
         const pet = item.mascota ? pets[item.mascota] : undefined;
         const name = item.mascota_nombre || pet?.nombre || `Solicitud #${item.id}`;

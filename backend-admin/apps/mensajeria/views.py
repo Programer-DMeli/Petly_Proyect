@@ -142,6 +142,8 @@ class ConversacionViewSet(viewsets.ViewSet):
                 conversation, created = Conversacion.objects.get_or_create(
                     solicitud=solicitud, defaults={"adoptante": adoptante, "albergue": albergue},
                 )
+                # Reuse the loaded request when reopening an existing conversation.
+                conversation.solicitud = solicitud
                 if not is_participant(conversation, request.user):
                     raise PermissionDenied()
             else:

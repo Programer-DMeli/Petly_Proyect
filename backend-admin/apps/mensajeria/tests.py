@@ -1,3 +1,5 @@
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APITestCase
 
 from apps.acceso.models import SolicitudAdopcion, User
@@ -54,7 +56,13 @@ class ChatPorSolicitudTest(APITestCase):
         luna, nube = self.abrir(self.luna), self.abrir(self.nube)
         self.assertEqual((general.status_code, luna.status_code, nube.status_code), (201, 201, 201))
         self.assertEqual(len({general.data["id"], luna.data["id"], nube.data["id"]}), 3)
-        self.assertEqual(self.abrir(self.luna).data["id"], luna.data["id"])
+        with CaptureQueriesContext(connection) as queries:
+            reabierta = self.abrir(self.luna)
+        self.assertEqual(reabierta.status_code, 200)
+        self.assertEqual(reabierta.data["id"], luna.data["id"])
+        self.assertEqual(reabierta.data["mascota"], "Luna")
+        self.assertFalse(any("foto_original_ia" in query["sql"] or "foto_mejorada_ia" in query["sql"]
+                             for query in queries.captured_queries))
         self.assertEqual(self.abrir(self.luna, self.nube.mascota_id).status_code, 400)
         repetida = SolicitudAdopcion.objects.create(
             adoptante=self.adoptante, mascota=self.luna.mascota, albergue=self.refugio,
