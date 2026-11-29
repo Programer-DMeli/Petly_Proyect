@@ -1,4 +1,4 @@
-"""Bandeja del adoptante: solicitudes y nuevas mascotas con criterios coincidentes.
+"""Bandeja del adoptante: solicitudes, mascotas y eventos de adopción.
 
 El evento y la transición se guardan en la misma transacción: no se generan
 avisos duplicados ni se notifican decisiones que hayan sido revertidas.
@@ -23,6 +23,7 @@ from apps.mascotas.models import Mascota
 MENSAJES = {
     "NUEVA_MASCOTA": "Un albergue publicó una mascota disponible para adopción. ¡Conócela!",
     "NUEVA_COINCIDENCIA": "Una nueva mascota coincide con tus criterios guardados. ¡Conócela!",
+    "NUEVO_EVENTO_ADOPCION": "Un albergue publicó un nuevo evento de adopción.",
     "SOLICITUD_CREADA": "El albergue recibió tu solicitud y está pendiente de revisión.",
     "OBSERVADA": "El albergue necesita que revises las observaciones de tu solicitud.",
     "APROBADA": "¡Tu solicitud fue aprobada! Coordina los siguientes pasos con el albergue.",
@@ -45,8 +46,10 @@ MENSAJES = {
 }
 
 TIPOS_AVISO_MASCOTA = (SolicitudEvento.Tipo.NUEVA_MASCOTA, SolicitudEvento.Tipo.NUEVA_COINCIDENCIA)
+TIPOS_AVISO_DIRECTO = (*TIPOS_AVISO_MASCOTA, SolicitudEvento.Tipo.NUEVO_EVENTO_ADOPCION)
 
 MENSAJES_ALBERGUE = {
+    "PUBLICACION_LISTA": "Tu publicación está lista para compartir.",
     "SOLICITUD_CREADA": "Recibiste una nueva solicitud de adopción.",
     "OBSERVADA": "La solicitud quedó observada.",
     "APROBADA": "La solicitud fue aprobada.",
@@ -73,6 +76,8 @@ def campo_lectura(usuario):
 class NotificacionSerializer(serializers.ModelSerializer):
     solicitud_id = serializers.IntegerField(read_only=True)
     seguimiento_id = serializers.IntegerField(read_only=True)
+    evento_adopcion_id = serializers.IntegerField(read_only=True)
+    publicacion_afiche_id = serializers.IntegerField(read_only=True)
     programado_para = serializers.DateTimeField(source="seguimiento.programado_para", read_only=True, default=None)
     fecha_limite = serializers.DateTimeField(source="seguimiento.programado_para", read_only=True, default=None)
     mascota_id = serializers.SerializerMethodField()
@@ -85,23 +90,45 @@ class NotificacionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SolicitudEvento
-        fields = ["id", "solicitud_id", "seguimiento_id", "programado_para", "fecha_limite", "mascota_id", "mascota_nombre", "albergue_nombre",
+        fields = ["id", "solicitud_id", "seguimiento_id", "evento_adopcion_id", "publicacion_afiche_id", "programado_para", "fecha_limite", "mascota_id", "mascota_nombre", "albergue_nombre",
                   "tipo", "titulo", "mensaje", "descripcion", "estado_nuevo", "estado_actual",
                   "ocurrido_en", "leido_en"]
 
     def get_mascota_id(self, evento):
+        if evento.evento_adopcion_id or evento.publicacion_afiche_id:
+            return None
         return evento.mascota_coincidente_id or evento.solicitud.mascota_id
 
     def get_mascota_nombre(self, evento):
+        if evento.evento_adopcion_id or evento.publicacion_afiche_id:
+            return ""
         return (evento.mascota_coincidente or evento.solicitud.mascota).nombre
 
     def get_albergue_nombre(self, evento):
+        if evento.publicacion_afiche_id:
+            return evento.publicacion_afiche.albergue.nombre
+        if evento.evento_adopcion_id:
+            return evento.evento_adopcion.albergue.nombre
         return (evento.mascota_coincidente.albergue if evento.mascota_coincidente_id else evento.solicitud.albergue).nombre
 
     def get_estado_actual(self, evento):
+        if evento.publicacion_afiche_id:
+            return "LISTO"
+        if evento.evento_adopcion_id:
+            actividad = evento.evento_adopcion
+            if actividad.cancelado:
+                return "CANCELADO"
+            ahora = timezone.now()
+            if actividad.fin <= ahora:
+                return "FINALIZADO"
+            return "EN_CURSO" if actividad.inicio <= ahora else "PROGRAMADO"
         return evento.mascota_coincidente.estado if evento.mascota_coincidente_id else evento.solicitud.estado
 
     def get_mensaje(self, evento):
+        if evento.publicacion_afiche_id:
+            return evento.publicacion_afiche.texto_publicacion.get("titulo") or MENSAJES_ALBERGUE[evento.tipo]
+        if evento.evento_adopcion_id:
+            return evento.evento_adopcion.titulo
         usuario = self.context["request"].user
         mensajes = MENSAJES_ALBERGUE if usuario.rol == User.Rol.ALBERGUE else MENSAJES
         return mensajes[evento.tipo]
@@ -184,11 +211,15 @@ class NotificacionViewSet(viewsets.GenericViewSet):
     pagination_class = NotificacionPagination
 
     def get_queryset(self):
-        qs = SolicitudEvento.objects.select_related("solicitud__mascota", "solicitud__albergue", "mascota_coincidente__albergue", "seguimiento")
+        qs = SolicitudEvento.objects.select_related(
+            "solicitud__mascota", "solicitud__albergue", "mascota_coincidente__albergue",
+            "seguimiento", "evento_adopcion__albergue", "publicacion_afiche__albergue",
+        )
         usuario = self.request.user
         if usuario.rol == User.Rol.ALBERGUE:
             return qs.filter(
-                solicitud__albergue__usuario=usuario, tipo__in=MENSAJES_ALBERGUE,
+                Q(solicitud__albergue__usuario=usuario) | Q(publicacion_afiche__albergue__usuario=usuario),
+                tipo__in=MENSAJES_ALBERGUE,
             ).order_by("-ocurrido_en", "-id")
         if usuario.rol != User.Rol.ADOPTANTE:
             return qs.none()
@@ -210,7 +241,8 @@ class NotificacionViewSet(viewsets.GenericViewSet):
         return qs.filter(
             ~Q(tipo=SolicitudEvento.Tipo.RECORDATORIO_REPORTE) | ventana_tres_dias,
             ~Q(tipo=SolicitudEvento.Tipo.REPORTE_1_DIA) | ventana_un_dia,
-            Q(solicitud__adoptante=self.request.user) | Q(destinatario=self.request.user, tipo__in=TIPOS_AVISO_MASCOTA),
+            Q(solicitud__adoptante=usuario) | Q(destinatario=usuario, tipo__in=TIPOS_AVISO_DIRECTO),
+            Q(evento_adopcion__isnull=True) | Q(evento_adopcion__albergue__activo=True),
             visible_adoptante=True,
             tipo__in=MENSAJES,
         ).order_by("-ocurrido_en", "-id")

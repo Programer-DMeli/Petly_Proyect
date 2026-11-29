@@ -317,21 +317,26 @@ Cada `EntregaExterna` registra canal, huella del destino, intentos y resultado. 
 
 Para aceptar la integración, prueba dos cuentas con preferencias distintas, registra sus dispositivos y genera transiciones nuevas. Verifica email, push, WhatsApp y el caso sin canales habilitados. Luego habilita email y push para la cuenta de prueba, envía Android a segundo plano, verifica recepción y abre el enlace autenticado. Confirma que la segunda cuenta no reciba el evento ni pueda acceder a él.
 
-## Afiches de adopción con IA
+## Mis publicaciones
 
-Aplica las migraciones `mascotas.0007` y `mascotas.0008`. Configura `AFICHE_WORKER_TOKEN` con el mismo secreto en Django y en el entorno del trabajador. Con Django sirviendo las fotos de mascotas y Codex CLI conectado, ejecuta `node trabajador.js` desde la raíz del repositorio; comprueba previamente la sesión con `codex login status`. El trabajador requiere Node 22 o posterior y Python con Pillow. Por defecto usa el Python del entorno Django; `AFICHE_PYTHON` permite elegir otro. `scripts/servicios-locales.py` inicia el worker cuando encuentra `AFICHE_WORKER_TOKEN` y registra actividad en `afiches.log`.
+Desde **Generar afiche con IA** en la ficha de una mascota se abre el encargo en **Mis publicaciones**. El albergue puede volver al encargo, editar y copiar el texto de redes y descargar el PNG final de 1080 × 1350. Al publicar un evento, Petly encola su afiche y enlaza el mismo archivo en la agenda y en el panel. Si cambian sus datos, el afiche se marca como desactualizado y deja de mostrarse públicamente hasta que se genere una versión actual. El asistente de marketing conserva las ideas sugeridas hasta que el albergue aprueba y programa una.
 
-`AFICHE_DJANGO_URL` usa por defecto `http://127.0.0.1:8000`. `AFICHE_CODEX_TIMEOUT_MS` tiene valor predeterminado `180000` y `AFICHE_RESERVA_SEGUNDOS`, `600`. El worker consulta cada cinco segundos cuando está libre. Un fallo temporal admite reintento dentro de la reserva. Si el proceso se interrumpe, el pedido vuelve a estar disponible tras el vencimiento y puede reservarse hasta tres veces. Los registros JSON de cola, generación y entrega incluyen el identificador y duración por fase.
+Aplica las migraciones de Django con `manage.py migrate`. Configura `GEMINI_API_KEY`, `GEMINI_MODEL` y `AFICHE_WORKER_TOKEN` en Django. El trabajador usa el mismo token y ejecuta Codex desde su propia sesión. Comprueba `codex login status` con la cuenta que ejecutará el proceso. Para el render usa Node 22 o posterior, el Python de Django con Pillow y las fuentes DejaVu Sans regular y negrita. Desde la raíz, ejecuta `node trabajador.js` con el entorno configurado o usa `scripts/servicios-locales.py`, que arranca el trabajador y registra su actividad en `afiches.log`.
 
-| Operación | Ruta | Respuesta |
-|---|---|---|
-| Crear pedido | `POST /api/mascotas/{mascota_id}/afiches/` | `201` con pedido nuevo o `200` con el pedido activo para esa foto. |
-| Consultar pedido | `GET /api/mascotas/afiches/{pedido_id}/` | Estado, errores y URL del fondo al terminar. |
-| Descargar fondo | `GET /api/mascotas/afiches/{pedido_id}/fondo/` | PNG privado del pedido completado. |
-| Tomar pedido interno | `POST /api/mascotas/interno/afiches/tomar/` | Pedido con `foto_url`, `foto_version` y `reserva`, o `204` sin trabajo. |
-| Entregar resultado interno | `POST /api/mascotas/interno/afiches/{pedido_id}/entregar/` | Estado actualizado o `409` si venció/cambió la reserva. |
+`AFICHE_DJANGO_URL` usa `http://127.0.0.1:8000` por defecto. `AFICHE_PYTHON` permite indicar otro intérprete. `AFICHE_CODEX_TIMEOUT_MS` vale 180000 y `AFICHE_RESERVA_SEGUNDOS`, 600. El trabajador toma encargos cada cinco segundos. Una reserva vencida se puede recuperar hasta tres veces. Los registros indican el encargo, los intentos, la duración y el código de error.
 
-Las operaciones del albergue usan su Bearer JWT. Django verifica foto, nombre y contacto público y guarda los datos validados con el pedido. Las operaciones internas requieren `X-Afiche-Worker-Token`. En la entrega el worker envía `reserva`, `estado` y, para un resultado exitoso, el archivo `fondo` como multipart. Si falla, incluye `error_codigo` y marca `reintentar=false` cuando agota su reintento local. Django almacena el fondo bajo `PRIVATE_FILES_ROOT`; el navegador genera el PNG final de 1080 × 1350 con Canvas. Al recargar, el flujo retoma el pedido tras iniciar sesión de nuevo.
+Para programar un post, indica cuándo lo necesitas listo en hora de Lima. Petly reserva un margen de dos a quince minutos con base en las últimas entregas. Guarda la hora prevista, el primer inicio, los intentos y la hora real de entrega. Al guardar el PNG en `PRIVATE_FILES_ROOT`, crea un único aviso para el albergue con un enlace al resultado.
+
+| Operación | Ruta |
+|---|---|
+| Publicación de mascota | `POST /api/mascotas/publicaciones/` con `mascota` y, opcionalmente, `necesario_para`. |
+| Lista, detalle y texto editable | `GET /api/mascotas/publicaciones/?preparados=1` y `GET/PATCH /api/mascotas/afiches/{pedido_id}/`. |
+| Programar o regenerar | `PATCH /api/mascotas/afiches/{pedido_id}/programar/` o `POST /api/mascotas/afiches/{pedido_id}/regenerar/`. |
+| Descargar el PNG | `GET /api/mascotas/afiches/{pedido_id}/png/`. |
+| Proponer y aprobar campañas | `POST /api/mascotas/publicaciones/ideas/` y `POST /api/mascotas/publicaciones/ideas/{id}/aprobar/`. |
+| Tomar, redactar y entregar | `POST` a `/api/mascotas/interno/afiches/tomar/`, `/{id}/texto/` y `/{id}/entregar/`, bajo el mismo prefijo interno `/api/mascotas/interno/afiches`. |
+
+Las operaciones del albergue requieren su Bearer JWT. Las operaciones internas requieren `X-Afiche-Worker-Token` y, para texto y entrega, la reserva vigente. La entrega multipart incluye `fondo` con el PNG final y `texto_publicacion` como JSON. Los encargos antiguos de afiches conservan el endpoint `/fondo/` y su composición anterior.
 
 ## Almacenamiento de archivos y fotos del catálogo
 

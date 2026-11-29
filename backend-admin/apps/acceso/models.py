@@ -559,11 +559,13 @@ class VacunaProgramada(models.Model):
 
 
 class SolicitudEvento(models.Model):
-    """Evento de solicitud o aviso de una nueva mascota."""
+    """Evento de solicitud o aviso del catálogo de adopción."""
 
     class Tipo(models.TextChoices):
         NUEVA_MASCOTA = "NUEVA_MASCOTA", "Nueva mascota disponible"
         NUEVA_COINCIDENCIA = "NUEVA_COINCIDENCIA", "Nueva mascota para ti"
+        NUEVO_EVENTO_ADOPCION = "NUEVO_EVENTO_ADOPCION", "Nuevo evento de adopción"
+        PUBLICACION_LISTA = "PUBLICACION_LISTA", "Publicación lista"
         REGISTRO_HISTORICO = "REGISTRO_HISTORICO", "Registro histórico"
         SOLICITUD_CREADA = "SOLICITUD_CREADA", "Solicitud creada"
         OBSERVADA = "OBSERVADA", "Solicitud observada"
@@ -598,6 +600,14 @@ class SolicitudEvento(models.Model):
     )
     destinatario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="avisos_mascotas")
     mascota_coincidente = models.ForeignKey("mascotas.Mascota", on_delete=models.CASCADE, null=True, blank=True, related_name="avisos_coincidencia")
+    evento_adopcion = models.ForeignKey(
+        "albergues.EventoAdopcion", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="avisos",
+    )
+    publicacion_afiche = models.OneToOneField(
+        "mascotas.PedidoAfiche", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="aviso_lista",
+    )
     tipo = models.CharField(max_length=24, choices=Tipo.choices, db_index=True)
     estado_anterior = models.CharField(max_length=15, blank=True)
     estado_nuevo = models.CharField(max_length=15, blank=True)
@@ -617,6 +627,7 @@ class SolicitudEvento(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["destinatario", "mascota_coincidente"], name="aviso_unico_adoptante_mascota"),
+            models.UniqueConstraint(fields=["destinatario", "evento_adopcion"], name="aviso_unico_adoptante_evento"),
             models.UniqueConstraint(fields=["seguimiento", "tipo"], name="aviso_unico_tipo_seguimiento"),
         ]
         verbose_name = "Evento de solicitud"

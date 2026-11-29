@@ -8,9 +8,16 @@ const { join } = require('node:path');
 const { setTimeout: esperar } = require('node:timers/promises');
 
 const PROMPT = 'Usa la herramienta integrada de generación de imágenes. Crea un fondo vertical 4:5 para un afiche de adopción, inspirado en los colores de la foto. Deja espacio arriba, en el centro y abajo para colocar la foto original y el texto. Genera solo el fondo sin texto, marcos ni animales. Guarda un PNG válido de proporción exacta 4:5 como fondo.png en esta carpeta. Si no puedes generar la imagen con la herramienta integrada, informa el error sin crear un sustituto.';
+const PROMPT_EVENTO = 'Usa la herramienta integrada de generación de imágenes. Crea arte vertical 4:5 para un encuentro comunitario de adopción de perros y gatos. Ilustración editorial cálida con formas orgánicas color menta, durazno y verde bosque, perros y gatos ilustrados juntos en la zona central. Sin texto, letras, logotipos ni marcos. Guarda un PNG válido de proporción exacta 4:5 como fondo.png en esta carpeta. Si la herramienta integrada no está disponible, informa el error.';
+const ESCENAS_CAMPANA = {
+  EDUCATIVA: 'Mascotas curiosas rodeadas de objetos cotidianos de cuidado y formas de papel recortado.',
+  MOTIVADORA: 'Un perro y un gato descansando en casa cerca de una ventana con luz cálida.',
+  ADOPCION: 'Un perro y un gato ilustrados en el jardín luminoso de un refugio, con espacio entre ambos.',
+};
 const BASE = (process.env.AFICHE_DJANGO_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 const TOKEN = process.env.AFICHE_WORKER_TOKEN;
 const PYTHON = process.env.AFICHE_PYTHON || join(__dirname, 'backend-admin', '.venv', 'bin', 'python');
+const COMPOSITOR = join(__dirname, 'backend-admin', 'apps', 'mascotas', 'componer_publicacion.py');
 const PLAZO_MS = Number(process.env.AFICHE_CODEX_TIMEOUT_MS || 180_000);
 const PARADA = new AbortController();
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -83,7 +90,9 @@ async function api(ruta, datos, plazo = 15_000) {
     redirect: 'error', signal: AbortSignal.any([PARADA.signal, AbortSignal.timeout(plazo)]),
   });
   if (!respuesta.ok) {
-    const error = new Fallo('ENTREGA', respuesta.status >= 500);
+    const cuerpo = ruta.endsWith('/texto/') ? await respuesta.json().catch(() => ({})) : {};
+    const codigo = cuerpo.codigo || (ruta.endsWith('/texto/') ? 'TEXTO_NO_DISPONIBLE' : 'ENTREGA');
+    const error = new Fallo(codigo, respuesta.status >= 500 && codigo !== 'TEXTO_NO_CONFIGURADO');
     error.estadoHttp = respuesta.status;
     throw error;
   }
@@ -135,29 +144,34 @@ function tiempoRestante(pedido) {
 }
 
 async function generar(pedido, carpeta) {
+  const tipo = pedido.tipo ?? 'MASCOTA';
+  const categoria = pedido.datos_afiche?.campana?.categoria;
+  const escena = Object.hasOwn(ESCENAS_CAMPANA, categoria) ? ESCENAS_CAMPANA[categoria] : ESCENAS_CAMPANA.ADOPCION;
+  const prompt = tipo === 'CAMPANA' ? (
+    'Usa la herramienta integrada de generación de imágenes para una ilustración editorial vertical 4:5. ' +
+    escena + ' Colores verde menta, melocotón y crema. Coloca los sujetos en la zona central. ' +
+    'Sin texto, logotipos ni marcos. Guarda un PNG válido de proporción exacta 4:5 como fondo.png. ' +
+    'Si la herramienta no está disponible, informa el error.'
+  ) : tipo === 'EVENTO' ? PROMPT_EVENTO : PROMPT;
   let foto;
   for (let intento = 1; intento <= 2; intento++) {
     const inicio = performance.now();
     try {
       const plazo = Math.min(PLAZO_MS, tiempoRestante(pedido) - 5_000);
       if (plazo <= 0) throw new Fallo('PLAZO');
-      foto ??= await descargarFoto(pedido, carpeta);
+      if (tipo === 'MASCOTA') foto ??= await descargarFoto(pedido, carpeta);
       await rm(join(carpeta, 'fondo.png'), { force: true });
       const plazoCodex = Math.min(plazo, tiempoRestante(pedido) - 5_000);
       if (plazoCodex <= 0) throw new Fallo('PLAZO');
       registrar('generacion_iniciada', { pedido: pedido.id, intento });
       const { code, salida } = await ejecutar('codex', [
-        'exec', '--skip-git-repo-check', '--sandbox', 'workspace-write', '-i', foto, '--', PROMPT,
+        '--ask-for-approval', 'never', 'exec', '--skip-git-repo-check',
+        '--sandbox', 'workspace-write', ...(foto ? ['-i', foto] : []), '--', prompt,
       ], carpeta, plazoCodex);
       if (code !== 0) throw detectarFalloCodex(salida) ?? new Fallo('GENERACION', true);
-      let fondo;
-      try {
-        fondo = await validarFondo(carpeta, 10_000);
-      } catch (error) {
-        throw detectarFalloCodex(salida) ?? error;
-      }
+      const fondo = await validarFondo(carpeta, 10_000);
       registrar('generacion', { pedido: pedido.id, intento, ms: Math.round(performance.now() - inicio), estado: 'OK' });
-      return fondo;
+      return { fondo, foto };
     } catch (error) {
       if (PARADA.signal.aborted) throw error;
       const fallo = error instanceof Fallo ? error : new Fallo('GENERACION');
@@ -166,6 +180,34 @@ async function generar(pedido, carpeta) {
       await esperar(1000, undefined, { signal: PARADA.signal });
     }
   }
+}
+
+async function generarTexto(pedido) {
+  const restante = tiempoRestante(pedido) - 5_000;
+  if (restante <= 0) throw new Fallo('PLAZO', true);
+  const respuesta = await api(`/api/mascotas/interno/afiches/${pedido.id}/texto/`, {
+    reserva: pedido.reserva,
+  }, Math.min(65_000, restante));
+  const limites = { titulo: 75, texto_redes: 1000, llamada_accion: 70 };
+  const pares = Object.entries(limites).map(([campo, limite]) => {
+    const valor = respuesta?.[campo];
+    if (typeof valor !== 'string' || !valor.trim() || [...valor.trim()].length > limite) {
+      throw new Fallo('TEXTO_INVALIDO', true);
+    }
+    return [campo, valor.trim()];
+  });
+  return Object.fromEntries(pares);
+}
+
+async function componer(pedido, carpeta, foto, texto) {
+  await writeFile(join(carpeta, 'publicacion.json'), JSON.stringify({
+    ficha: pedido.datos_afiche, texto, tipo: pedido.tipo,
+  }), { mode: 0o600 });
+  const { code } = await ejecutar(PYTHON, [COMPOSITOR, foto ?? ''], carpeta, 15_000);
+  if (code !== 0) throw new Fallo('COMPOSICION');
+  const imagen = await readFile(join(carpeta, 'publicacion.png'));
+  if (imagen.length > MAX_BYTES) throw new Fallo('PNG_INVALIDO');
+  return imagen;
 }
 
 async function entregar(ruta, datos, pedido) {
@@ -194,22 +236,29 @@ async function procesar(pedido) {
   const carpeta = await mkdtemp(join(tmpdir(), 'petly-afiche-'));
   const ruta = `/api/mascotas/interno/afiches/${pedido.id}/entregar/`;
   try {
-    let fondo;
+    let imagen;
+    let texto;
     let fallo;
     try {
-      fondo = await generar(pedido, carpeta);
+      if (pedido.publicacion) texto = await generarTexto(pedido);
+      const { fondo, foto } = await generar(pedido, carpeta);
+      imagen = pedido.publicacion ? await componer(pedido, carpeta, foto, texto) : fondo;
     } catch (error) {
       if (PARADA.signal.aborted) throw error;
-      fallo = error;
+      fallo = error instanceof Fallo ? error : new Fallo('GENERACION', true);
     }
     const inicio = performance.now();
     const datos = new FormData();
     datos.set('reserva', pedido.reserva);
-    datos.set('estado', fondo ? 'COMPLETADO' : 'FALLIDO');
-    if (fondo) datos.set('fondo', new Blob([fondo], { type: 'image/png' }), 'fondo.png');
+    datos.set('estado', imagen ? 'COMPLETADO' : 'FALLIDO');
+    if (imagen) {
+      const nombre = pedido.publicacion ? 'publicacion.png' : 'fondo.png';
+      datos.set('fondo', new Blob([imagen], { type: 'image/png' }), nombre);
+      if (texto) datos.set('texto_publicacion', JSON.stringify(texto));
+    }
     else {
       datos.set('error_codigo', fallo.codigo);
-      datos.set('reintentar', 'false');
+      datos.set('reintentar', String(Boolean(pedido.publicacion && fallo.temporal)));
     }
     try {
       const resultado = await entregar(ruta, datos, pedido);

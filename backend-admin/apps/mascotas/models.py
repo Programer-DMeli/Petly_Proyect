@@ -184,18 +184,43 @@ class CertificadoVeterinario(models.Model):
         ]
 
 
+class IdeaPublicacion(models.Model):
+    class Categoria(models.TextChoices):
+        EDUCATIVA = "EDUCATIVA", "Educativa"
+        MOTIVADORA = "MOTIVADORA", "Motivadora"
+        ADOPCION = "ADOPCION", "Adopción"
+
+    albergue = models.ForeignKey(Albergue, on_delete=models.CASCADE, related_name="ideas_publicacion")
+    categoria = models.CharField(max_length=10, choices=Categoria.choices)
+    titulo = models.CharField(max_length=75)
+    texto_redes = models.TextField(max_length=1000)
+    llamada_accion = models.CharField(max_length=70)
+    necesario_para = models.DateTimeField()
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+
 class PedidoAfiche(models.Model):
+    class Tipo(models.TextChoices):
+        MASCOTA = "MASCOTA", "Mascota"
+        EVENTO = "EVENTO", "Evento"
+        CAMPANA = "CAMPANA", "Campaña"
+
     class Estado(models.TextChoices):
         PENDIENTE = "PENDIENTE", "Pendiente"
         RESERVADO = "RESERVADO", "Reservado"
         COMPLETADO = "COMPLETADO", "Completado"
         FALLIDO = "FALLIDO", "Fallido"
 
-    mascota = models.ForeignKey(Mascota, on_delete=models.CASCADE, related_name="pedidos_afiche")
+    mascota = models.ForeignKey(Mascota, on_delete=models.CASCADE, related_name="pedidos_afiche", null=True, blank=True)
+    evento = models.ForeignKey("albergues.EventoAdopcion", on_delete=models.CASCADE, related_name="pedidos_afiche", null=True, blank=True)
+    idea = models.ForeignKey(IdeaPublicacion, on_delete=models.CASCADE, related_name="pedidos_afiche", null=True, blank=True)
+    tipo = models.CharField(max_length=10, choices=Tipo.choices, default=Tipo.MASCOTA)
     albergue = models.ForeignKey(Albergue, on_delete=models.CASCADE, related_name="pedidos_afiche")
-    foto_ruta = models.CharField(max_length=100)
-    foto_version = models.CharField(max_length=64)
+    foto_ruta = models.CharField(max_length=100, blank=True)
+    foto_version = models.CharField(max_length=64, blank=True)
     datos_afiche = models.JSONField(default=dict)
+    publicacion = models.BooleanField(default=False)
+    texto_publicacion = models.JSONField(default=dict, blank=True)
     estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PENDIENTE)
     intentos = models.PositiveIntegerField(default=0)
     reserva = models.UUIDField(null=True, blank=True, editable=False)
@@ -203,6 +228,10 @@ class PedidoAfiche(models.Model):
     ruta_resultado = models.CharField(max_length=255, blank=True)
     error_codigo = models.CharField(max_length=32, blank=True)
     creado_en = models.DateTimeField(auto_now_add=True)
+    completado_en = models.DateTimeField(null=True, blank=True)
+    necesario_para = models.DateTimeField(null=True, blank=True)
+    generar_desde = models.DateTimeField(null=True, blank=True)
+    generacion_iniciada_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         indexes = [

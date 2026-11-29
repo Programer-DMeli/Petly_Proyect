@@ -1,8 +1,10 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from io import BytesIO
 from tempfile import TemporaryDirectory
 from threading import Barrier
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
@@ -14,6 +16,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 
+from apps.acceso.models import SolicitudEvento
 from apps.albergues.models import Albergue
 from apps.mascotas.afiches import MAX_INTENTOS
 from apps.mascotas.models import Mascota, PedidoAfiche
@@ -69,6 +72,124 @@ class DatosAfiche:
 
 
 class PedidoAficheTest(DatosAfiche, TestCase):
+    def test_programacion_recupera_reserva_y_emite_un_aviso(self):
+        ahora = timezone.now()
+        plazo = ahora + timedelta(minutes=10)
+        creado = self.cliente.post(self.crear_url, {
+            "publicacion": True, "necesario_para": plazo.isoformat(),
+        }, format="json")
+        self.assertEqual(creado.status_code, 201)
+        pedido = PedidoAfiche.objects.get(pk=creado.data["id"])
+        self.assertEqual(pedido.necesario_para, plazo)
+        self.assertEqual(plazo - pedido.generar_desde, timedelta(seconds=120))
+        trabajador = APIClient()
+        self.assertEqual(trabajador.post(self.tomar_url, **TOKEN_TRABAJADOR).status_code, 204)
+
+        contacto = reverse("afiche-programar", args=[pedido.pk])
+        cambio = self.cliente.patch(contacto, {
+            "necesario_para": (ahora + timedelta(minutes=8)).isoformat(),
+        }, format="json")
+        self.assertEqual(cambio.status_code, 200)
+        pedido.refresh_from_db()
+        inicio = pedido.generar_desde + timedelta(seconds=1)
+        with patch("apps.mascotas.afiches.timezone.now", return_value=inicio):
+            primer_intento = trabajador.post(self.tomar_url, **TOKEN_TRABAJADOR).data
+        self.assertEqual(primer_intento["intentos"], 1)
+        self.assertEqual(self.cliente.patch(contacto, {"necesario_para": None}, format="json").status_code, 409)
+        PedidoAfiche.objects.filter(pk=pedido.pk).update(reserva_vence_en=pedido.generar_desde)
+        tarde = pedido.necesario_para + timedelta(seconds=5)
+        with patch("apps.mascotas.afiches.timezone.now", return_value=tarde):
+            recuperado = trabajador.post(self.tomar_url, **TOKEN_TRABAJADOR).data
+            self.assertEqual(recuperado["intentos"], 2)
+            self.assertEqual(recuperado["generacion_iniciada_en"], primer_intento["generacion_iniciada_en"])
+            self.assertTrue(recuperado["atrasada"])
+            png = BytesIO()
+            Image.new("RGB", (1080, 1350), "white").save(png, "PNG")
+            texto = json.dumps({"titulo": "Lazy", "texto_redes": "Conoce a Lazy.", "llamada_accion": "Escríbenos"})
+            entrega = self.entregar(recuperado, Estado.COMPLETADO, png.getvalue(), texto_publicacion=texto)
+            self.assertEqual(entrega.status_code, 200)
+            self.assertTrue(entrega.data["atrasada"])
+            self.assertEqual(
+                self.entregar(recuperado, Estado.COMPLETADO, png.getvalue(), texto_publicacion=texto).status_code,
+                409,
+            )
+        self.assertEqual(SolicitudEvento.objects.filter(publicacion_afiche=pedido).count(), 1)
+        bandeja = self.cliente.get("/api/acceso/notificaciones/").data
+        aviso, = bandeja["results"]
+        self.assertEqual(aviso["publicacion_afiche_id"], pedido.pk)
+        self.assertEqual(aviso["tipo"], "PUBLICACION_LISTA")
+        self.assertEqual(self.cliente.post(f"/api/acceso/notificaciones/{aviso['id']}/leer/").status_code, 200)
+        otro = get_user_model().objects.create_user(username="otro-aviso-publicacion", rol="ALBERGUE")
+        self.assertEqual(self.cliente_albergue(otro).get("/api/acceso/notificaciones/").data["results"], [])
+
+    def test_idea_de_marketing_se_aprueba_una_vez_y_conserva_la_edicion(self):
+        futuro = (timezone.now() + timedelta(days=2)).isoformat()
+        borrador = {
+            "titulo": "Antes de adoptar un gato", "texto_redes": "Prepara un espacio tranquilo.",
+            "llamada_accion": "Conoce más en Petly", "necesario_para": futuro,
+        }
+        with patch("apps.mascotas.gemini.generar", return_value=borrador) as gemini:
+            propuesta = self.cliente.post(reverse("publicaciones-ideas"), {
+                "categoria": "EDUCATIVA", "tema": "Tres cosas que debes saber antes de adoptar un gato",
+            }, format="json")
+        self.assertEqual(propuesta.status_code, 201)
+        self.assertIn("Tres cosas que debes saber", gemini.call_args.args[1])
+        url = reverse("publicaciones-aprobar-idea", args=[propuesta.data["id"]])
+        cambios = {**borrador, "titulo": "Tres pasos para recibir a tu gato"}
+        otro = get_user_model().objects.create_user(username="otro-marketing", rol="ALBERGUE")
+        self.assertEqual(self.cliente_albergue(otro).post(url, cambios, format="json").status_code, 404)
+        aprobado = self.cliente.post(url, cambios, format="json")
+        self.assertEqual(aprobado.status_code, 201)
+        self.assertEqual(aprobado.data["tipo"], "CAMPANA")
+        self.assertEqual(aprobado.data["texto_publicacion"]["titulo"], cambios["titulo"])
+        self.assertEqual(self.cliente.post(url, cambios, format="json").data["id"], aprobado.data["id"])
+        self.assertEqual(self.cliente.get(reverse("publicaciones-ideas")).data["results"], [])
+
+    def test_publicacion_conserva_ficha_png_y_texto_editable(self):
+        url = reverse("publicaciones")
+        creado = self.cliente.post(url, {"mascota": self.mascota.pk}, format="json")
+        repetido = self.cliente.post(url, {"mascota": self.mascota.pk}, format="json")
+        self.assertEqual(creado.status_code, 201)
+        self.assertEqual(repetido.data["id"], creado.data["id"])
+        self.mascota.nombre = "Nombre actualizado"
+        self.mascota.save(update_fields=["nombre"])
+        trabajador = APIClient()
+        tomado = trabajador.post(self.tomar_url, **TOKEN_TRABAJADOR).data
+        self.assertEqual(tomado["datos_afiche"]["mascota"]["nombre"], "Lazy")
+        texto = {"titulo": "Conoce a Lazy", "texto_redes": "Ven a conocer a Lazy.", "llamada_accion": "Escríbenos"}
+        with patch("apps.mascotas.gemini.generar", return_value=texto) as proveedor:
+            borrador = trabajador.post(
+                reverse("afiche-texto", args=[tomado["id"]]),
+                {"reserva": tomado["reserva"]}, format="json", **TOKEN_TRABAJADOR,
+            )
+        self.assertEqual(borrador.data, texto)
+        self.assertIn('"nombre": "Lazy"', proveedor.call_args.args[1])
+
+        png = BytesIO()
+        Image.new("RGB", (1080, 1350), "white").save(png, "PNG")
+        self.assertEqual(self.entregar(tomado, Estado.COMPLETADO).status_code, 400)
+        terminado = self.entregar(
+            tomado, Estado.COMPLETADO, png.getvalue(),
+            texto_publicacion=json.dumps(texto),
+        )
+        self.assertEqual(terminado.status_code, 200)
+        self.assertIsNone(terminado.data["fondo_url"])
+        self.assertIsNotNone(terminado.data["completado_en"])
+        consulta = reverse("afiche-consultar", args=[tomado["id"]])
+        self.assertEqual(self.cliente.get(consulta).data["texto_publicacion"], texto)
+        editado = self.cliente.patch(consulta, {"texto_redes": "Texto ajustado."}, format="json")
+        self.assertEqual(editado.data["texto_publicacion"]["texto_redes"], "Texto ajustado.")
+        imagen = self.cliente.get(editado.data["png_url"])
+        self.assertEqual(b"".join(imagen.streaming_content), png.getvalue())
+        preparados = self.cliente.get(reverse("publicaciones"), {"preparados": "1"})
+        self.assertEqual([item["id"] for item in preparados.data["results"]], [tomado["id"]])
+        regenerar = reverse("afiche-regenerar", args=[tomado["id"]])
+        nuevo = self.cliente.post(regenerar)
+        self.assertEqual(nuevo.status_code, 201)
+        self.assertNotEqual(nuevo.data["id"], tomado["id"])
+        self.assertEqual(self.cliente.post(regenerar).data["id"], nuevo.data["id"])
+        self.assertEqual(self.cliente.get(consulta).data["texto_publicacion"]["texto_redes"], "Texto ajustado.")
+
     def test_deduplica_por_contenido_y_admite_otra_foto(self):
         primero = self.cliente.post(self.crear_url)
         self.assertEqual(primero.status_code, 201)
@@ -197,7 +318,9 @@ class PedidoAficheConcurrenteTest(DatosAfiche, TransactionTestCase):
             return [futuro.result(timeout=15) for futuro in futuros]
 
     def test_dos_clics_crean_un_pedido(self):
-        respuestas = self.en_paralelo(lambda: self.cliente_albergue(self.usuario).post(self.crear_url))
+        respuestas = self.en_paralelo(lambda: self.cliente_albergue(self.usuario).post(
+            self.crear_url, {"publicacion": True}, format="json",
+        ))
         self.assertEqual(sorted(codigo for codigo, _ in respuestas), [200, 201])
         self.assertEqual(respuestas[0][1]["id"], respuestas[1][1]["id"])
         self.assertEqual(PedidoAfiche.objects.count(), 1)

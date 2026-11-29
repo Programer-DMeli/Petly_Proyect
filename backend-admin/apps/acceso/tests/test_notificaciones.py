@@ -1,4 +1,6 @@
-from django.db import transaction
+from unittest.mock import patch
+
+from django.db import connection, transaction
 from rest_framework.test import APITestCase
 
 from apps.acceso.models import SolicitudAdopcion, SolicitudEvento, User
@@ -156,7 +158,9 @@ class NotificacionesTest(APITestCase):
             self.assertEqual(json.loads(trama.split("data: ", 1)[1]), {"solicitudes": [self.solicitud.pk]})
             self.assertNotIn("Falta información", trama)
         finally:
-            response.close()
+            # El cierre manual emite request_finished dentro de la transacción de APITestCase.
+            with patch.object(connection, "close_if_unusable_or_obsolete"):
+                response.close()
 
         self.client.force_authenticate(self.staff, token={"exp": time.time() + 10})
         self.assertEqual(self.client.get(self.url + "eventos/").status_code, 403)
