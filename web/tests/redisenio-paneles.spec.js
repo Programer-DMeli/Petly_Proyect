@@ -307,7 +307,7 @@ const adminDestinations = [
   ['Analítica de adopciones', '/administracion/analitica/adopciones', 'Análisis de adopciones'],
   ['Revisión de identidad', '/administracion/verificaciones-kyc', 'Revisión de identidad'],
   ['Revisión de historias', '/administracion/casos-exito', 'Revisión de historias'],
-  ['Configurar pesos de compatibilidad', '/administracion/compatibilidad', 'Pesos de compatibilidad'],
+  ['Configurar pesos de compatibilidad', '/administracion/compatibilidad', 'Configurar pesos de compatibilidad'],
   ['Configuración global', '/administracion/configuracion-global', 'Configuración global'],
 ];
 const adopterNav = page => page.getByRole('navigation', { name: 'Navegación del adoptante', includeHidden: true });

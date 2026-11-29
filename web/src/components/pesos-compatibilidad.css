@@ -1,0 +1,159 @@
+.admin-weights {
+  --weights-ink: #103641;
+  --weights-green: #075b43;
+  --weights-mint: #d8f5e9;
+  --weights-line: #d9ece3;
+}
+.workspace .admin-weights .admin-section-header h1 {
+  font-size: clamp(1.6rem, 2.85vw, 2.45rem);
+}
+.admin-weights__form { display: grid; gap: 1rem; min-width: 0; }
+.workspace .admin-weights .admin-weights__panel {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(.8rem, 2vw, 1.25rem);
+  border-color: var(--weights-line);
+  border-radius: 1.25rem;
+}
+.admin-weights__panel-heading,
+.admin-weights__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+}
+.admin-weights__panel-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin: 0;
+  color: var(--weights-ink);
+  font-size: clamp(1.12rem, 2vw, 1.4rem);
+  line-height: 1.2;
+}
+.admin-weights__hint {
+  margin: 0;
+  padding: .35rem .75rem;
+  border-radius: .75rem;
+  background: var(--weights-mint);
+  color: var(--weights-green);
+  font-size: .85rem;
+  font-weight: 750;
+}
+.admin-weights__criteria {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.admin-weights__criterion {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) 6.25rem minmax(4rem, 1fr);
+  align-items: center;
+  gap: .65rem clamp(.7rem, 2vw, 1.3rem);
+  min-width: 0;
+  padding: .7rem .35rem;
+  border-top: 1px solid var(--weights-line);
+}
+.admin-weights__criterion-copy {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+.admin-weights__criterion-copy label {
+  margin: 0;
+  color: var(--weights-ink);
+  font-size: 1rem;
+  font-weight: 800;
+}
+.admin-weights__criterion-copy p {
+  margin: .12rem 0 0;
+  color: var(--petly-text-secondary);
+  font-size: .86rem;
+  line-height: 1.35;
+}
+.admin-weights__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--weights-mint);
+  color: var(--weights-green);
+}
+.admin-weights__icon svg { width: 57%; height: 57%; }
+.admin-weights__panel-heading .admin-weights__icon { width: 2.25rem; border-radius: .7rem; }
+.admin-weights__value { position: relative; min-width: 0; }
+.workspace .admin-weights__value input[type='number'] {
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: .45rem 1.6rem .45rem .65rem;
+  border: 1px solid #c4d9d0;
+  border-radius: .85rem;
+  appearance: textfield;
+  color: var(--weights-ink);
+  font-weight: 800;
+}
+.admin-weights__value input::-webkit-inner-spin-button,
+.admin-weights__value input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.workspace .admin-weights__value input[aria-invalid='true'] { border-color: #a3373a; }
+.admin-weights__value > span {
+  position: absolute;
+  inset-inline-end: .62rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--petly-text-secondary);
+  font-size: .88rem;
+  pointer-events: none;
+}
+.admin-weights__track {
+  height: .72rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #d1eee1;
+}
+.admin-weights__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--weights-green);
+}
+.admin-weights__total {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .65rem;
+  padding: .55rem .75rem;
+  border-radius: .85rem;
+  background: #fff1d8;
+  color: #734b0b;
+  font-size: .87rem;
+}
+.admin-weights__total[data-valido='true'] { background: #e1f6ec; color: var(--weights-green); }
+.admin-weights__total strong { color: var(--weights-ink); font-size: 1rem; }
+.admin-weights__total svg, .admin-weights__footer svg { flex: none; }
+.admin-weights__footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: .55rem .95rem;
+  border-radius: 999px;
+}
+.admin-weights__footer p,
+.admin-weights__message { margin: 0; color: var(--petly-text-secondary); font-size: .9rem; }
+@media (max-width: 660px) {
+  .admin-weights__criterion {
+    grid-template-columns: minmax(0, 1fr) 5.5rem;
+    column-gap: .6rem;
+  }
+  .admin-weights__track { grid-column: 1 / -1; height: .6rem; }
+  .admin-weights__criterion-copy .admin-weights__icon { width: 2.25rem; }
+}

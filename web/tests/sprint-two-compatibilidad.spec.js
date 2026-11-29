@@ -66,28 +66,61 @@ test('Simulada: desglose, reintento IA sin cambiar puntaje y recálculo tras gua
  await expect(page.getByText('88% compatible',{exact:true})).toBeVisible();
 });
 
-test('Simulada: ADMIN valida suma de pesos y recupera versión guardada',async({page})=>{
- let rules={pesos:{vivienda:30,rutina:35,convivencia:35},versionReglas:'petly-compat-v1'},writes=0;
- await login(page,'ADMIN',async(route,path)=>{
-  if(path!=='/api/admin/compatibilidad/reglas')return false;
-  if(route.request().method()==='PUT'){writes++;rules={...route.request().postDataJSON(),versionReglas:'petly-compat-v2'};}
-  await route.fulfill({json:rules});return true;
+for (const width of [1440, 390]) {
+ test('Simulada: ADMIN valida suma de pesos y recupera versión guardada a ' + width + 'px', async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  let rules = { pesos: { vivienda: 30, rutina: 35, convivencia: 35 }, versionReglas: 'petly-compat-v1' };
+  const cambios = [];
+  await login(page, 'ADMIN', async (route, path) => {
+   if (path !== '/api/admin/compatibilidad/reglas') return false;
+   if (route.request().method() === 'PUT') {
+    cambios.push(route.request().postDataJSON());
+    rules = { ...cambios.at(-1), versionReglas: 'petly-compat-v2' };
+   }
+   await route.fulfill({ json: rules });
+   return true;
+  });
+  const abrirReglas = async () => {
+   if (width === 390) await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
+   const menu = page.getByRole('navigation', { name: 'Navegación de administración' });
+   await menu.getByRole('link', { name: 'Configurar pesos de compatibilidad' }).click();
+  };
+  await abrirReglas();
+  const total = page.locator('.admin-weights__total');
+  const guardar = page.getByRole('button', { name: 'Guardar cambios', exact: true });
+  const vivienda = page.getByLabel('Vivienda', { exact: true });
+  const rutina = page.getByLabel('Rutina', { exact: true });
+  const convivencia = page.getByLabel('Convivencia', { exact: true });
+  await expect(total).toContainText('Total: 100%');
+  await expect(page.getByRole('heading', { name: 'Configurar pesos de compatibilidad' })).toBeVisible();
+
+  await vivienda.fill('40');
+  await expect(total).toContainText('Total: 110%');
+  await expect(guardar).toBeDisabled();
+  await expect(page.locator('.admin-weights__track span').first()).toHaveAttribute('style', /width: 40%/);
+  await rutina.fill('60');
+  await convivencia.clear();
+  await expect(guardar).toBeDisabled();
+  await expect(convivencia).toHaveAttribute('aria-invalid', 'true');
+  await convivencia.fill('0');
+  await expect(guardar).toBeEnabled();
+  await convivencia.fill('30.5');
+  await expect(guardar).toBeDisabled();
+  expect(cambios).toHaveLength(0);
+
+  await rutina.fill('30');
+  await convivencia.fill('30');
+  await expect(total).toContainText('Total: 100%');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await guardar.press('Enter');
+  await expect(page.getByText('petly-compat-v2', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pesos guardados.', { exact: false })).toBeVisible();
+  await nav(page, '/administracion/albergues');
+  await abrirReglas();
+  await expect(vivienda).toHaveValue('40');
+  expect(cambios).toEqual([{ pesos: { vivienda: 40, rutina: 30, convivencia: 30 } }]);
  });
- const abrirReglas = async () => {
-  await page.locator('summary').filter({ hasText: /^Configuración/ }).click();
-  await page.getByRole('link',{name:'Configurar pesos de compatibilidad'}).click();
- };
- await abrirReglas();
- await page.getByLabel('vivienda',{exact:true}).fill('40');
- await expect(page.getByRole('button',{name:'Guardar pesos',exact:true})).toBeDisabled();
- await page.getByLabel('rutina',{exact:true}).fill('30');
- await page.getByLabel('convivencia',{exact:true}).fill('30');
- await page.getByRole('button',{name:'Guardar pesos',exact:true}).click();
- await expect(page.getByText('petly-compat-v2',{exact:true})).toBeVisible();
- await nav(page,'/administracion/albergues');
- await abrirReglas();
- await expect(page.getByLabel('vivienda',{exact:true})).toHaveValue('40');expect(writes).toBe(1);
-});
+}
 
 test('Simulada: borrador de descripción editable sin guardado automático',async({page})=>{
  const animal={id:1,nombre:'Mascota Sprint 2',especie:'PERRO',sexo:'HEMBRA',tamanio:'GRANDE',temperamento:'POR_EVALUAR',energia:'ALTA',edad_anos:2,edad_meses:0,descripcion:'Descripción original. Juega con otros perros.',estado:'DISPONIBLE',foto_principal:'/test.png'};
