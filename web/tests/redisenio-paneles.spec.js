@@ -179,8 +179,8 @@ async function login(page, role) {
   await page.goto('/acceso'); await page.getByLabel('Correo electrónico', { exact: true }).fill(`${role.toLowerCase()}@example.test`); await page.getByLabel('Contraseña', { exact: true }).fill('password-ui-test'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(roleHome[role]);
 }
 const adminNav = page => page.locator('#workspace-navigation[aria-label="Navegación de administración"]');
-test('el inicio ADMIN carga más registros al desplazar cada lista', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+for (const width of [390, 1440]) test(`el inicio ADMIN carga más registros en ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
   await mockApis(page, 'ADMIN');
   const albergues = Array.from({ length: 6 }, (_, i) => ({
     albergue_id: i + 1, albergue__nombre: `Refugio ${i + 1}`, total: 10 - i,
@@ -216,6 +216,10 @@ test('el inicio ADMIN carga más registros al desplazar cada lista', async ({ pa
   ]) {
     const lista = home.getByRole('group', { name: nombre });
     await expect(lista).toHaveCSS('overflow-y', 'scroll');
+    if (width === 1440 && nombre === 'Ranking de albergues') {
+      await expect(lista.locator('li')).toHaveCount(iniciales + 1);
+      continue;
+    }
     await expect(lista.locator('li')).toHaveCount(iniciales);
     await lista.focus();
     await lista.press('End');
@@ -363,6 +367,13 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await expect(home.getByRole('region', { name: 'Adopciones recientes' })).toContainText('Copito');
       for (const nombre of ['Ranking de albergues', 'Adopciones recientes']) {
         await expect(home.getByRole('group', { name: nombre })).toHaveCSS('overflow-y', 'scroll');
+      }
+      if (size.width >= 1024) {
+        const ranking = home.getByRole('region', { name: 'Ranking de albergues' });
+        const [card, scroll] = await Promise.all([
+          ranking.boundingBox(), ranking.getByRole('group').boundingBox(),
+        ]);
+        expect(card.y + card.height - (scroll.y + scroll.height)).toBeLessThan(25);
       }
       const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
       const mobile = size.width < 1180;

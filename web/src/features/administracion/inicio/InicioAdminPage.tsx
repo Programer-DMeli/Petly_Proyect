@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import PetlyIcon, { type PetlyIconName } from '../../../components/PetlyIcon';
 import { django, errorMessage, mediaUrl, spring } from '../../../services/http';
@@ -69,7 +69,7 @@ function Tarjeta({ id, titulo, icono, children }: {
       <header className="admin-home__card-heading">
         <h2 id={id}><PetlyIcon name={icono} /> {titulo}</h2>
       </header>
-      <div id={id + '-lista'}>{children}</div>
+      <div className="admin-home__card-body">{children}</div>
     </section>
   );
 }
@@ -89,11 +89,14 @@ function ListaDesplazable<T>({ id, consulta, primeros, mas, cargar, clave, child
   const [error, setError] = useState('');
   const peticion = useRef<AbortController | null>(null);
   const pagina = useRef(2);
+  const contenedor = useRef<HTMLDivElement>(null);
+  const fin = useRef<HTMLDivElement>(null);
+  const quedanRegistros = hayMas ?? mas;
 
   useEffect(() => () => peticion.current?.abort(), []);
 
-  async function avanzar() {
-    if (!(hayMas ?? mas) || peticion.current) return;
+  const avanzar = useCallback(async () => {
+    if (!quedanRegistros || peticion.current) return;
     const controller = new AbortController();
     peticion.current = controller;
     setCargando(true);
@@ -115,23 +118,29 @@ function ListaDesplazable<T>({ id, consulta, primeros, mas, cargar, clave, child
         setCargando(false);
       }
     }
-  }
+  }, [cargar, clave, primeros, quedanRegistros]);
+
+  useEffect(() => {
+    const root = contenedor.current;
+    const objetivo = fin.current;
+    if (!root || !objetivo || cargando || error || consulta.cargando || consulta.error) return;
+    const observador = new IntersectionObserver(([entrada]) => {
+      if (entrada.isIntersecting) void avanzar();
+    }, { root });
+    observador.observe(objetivo);
+    return () => observador.disconnect();
+  }, [avanzar, cargando, consulta.cargando, consulta.error, error]);
 
   return (
     <>
-      <div className="admin-home__scroll"
+      <div ref={contenedor} className="admin-home__scroll"
         tabIndex={primeros.length && !consulta.cargando && !consulta.error ? 0 : -1}
-        role="group" aria-labelledby={id}
-        onScroll={({ currentTarget }) => {
-          if (!consulta.cargando && !consulta.error && !error &&
-              currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight <= 12) {
-            void avanzar();
-          }
-        }}>
+        role="group" aria-labelledby={id}>
         {consulta.cargando ? <p className="admin-home__status" role="status">Cargando…</p>
           : consulta.error ? <p className="admin-home__status">Información no disponible.</p>
             : primeros.length === 0 ? <p className="admin-home__status">Aún no hay registros.</p>
               : children([...primeros, ...siguientes])}
+        {quedanRegistros && <div ref={fin} className="admin-home__scroll-end" aria-hidden="true" />}
       </div>
       {cargando && <p className="admin-home__status" role="status">Cargando más registros…</p>}
       {error && <div className="admin-home__error">
