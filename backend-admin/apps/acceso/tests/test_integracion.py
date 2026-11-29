@@ -1,13 +1,21 @@
 import time
-import jwt
 import urllib.error
 from unittest.mock import patch
-from django.conf import settings
+
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
+from .fixtures_spring import crear_tablas_spring, firmar_jwt_spring, registrar_sesion_spring
+
+
 class SpringIdentityTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        crear_tablas_spring()
+        cls.sid_albergue = registrar_sesion_spring(101, rol="ALBERGUE", correo="shelter@example.test")
+        cls.sid_adoptante = registrar_sesion_spring(202, correo="authorized@example.test")
+
     @override_settings(SPRING_API_URL="http://127.0.0.1:8082/")
     @patch("apps.acceso.authentication.urllib.request.urlopen")
     def test_llamada_a_spring_usa_url_configurada(self, abrir):
@@ -23,15 +31,11 @@ class SpringIdentityTest(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.identity = {"id": "101", "correo": "shelter@example.test", "rol": "ALBERGUE"}
-        self.claims = {"sub": "101", "rol": "ALBERGUE", "type": "access", "version": 0,
-            "iss": "petly-spring", "aud": ["petly-django", "petly-api"], "iat": int(time.time()), "exp": int(time.time())+3600,
-            "jti": "test-jti-123"}
+
     def token(self, **changes):
-        return jwt.encode(dict(self.claims, **changes), settings.SPRING_JWT_SECRET, algorithm="HS256")
-    @patch("apps.acceso.authentication.spring_get")
-    def test_valid_identity_has_no_local_password(self, authority):
-        authority.return_value = self.identity
+        return firmar_jwt_spring(101, self.sid_albergue, rol="ALBERGUE", email="shelter@example.test", **changes)
+
+    def test_valid_identity_has_no_local_password(self):
         self.client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token())
         response = self.client.get("/api/albergues/")
         self.assertEqual(response.status_code, 200)
@@ -45,9 +49,7 @@ class SpringIdentityTest(TestCase):
         self.client.credentials()
         self.assertEqual(self.client.get("/api/albergues/").status_code, 401)
     @patch("apps.acceso.integracion.spring_get")
-    @patch("apps.acceso.authentication.spring_get")
-    def test_sharing_denied_after_revocation(self, authority, profiles):
-        authority.return_value = self.identity
+    def test_sharing_denied_after_revocation(self, profiles):
         from apps.albergues.models import Albergue
         owner = get_user_model().objects.create_user(
             username="shelter-sharing", usuario_spring_id=101, rol="ALBERGUE"
@@ -80,14 +82,11 @@ class SpringIdentityTest(TestCase):
         TechnicalAdminLoginForm().confirm_login_allowed(technical)
 
     @patch("apps.acceso.integracion.spring_get")
-    @patch("apps.acceso.authentication.spring_get")
-    def test_lista_compartidos_y_rol_denegado(self, authority, profiles):
-        authority.return_value = self.identity
+    def test_lista_compartidos_y_rol_denegado(self, profiles):
         profiles.return_value = [{"adoptanteId":202,"correo":"authorized@example.test"}]
         self.client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token())
         response = self.client.get('/api/acceso/perfiles-compartidos/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]['adoptanteId'], 202)
-        authority.return_value = dict(self.identity, rol="ADOPTANTE")
-        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token(rol="ADOPTANTE"))
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + firmar_jwt_spring(202, self.sid_adoptante))
         self.assertEqual(self.client.get('/api/acceso/perfiles-compartidos/').status_code, 403)

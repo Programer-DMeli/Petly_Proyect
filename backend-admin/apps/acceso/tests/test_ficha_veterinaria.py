@@ -1,11 +1,8 @@
 from datetime import date, timedelta
 from io import BytesIO
 
-import jwt
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from django.utils import timezone
 from pypdf import PdfReader
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -13,11 +10,14 @@ from rest_framework.test import APITestCase
 from apps.acceso.models import SolicitudAdopcion
 from apps.albergues.models import Albergue
 from apps.mascotas.models import Mascota, RegistroClinico
+from .fixtures_spring import crear_tablas_spring, firmar_jwt_spring, registrar_sesion_spring
 
 
 class FichaVeterinariaPDFTest(APITestCase):
     @classmethod
     def setUpTestData(cls):
+        crear_tablas_spring()
+        cls.sid_titular = registrar_sesion_spring(17057)
         usuarios = get_user_model().objects
         cls.titular = usuarios.create_user(username="ficha-titular", rol="ADOPTANTE", usuario_spring_id=17057)
         cls.otro_adoptante = usuarios.create_user(username="ficha-otro", rol="ADOPTANTE")
@@ -56,10 +56,7 @@ class FichaVeterinariaPDFTest(APITestCase):
         for tipo, dia in zip(RegistroClinico.Tipo.values, [7, 8, 9]):
             self.mascota.registros_clinicos.create(tipo=tipo, fecha=date(2026, 11, dia))
 
-        token = jwt.encode({
-            "sub": str(self.titular.usuario_spring_id), "rol": "ADOPTANTE", "type": "access",
-            "iss": "petly-spring", "aud": "petly-django", "exp": timezone.now() + timedelta(minutes=5),
-        }, settings.SPRING_JWT_SECRET, algorithm="HS256")
+        token = firmar_jwt_spring(self.titular.usuario_spring_id, self.sid_titular)
         self.client.force_authenticate(None)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         contenido = "\n".join(self.descargar_paginas())

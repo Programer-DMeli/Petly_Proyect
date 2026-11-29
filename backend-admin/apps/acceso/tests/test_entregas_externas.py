@@ -3,8 +3,6 @@ from datetime import timedelta
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-import jwt
-from django.conf import settings
 from django.core import mail
 from django.db import connection, transaction
 from django.test import override_settings
@@ -17,6 +15,7 @@ from apps.acceso.models import AvisoExterno, DispositivoPush, EntregaExterna, So
 from apps.acceso.solicitudes import cambiar_estado_solicitud
 from apps.albergues.models import Albergue
 from apps.mascotas.models import Mascota
+from .fixtures_spring import crear_tablas_spring, firmar_jwt_spring, registrar_sesion_spring
 
 
 @override_settings(
@@ -32,14 +31,13 @@ class EntregasExternasTest(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        # Esquema mínimo de las tablas que Flyway administra en la base compartida.
+        crear_tablas_spring()
+        cls.sesiones = {
+            901: registrar_sesion_spring(901, correo="titular@example.test", telefono="+51900111222"),
+            902: registrar_sesion_spring(902, correo="otra@example.test", telefono="+51900333444"),
+        }
         with connection.cursor() as cursor:
-            cursor.execute("CREATE TABLE usuarios (id BIGINT PRIMARY KEY, correo VARCHAR(255), telefono VARCHAR(20), rol VARCHAR(20))")
             cursor.execute("CREATE TABLE preferencias_notificacion (usuario_id BIGINT PRIMARY KEY, email BOOLEAN, whatsapp BOOLEAN, push BOOLEAN)")
-            cursor.execute(
-                "INSERT INTO usuarios VALUES (%s, %s, %s, 'ADOPTANTE'), (%s, %s, %s, 'ADOPTANTE')",
-                [901, "titular@example.test", "+51900111222", 902, "otra@example.test", "+51900333444"],
-            )
         cls.titular = User.objects.create_user(username="titular", email="antiguo@example.test", usuario_spring_id=901)
         cls.otra = User.objects.create_user(username="otra", usuario_spring_id=902)
         cls.refugio = User.objects.create_user(username="refugio", rol=User.Rol.ALBERGUE)
@@ -54,14 +52,8 @@ class EntregasExternasTest(APITestCase):
         if usuario is None:
             self.client.credentials()
             return
-        token = jwt.encode({
-            "sub": str(usuario.usuario_spring_id),
-            "rol": usuario.rol,
-            "type": "access",
-            "iss": "petly-spring",
-            "aud": "petly-django",
-            "exp": timezone.now() + timedelta(minutes=5),
-        }, settings.SPRING_JWT_SECRET, algorithm="HS256")
+        usuario_id = usuario.usuario_spring_id
+        token = firmar_jwt_spring(usuario_id, self.sesiones[usuario_id], rol=usuario.rol)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 
     def registrar(self, usuario, clave, token):

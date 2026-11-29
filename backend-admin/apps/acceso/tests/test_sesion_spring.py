@@ -1,39 +1,23 @@
-import time
-import uuid
 from unittest.mock import patch
 
-import jwt
-from django.conf import settings
 from django.db import DatabaseError, connection
 from django.test import TestCase
 from rest_framework_simplejwt.exceptions import InvalidToken
 
 from apps.acceso.authentication import ComprobacionSesionNoDisponible, SpringBootJWTAuthentication
 from apps.acceso.eventos_avisos import FlujoAvisos
+from .fixtures_spring import crear_tablas_spring, firmar_jwt_spring, registrar_sesion_spring
 
 
 class SesionSpringTest(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.sid = str(uuid.uuid4())
-        with connection.cursor() as cursor:
-            cursor.execute("""CREATE TABLE usuarios (
-                id BIGINT PRIMARY KEY, token_version INT,
-                cuenta_suspendida BOOLEAN DEFAULT FALSE, suspension_hasta DATETIME
-            )""")
-            cursor.execute("""CREATE TABLE sesiones_renovables (
-                id VARCHAR(36), usuario_id BIGINT, token_version INT, revocada_en DATETIME
-            )""")
-            cursor.execute("INSERT INTO usuarios (id, token_version) VALUES (321, 4)")
-            cursor.execute("INSERT INTO sesiones_renovables VALUES (%s, 321, 4, NULL)", [cls.sid])
+        crear_tablas_spring()
+        cls.sid = registrar_sesion_spring(321, version=4)
 
     def validar(self, **claims):
-        payload = {
-            "sid": self.sid, "sub": "321", "version": 4, "type": "access", "rol": "ADOPTANTE",
-            "iss": "petly-spring", "aud": ["petly-django"], "exp": int(time.time()) + 3600,
-        }
         return SpringBootJWTAuthentication().get_validated_token(
-            jwt.encode({**payload, **claims}, settings.SPRING_JWT_SECRET, algorithm="HS256")
+            firmar_jwt_spring(321, self.sid, **{"version": 4, **claims})
         )
 
     def test_acepta_jwt_renovado_con_el_mismo_contrato(self):
