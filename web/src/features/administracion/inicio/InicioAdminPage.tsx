@@ -239,11 +239,16 @@ export default function InicioAdminPage() {
         </div>
 
         <section className="admin-home__banner" aria-labelledby="admin-home-banner">
-          <h2 id="admin-home-banner" className="visually-hidden">Construyamos juntos un mundo más pet friendly</h2>
-          <p className="visually-hidden">Cada adopción hace la diferencia.</p>
-          <Link to={adopcionesHref} aria-label={simulacion ? 'Ver adopciones reales' : 'Ver adopciones'}>
-            <img src="/images/admin-inicio-adopciones.png" width="636" height="207" alt="" />
-          </Link>
+          <div className="admin-home__banner-layout">
+            <div className="admin-home__banner-copy">
+              <h2 id="admin-home-banner">Construyamos juntos un mundo más pet friendly</h2>
+              <p>Cada adopción hace la diferencia.</p>
+              <Link className="button" to={adopcionesHref}>
+                {simulacion ? 'Ver adopciones reales' : 'Ver adopciones'} <PetlyIcon name="forward" />
+              </Link>
+            </div>
+            <img src="/images/admin-inicio-adopciones.png" width="2172" height="724" alt="" />
+          </div>
         </section>
       </div>
 
@@ -304,7 +309,7 @@ export default function InicioAdminPage() {
         </Tarjeta>
 
         <div className="admin-home__brand">
-          <img src="/images/admin-inicio-petly.png" width="275" height="241" alt="Petly. Un refugio más feliz" />
+          <img src="/images/admin-inicio-petly.png" width="1339" height="1174" alt="Petly. Un refugio más feliz" />
         </div>
       </div>
     </section>

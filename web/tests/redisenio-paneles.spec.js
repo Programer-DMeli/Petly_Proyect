@@ -194,11 +194,14 @@ test('el inicio ADMIN separa la simulación de las cifras reales', async ({ page
   await expect(home.getByRole('group', { name: 'Ranking de albergues' }).locator('li')).toHaveCount(7);
   await expect(home.getByRole('group', { name: 'Adopciones recientes' }).locator('li')).toHaveCount(12);
   const banner = home.getByRole('link', { name: 'Ver adopciones reales' });
+  const bannerRegion = home.getByRole('region', { name: 'Construyamos juntos un mundo más pet friendly' });
   const marca = home.getByRole('img', { name: 'Petly. Un refugio más feliz' });
+  await expect(bannerRegion.getByRole('heading')).toBeVisible();
+  await expect(bannerRegion.getByText('Cada adopción hace la diferencia.')).toBeVisible();
   await expect(banner).toHaveAttribute('href', '/administracion/analitica/adopciones');
   for (const [imagen, archivo, ancho, alto] of [
-    [banner.locator('img'), 'admin-inicio-adopciones.png', 636, 207],
-    [marca, 'admin-inicio-petly.png', 275, 241],
+    [bannerRegion.locator('img'), 'admin-inicio-adopciones.png', 2172, 724],
+    [marca, 'admin-inicio-petly.png', 1339, 1174],
   ]) {
     await expect(imagen).toHaveAttribute('src', '/images/' + archivo);
     await expect.poll(() => imagen.evaluate(img => img.naturalWidth)).toBe(ancho);
