@@ -22,11 +22,12 @@ async function entrar(page, role, path) {
   await page.getByLabel('Correo electrónico', { exact: true }).fill(correo);
   await page.getByLabel('Contraseña', { exact: true }).fill('clave-de-prueba');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page).not.toHaveURL(/\/acceso$/);
+  await expect(page).toHaveURL(role === 'ALBERGUE' ? '/albergue' : '/adoptante/catalogo');
   await page.evaluate(destino => {
     window.history.pushState({}, '', destino);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, path);
+  await expect(page).toHaveURL(path);
 }
 
 test('envía las respuestas desde el detalle y refleja la decisión del albergue sin recargar', async ({
@@ -122,6 +123,9 @@ test('envía las respuestas desde el detalle y refleja la decisión del albergue
     await expect(
       adoptante.getByRole('heading', { name: 'Solicitar adopción', exact: true })
     ).toHaveCount(0);
+    await expect(adoptante.getByRole('heading', { name: pet.nombre, level: 1 })).toBeVisible();
+    const refugio = adoptante.getByRole('region', { name: pet.albergue, exact: true });
+    await refugio.getByText('Elegir una acción', { exact: true }).click();
     await adoptante.getByRole('link', { name: 'Llenar formulario de adopción' }).click();
     await expect(adoptante).toHaveURL(/\/catalogo\/12\/solicitud$/);
     const formulario = adoptante.locator('.adoption-form');
@@ -175,4 +179,113 @@ test('envía las respuestas desde el detalle y refleja la decisión del albergue
   } finally {
     await Promise.all([adoptante.close(), albergue.close()]);
   }
+});
+
+test('ordena las solicitudes en cuatro columnas y abre las observaciones veterinarias a demanda', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const usuario = { id: '1', correo: 'albergue@example.test', rol: 'ALBERGUE' };
+  const solicitudes = ['Luna', 'Polo', 'Nube', 'Milo', 'Copito'].map((nombre, index) => ({
+    id: 42 + index,
+    mascota: pet.id + index,
+    mascota_nombre: nombre,
+    postulante_nombre: `${nombre.toLowerCase()}.persona.con.correo.extenso@example.test`,
+    fecha_solicitud: fecha,
+    estado: 'APROBADA',
+    estado_display: 'Aprobada',
+  }));
+  let actual = {
+    ...solicitudes[0],
+    estado_revision_veterinaria: 'PENDIENTE',
+    ficha_veterinaria: { esterilizado: false, vacunas_al_dia: true, estado_salud_general: 'En buen estado.' },
+  };
+  const revisiones = [];
+  let fallaObservacion = true;
+  await page.route('**/api/**', route => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    const send = (json, status = 200) => route.fulfill({ json, status });
+    switch (pathname) {
+      case '/api/auth/refresh': return send({}, 401);
+      case '/api/auth/login': return send({ token: 'prueba', expiresIn: 3600, user: usuario });
+      case '/api/auth/me': return send(usuario);
+      case '/api/acceso/solicitudes/': return send({ results: solicitudes });
+      case '/api/acceso/solicitudes/42/': return send(actual);
+      case '/api/acceso/solicitudes/42/revisar-veterinaria/': {
+        const revision = request.postDataJSON();
+        if (fallaObservacion) {
+          fallaObservacion = false;
+          return send({ detail: 'No se pudo guardar la revisión.' }, 503);
+        }
+        revisiones.push(revision);
+        actual = { ...actual, ...revision };
+        return send(actual);
+      }
+      default: return send({ results: [], count: 0 });
+    }
+  });
+
+  await entrar(page, 'ALBERGUE', '/albergue/solicitudes');
+  const tarjetas = page.locator('.solicitudes-albergue__cuadricula > article');
+  await expect(tarjetas).toHaveCount(5);
+  const boxes = await Promise.all((await tarjetas.all()).map(tarjeta => tarjeta.boundingBox()));
+  expect(boxes.slice(0, 4).map(box => box.y)).toEqual(Array(4).fill(boxes[0].y));
+  expect(boxes[4].y).toBeGreaterThan(boxes[0].y);
+  await page.screenshot({ path: testInfo.outputPath('solicitudes-cuadricula.png'), fullPage: true });
+  await page.setViewportSize({ width: 834, height: 1112 });
+  const tableta = await Promise.all((await tarjetas.all()).map(tarjeta => tarjeta.boundingBox()));
+  expect(tableta[0].y).toBe(tableta[1].y);
+  expect(tableta[2].y).toBeGreaterThan(tableta[0].y);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(834);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  const abrir = page.getByRole('article', { name: 'Luna' }).getByRole('button', { name: 'Ver solicitud de adopción' });
+  await abrir.press('Enter');
+  const dialogo = page.getByRole('dialog', { name: 'Solicitud de adopción' });
+  const nota = dialogo.getByRole('textbox', { name: 'Observaciones veterinarias' });
+  const observar = dialogo.getByRole('button', { name: 'Observar ficha' });
+  const rechazar = dialogo.getByRole('button', { name: 'Rechazar aptitud' });
+  await expect(observar).toBeEnabled();
+  await expect(nota).toHaveCount(0);
+  await observar.press('Enter');
+  await expect(nota).toBeFocused();
+  const guardar = dialogo.getByRole('button', { name: 'Guardar observación' });
+  await guardar.press('Enter');
+  await expect(nota).toHaveAccessibleDescription('Escribe el motivo de la observación o el rechazo.');
+  expect(revisiones).toHaveLength(0);
+  await nota.fill('Completar la revisión clínica.');
+  await guardar.press('Enter');
+  await expect(dialogo.getByRole('alert')).toHaveText('No se pudo guardar la revisión.');
+  await expect(nota).toHaveValue('Completar la revisión clínica.');
+  await guardar.press('Enter');
+  await expect(nota).toHaveCount(0);
+  await expect(observar).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+  await expect.poll(() => dialogo.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  await rechazar.press('Enter');
+  await expect(nota).toBeFocused();
+  await expect(nota).toHaveValue('');
+  await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).press('Enter');
+  await expect(nota).toHaveCount(0);
+  await expect(rechazar).toBeFocused();
+  await rechazar.press('Enter');
+  await nota.fill('La ficha requiere una actualización antes del recojo.');
+  const confirmar = dialogo.getByRole('button', { name: 'Confirmar rechazo de aptitud' });
+  await nota.evaluate(area => area.closest('form').scrollIntoView({ block: 'end' }));
+  await page.screenshot({ path: testInfo.outputPath('solicitudes-revision-movil.png') });
+  await confirmar.press('Enter');
+  await expect(nota).toHaveCount(0);
+
+  await dialogo.getByRole('button', { name: 'Mascota apta' }).press('Enter');
+  await expect(dialogo.getByRole('heading', { name: 'Recojo', exact: true })).toBeVisible();
+  await expect(nota).toHaveCount(0);
+  expect(revisiones).toEqual([
+    { estado_revision_veterinaria: 'OBSERVADA', observaciones_revision_veterinaria: 'Completar la revisión clínica.' },
+    { estado_revision_veterinaria: 'RECHAZADA', observaciones_revision_veterinaria: 'La ficha requiere una actualización antes del recojo.' },
+    { estado_revision_veterinaria: 'APTA', observaciones_revision_veterinaria: '' },
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(abrir).toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

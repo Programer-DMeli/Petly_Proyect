@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { django, errorMessage } from '../../../../services/http';
 import RevisionSolicitudDialog from './RevisionSolicitudDialog';
 import type { SolicitudAlbergue } from './RevisionSolicitudDialog';
+import './solicitudes-albergue.css';
 
 type Pagina = { results: SolicitudAlbergue[]; next?: string | null } | SolicitudAlbergue[];
 const SOLICITUDES = '/api/acceso/solicitudes/';
@@ -75,35 +77,40 @@ export default function SolicitudesPage() {
   }
 
   return (
-    <section className="card">
-      <header className="adoption-list-header">
-        <h1>Solicitudes de adopción</h1>
+    <section className="solicitudes-albergue" aria-labelledby="solicitudes-albergue-titulo">
+      <header className="solicitudes-albergue__hero">
+        <span className="solicitudes-albergue__icono"><PetlyIcon name="clipboard" /></span>
+        <div>
+          <h1 id="solicitudes-albergue-titulo">Solicitudes de adopción</h1>
+          <p>Consulta cada solicitud y revisa el estado de la adopción.</p>
+        </div>
         <button
           className="secondary"
           type="button"
           disabled={cargando}
           onClick={() => setActualizar(actual => actual + 1)}
         >
-          Actualizar
+          <PetlyIcon name="refresh" /> Actualizar
         </button>
       </header>
       <Feedback error={error} />
-      {cargando && <p role="status">Cargando solicitudes…</p>}
-      {!cargando && !error && rows.length === 0 && <p>No hay solicitudes para revisar.</p>}
-      {!cargando && (
-        <div className="adoption-list">
+      {cargando && <p className="solicitudes-albergue__estado" role="status">Cargando solicitudes…</p>}
+      {!cargando && !error && rows.length === 0 && <p className="solicitudes-albergue__estado" role="status">No hay solicitudes para revisar.</p>}
+      {!cargando && rows.length > 0 && (
+        <div className="solicitudes-albergue__cuadricula">
           {rows.map(row => (
-            <article className="adoption-list-row" id={`solicitud-${row.id}`} key={row.id}>
+            <article className="solicitudes-albergue__tarjeta" id={`solicitud-${row.id}`} key={row.id}
+              aria-labelledby={`solicitud-nombre-${row.id}`} data-destacada={idDestacado === row.id && pagina === 1}>
+              <span className="solicitud-estado" data-estado={row.estado}>{row.estado_display ?? row.estado}</span>
               <div>
-                <h2>{row.mascota_nombre}</h2>
-                <p className="muted">
-                  {row.postulante_nombre} ·{' '}
-                  {new Date(row.fecha_solicitud).toLocaleDateString('es-PE')}
-                </p>
-                <span className="tracking-badge">{row.estado_display ?? row.estado}</span>
+                <h2 id={`solicitud-nombre-${row.id}`}>{row.mascota_nombre}</h2>
+                <p><PetlyIcon name="identity" /> {row.postulante_nombre}</p>
+                <p><PetlyIcon name="calendar" /> <time dateTime={row.fecha_solicitud}>
+                  {new Date(row.fecha_solicitud).toLocaleDateString('es-PE', { timeZone: 'America/Lima' })}
+                </time></p>
               </div>
-              <button type="button" onClick={() => setAbierta(row.id)}>
-                Ver solicitud de adopción
+              <button type="button" aria-haspopup="dialog" onClick={() => setAbierta(row.id)}>
+                Ver solicitud de adopción <PetlyIcon name="right" />
               </button>
             </article>
           ))}

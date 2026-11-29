@@ -1,0 +1,336 @@
+.solicitudes-albergue {
+  container: solicitudes / inline-size;
+  display: grid;
+  gap: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.solicitudes-albergue__hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8rem 1rem;
+  padding: clamp(1rem, 2.6cqi, 1.75rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 1.5rem;
+  background: linear-gradient(115deg, #d6eee2, #fbf7ee);
+  box-shadow: var(--shelter-glass-shadow);
+}
+
+.solicitudes-albergue__icono {
+  display: grid;
+  width: clamp(2.6rem, 5cqi, 3.4rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 0.95rem;
+  background: var(--petly-primary-dark);
+  color: white;
+}
+
+.solicitudes-albergue .solicitudes-albergue__hero h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 4.2cqi, 2.65rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.solicitudes-albergue .solicitudes-albergue__hero p {
+  margin: 0.35rem 0 0;
+  color: var(--petly-text);
+}
+
+.solicitudes-albergue__hero button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.solicitudes-albergue__cuadricula {
+  display: grid;
+  grid-template-columns: repeat(var(--solicitudes-columnas, 1), minmax(0, 1fr));
+  gap: clamp(0.75rem, 1.4cqi, 1.25rem);
+}
+
+.solicitudes-albergue__tarjeta {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: start;
+  align-items: start;
+  gap: 0.8rem;
+  padding: clamp(0.9rem, 1.6cqi, 1.25rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 1.25rem;
+  background: var(--petly-surface);
+  box-shadow: var(--shelter-glass-shadow);
+  scroll-margin-block: 1rem;
+}
+
+.solicitudes-albergue__tarjeta[data-destacada='true'] {
+  border-color: var(--petly-primary);
+  box-shadow: inset 0 0 0 1px var(--petly-primary);
+}
+
+.solicitudes-albergue .solicitudes-albergue__tarjeta h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.solicitudes-albergue .solicitudes-albergue__tarjeta p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.45rem 0 0;
+  color: var(--petly-text-secondary);
+}
+
+.solicitudes-albergue__tarjeta p svg {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.2rem;
+  flex: none;
+  color: var(--petly-primary);
+}
+
+.solicitudes-albergue__tarjeta button {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.solicitudes-albergue__estado {
+  padding: 1rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 1rem;
+  background: var(--petly-surface);
+}
+
+.solicitud-estado {
+  width: fit-content;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: #edf1ef;
+  color: #304c41;
+  font-size: 0.875rem;
+  font-weight: 800;
+  text-transform: none;
+}
+
+.solicitud-estado:is([data-estado='APROBADA'], [data-estado='APTA'], [data-estado='ENTREGADA']) {
+  background: #ddf2e6;
+  color: #174e39;
+}
+
+.solicitud-estado:is([data-estado='OBSERVADA'], [data-estado='PENDIENTE']) {
+  background: #fff0d9;
+  color: #69421a;
+}
+
+.solicitud-estado[data-estado='RECHAZADA'] {
+  background: #fbe8e5;
+  color: #8b2f2b;
+}
+
+.solicitudes-albergue :is(button, .button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.solicitudes-albergue :is(button, .button) svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.solicitudes-albergue :is(a, button, textarea, summary):focus-visible {
+  outline: 3px solid var(--petly-primary-dark);
+  outline-offset: 3px;
+}
+
+.adoption-dialog.solicitud-detalle {
+  width: min(59rem, calc(100% - 1.5rem));
+  border-radius: 1.4rem;
+  overflow-wrap: anywhere;
+  scroll-padding-block: 8rem 1.25rem;
+}
+
+.solicitud-detalle .adoption-dialog__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  background: #edf7f1;
+}
+
+.solicitud-detalle .adoption-dialog__header h2 {
+  font-size: clamp(1.15rem, 3vw, 1.45rem);
+  line-height: 1.2;
+}
+
+.solicitud-detalle .adoption-dialog__header p {
+  margin-top: 0.3rem;
+  color: var(--petly-text-secondary);
+}
+
+.solicitud-detalle .adoption-dialog__body,
+.solicitud-detalle .adoption-dialog__decision {
+  display: grid;
+  gap: 1rem;
+}
+
+.solicitud-detalle .adoption-dialog__decision {
+  background: #edf7f1;
+}
+
+.solicitud-detalle :is(.adoption-dialog__body, .adoption-dialog__decision) > :is(p, .actions) {
+  margin: 0;
+}
+
+.solicitud-detalle__estado {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.solicitud-detalle__resumen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 0.85rem;
+  background: #f6faf7;
+}
+
+.solicitud-detalle .solicitud-detalle__resumen p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--petly-text-secondary);
+}
+
+.solicitud-detalle__resumen svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.solicitud-detalle .adoption-answers {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  margin-top: 0;
+}
+
+.solicitud-detalle .adoption-section {
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+  min-width: 0;
+  background: #f6faf7;
+}
+
+.solicitud-detalle .shelter-form-panel.adoption-section {
+  background: #edf7f1;
+}
+
+.solicitud-detalle .adoption-section :is(h4, p, dl, .actions) {
+  margin: 0;
+}
+
+.solicitud-detalle .adoption-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.65rem;
+}
+
+.solicitud-detalle .adoption-answers .adoption-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.solicitud-detalle .adoption-fields > div {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.65rem;
+  background: var(--petly-surface);
+}
+
+.solicitud-detalle details summary {
+  padding: 0.65rem;
+  min-height: 44px;
+  border: 1px solid #92b1a3;
+  border-radius: 0.7rem;
+  background: var(--petly-surface);
+  color: var(--petly-primary-dark);
+  cursor: pointer;
+}
+
+.solicitud-detalle details[open] summary {
+  margin-bottom: 0.65rem;
+}
+
+.solicitud-detalle__observaciones {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 0.85rem;
+  background: var(--petly-surface);
+}
+
+.solicitud-detalle .solicitud-detalle__observaciones :is(label, textarea) {
+  margin: 0;
+}
+
+.solicitud-detalle .solicitud-detalle__observaciones textarea {
+  width: 100%;
+  min-height: 5rem;
+}
+
+.solicitud-detalle .solicitud-detalle__acciones {
+  flex-wrap: wrap;
+  justify-content: start;
+}
+
+@container solicitudes (min-width: 32rem) {
+  .solicitudes-albergue__cuadricula {
+    --solicitudes-columnas: 2;
+  }
+
+  .solicitudes-albergue__hero {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .solicitudes-albergue__hero button {
+    grid-column: auto;
+  }
+}
+
+@container solicitudes (min-width: 59rem) {
+  .solicitudes-albergue__cuadricula {
+    --solicitudes-columnas: 4;
+  }
+}
+
+@media (max-width: 37.5rem) {
+  .solicitud-detalle .adoption-dialog__header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.65rem;
+  }
+
+  .solicitud-detalle .adoption-dialog__header > .solicitudes-albergue__icono {
+    display: none;
+  }
+
+  .solicitud-detalle .adoption-dialog__header > div {
+    display: contents;
+  }
+
+  .solicitud-detalle .adoption-dialog__header p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

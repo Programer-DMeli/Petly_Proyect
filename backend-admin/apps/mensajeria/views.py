@@ -24,7 +24,6 @@ from .serializers import ConversacionSerializer, MensajeSerializer
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 ALLOWED_TYPES = {"image/jpeg", "image/png", "application/pdf"}
-FOTOS_IA_MASCOTA = ("foto_original_ia", "foto_mejorada_ia")
 
 
 def is_participant(conversation, user):
@@ -51,7 +50,7 @@ class ConversacionViewSet(viewsets.ViewSet):
     def list(self, request):
         conversations = self.conversaciones_del_usuario(request.user).select_related(
             "albergue", "albergue__usuario", "adoptante", "solicitud__mascota",
-        ).defer(*(f"solicitud__mascota__{campo}" for campo in FOTOS_IA_MASCOTA)).prefetch_related("participantes")
+        ).prefetch_related("participantes")
         context = {"request": request}
         if request.query_params.get("resumen") == "1":
             user = request.user
@@ -116,9 +115,7 @@ class ConversacionViewSet(viewsets.ViewSet):
             except (TypeError, ValueError):
                 raise ValidationError({"solicitud_id": "Indica una solicitud válida."})
             solicitud = get_object_or_404(
-                SolicitudAdopcion.objects.select_related("albergue", "mascota").defer(
-                    *(f"mascota__{campo}" for campo in FOTOS_IA_MASCOTA)
-                ),
+                SolicitudAdopcion.objects.select_related("albergue", "mascota"),
                 pk=solicitud_id,
             )
             if not solicitud.adoptante_id:
@@ -175,7 +172,7 @@ class ConversacionViewSet(viewsets.ViewSet):
         if cargar_participantes:
             conversations = conversations.select_related(
                 "albergue__usuario", "adoptante", "solicitud__mascota",
-            ).defer(*(f"solicitud__mascota__{campo}" for campo in FOTOS_IA_MASCOTA)).prefetch_related("participantes")
+            ).prefetch_related("participantes")
         conversation = get_object_or_404(conversations, pk=pk)
         if not is_participant(conversation, request.user):
             raise PermissionDenied()
