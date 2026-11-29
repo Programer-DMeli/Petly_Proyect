@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import PetlyIcon, { type PetlyIconName } from '../../../components/PetlyIcon';
 import { django, errorMessage, mediaUrl, spring } from '../../../services/http';
 import type { AlbergueRank } from '../analitica/pages/RankingAdopciones';
+import { adopcionesSimuladas, rankingSimulado } from './simulacionInicio';
 import './inicio-admin.css';
 
 type ResumenAdopciones = {
@@ -163,10 +164,14 @@ function Avatar({ foto, icono }: { foto?: string | null; icono: PetlyIconName })
 
 export default function InicioAdminPage() {
   const [intento, setIntento] = useState(0);
+  const [parametros, setParametros] = useSearchParams();
+  const simulacion = parametros.get('simulacion') === '1';
   const adopciones = useResumen<ResumenAdopciones>(django, '/api/acceso/administracion/inicio/', intento);
   const usuarios = useResumen<ResumenUsuarios>(spring, '/api/admin/usuarios/resumen', intento);
-  const albergues = adopciones.datos?.albergues ?? [];
-  const adopcionesRecientes = adopciones.datos?.adopciones_recientes ?? [];
+  const albergues = simulacion ? rankingSimulado : adopciones.datos?.albergues ?? [];
+  const adopcionesRecientes = simulacion ? adopcionesSimuladas : adopciones.datos?.adopciones_recientes ?? [];
+  const consultaAdopciones = simulacion ? { cargando: false } : adopciones;
+  const vistaAdopciones = `${intento}-${simulacion}`;
   const usuariosRecientes = usuarios.datos?.recientes ?? [];
   const error = adopciones.error || usuarios.error;
 
@@ -178,13 +183,26 @@ export default function InicioAdminPage() {
           <div>
             <h1 id="admin-home-title">Bienvenido al Panel de Control</h1>
             <p>Gestiona y cuida a nuestra comunidad Petly</p>
+            <div className="admin-home__demo">
+              <button type="button" className="secondary" aria-pressed={simulacion}
+                onClick={() => {
+                  const siguiente = new URLSearchParams(parametros);
+                  if (simulacion) siguiente.delete('simulacion');
+                  else siguiente.set('simulacion', '1');
+                  setParametros(siguiente, { preventScrollReset: true });
+                }}>
+                Simular adopciones
+              </button>
+              {simulacion && <p role="status">Datos ficticios en adopciones y ranking.</p>}
+            </div>
           </div>
         </header>
 
         <dl className="admin-home__metrics">
           <Metrica titulo="Adopciones" icono="paw"
-            total={adopciones.datos?.total_adopciones ?? (adopciones.cargando ? '…' : 'No disponible')}
-            nota="Entregas confirmadas · Histórico" />
+            total={simulacion ? adopcionesSimuladas.length
+              : adopciones.datos?.total_adopciones ?? (adopciones.cargando ? '…' : 'No disponible')}
+            nota={simulacion ? 'Entregas simuladas' : 'Entregas confirmadas · Histórico'} />
           <Metrica titulo="Albergues" icono="home"
             total={adopciones.datos?.total_albergues ?? (adopciones.cargando ? '…' : 'No disponible')}
             nota="Albergues registrados" />
@@ -195,8 +213,8 @@ export default function InicioAdminPage() {
 
         <div className="admin-home__ranking">
           <Tarjeta id="admin-home-ranking" titulo="Ranking de albergues" icono="trophy">
-              <ListaDesplazable key={intento} id="admin-home-ranking" consulta={adopciones} primeros={albergues}
-                mas={adopciones.datos?.mas_albergues === true} clave={item => item.albergue_id}
+              <ListaDesplazable key={vistaAdopciones} id="admin-home-ranking" consulta={consultaAdopciones} primeros={albergues}
+                mas={!simulacion && adopciones.datos?.mas_albergues === true} clave={item => item.albergue_id}
                 cargar={async (pagina, signal) => {
                   const datos = await django<ResumenAdopciones>(
                     `/api/acceso/administracion/inicio/?pagina_ranking=${pagina}`, { signal });
@@ -221,11 +239,11 @@ export default function InicioAdminPage() {
         </div>
 
         <section className="admin-home__banner" aria-labelledby="admin-home-banner">
-          <div className="admin-home__banner-copy">
-            <h2 id="admin-home-banner">Construyamos juntos un mundo más pet friendly</h2>
-            <Link className="button" to={adopcionesHref}>Ver adopciones <PetlyIcon name="forward" /></Link>
-          </div>
-          <img src="/images/mascotas-portada.webp" alt="Un perro y un gato juntos" />
+          <h2 id="admin-home-banner" className="visually-hidden">Construyamos juntos un mundo más pet friendly</h2>
+          <p className="visually-hidden">Cada adopción hace la diferencia.</p>
+          <Link to={adopcionesHref} aria-label={simulacion ? 'Ver adopciones reales' : 'Ver adopciones'}>
+            <img src="/images/admin-inicio-adopciones.png" width="636" height="207" alt="" />
+          </Link>
         </section>
       </div>
 
@@ -238,8 +256,8 @@ export default function InicioAdminPage() {
 
       <div className="admin-home__bottom">
         <Tarjeta id="admin-home-adopciones" titulo="Adopciones recientes" icono="paw">
-            <ListaDesplazable key={intento} id="admin-home-adopciones" consulta={adopciones} primeros={adopcionesRecientes}
-              mas={adopciones.datos?.mas_adopciones === true} clave={item => item.id}
+            <ListaDesplazable key={vistaAdopciones} id="admin-home-adopciones" consulta={consultaAdopciones} primeros={adopcionesRecientes}
+              mas={!simulacion && adopciones.datos?.mas_adopciones === true} clave={item => item.id}
               cargar={async (pagina, signal) => {
                 const datos = await django<ResumenAdopciones>(
                   `/api/acceso/administracion/inicio/?pagina_adopciones=${pagina}`, { signal });
@@ -254,7 +272,7 @@ export default function InicioAdminPage() {
                         <strong>{item.mascota}</strong>
                         <time dateTime={item.fecha}>{fechas.format(new Date(item.fecha + 'T12:00:00'))}</time>
                       </div>
-                      <span className="admin-home__badge">Entrega confirmada</span>
+                      <span className="admin-home__badge">{simulacion ? 'Simulada' : 'Entrega confirmada'}</span>
                     </li>
                   ))}
                 </ul>
@@ -286,8 +304,7 @@ export default function InicioAdminPage() {
         </Tarjeta>
 
         <div className="admin-home__brand">
-          <img src="/images/petly-logo.png" alt="Petly" />
-          <p>Un refugio más feliz</p>
+          <img src="/images/admin-inicio-petly.png" width="275" height="241" alt="Petly. Un refugio más feliz" />
         </div>
       </div>
     </section>

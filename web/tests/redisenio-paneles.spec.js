@@ -179,6 +179,45 @@ async function login(page, role) {
   await page.goto('/acceso'); await page.getByLabel('Correo electrónico', { exact: true }).fill(`${role.toLowerCase()}@example.test`); await page.getByLabel('Contraseña', { exact: true }).fill('password-ui-test'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(roleHome[role]);
 }
 const adminNav = page => page.locator('#workspace-navigation[aria-label="Navegación de administración"]');
+test('el inicio ADMIN separa la simulación de las cifras reales', async ({ page }) => {
+  await mockApis(page, 'ADMIN');
+  await login(page, 'ADMIN');
+  const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
+  const valores = home.locator('.admin-home__metric dd:first-of-type');
+  const toggle = home.getByRole('button', { name: 'Simular adopciones' });
+  await expect(valores).toHaveText(['2', '1', '20']);
+  await toggle.press('Enter');
+  await expect(page).toHaveURL('/administracion?simulacion=1');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(home.getByText('Datos ficticios en adopciones y ranking.')).toBeVisible();
+  await expect(valores).toHaveText(['12', '1', '20']);
+  await expect(home.getByRole('group', { name: 'Ranking de albergues' }).locator('li')).toHaveCount(7);
+  await expect(home.getByRole('group', { name: 'Adopciones recientes' }).locator('li')).toHaveCount(12);
+  const banner = home.getByRole('link', { name: 'Ver adopciones reales' });
+  const marca = home.getByRole('img', { name: 'Petly. Un refugio más feliz' });
+  await expect(banner).toHaveAttribute('href', '/administracion/analitica/adopciones');
+  for (const [imagen, archivo, ancho, alto] of [
+    [banner.locator('img'), 'admin-inicio-adopciones.png', 636, 207],
+    [marca, 'admin-inicio-petly.png', 275, 241],
+  ]) {
+    await expect(imagen).toHaveAttribute('src', '/images/' + archivo);
+    await expect.poll(() => imagen.evaluate(img => img.naturalWidth)).toBe(ancho);
+    await expect.poll(() => imagen.evaluate(img => img.naturalHeight)).toBe(alto);
+    const size = await imagen.boundingBox();
+    expect(size.width / size.height).toBeCloseTo(ancho / alto);
+  }
+  await toggle.click();
+  await expect(page).toHaveURL('/administracion');
+  await expect(valores).toHaveText(['2', '1', '20']);
+  await expect(home.getByRole('group', { name: 'Adopciones recientes' }).locator('li')).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits(page);
+  const enlaceReal = home.getByRole('link', { name: 'Ver adopciones', exact: true });
+  await enlaceReal.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/administracion/analitica/adopciones');
+});
+
 for (const width of [390, 1440]) test(`el inicio ADMIN carga más registros en ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await mockApis(page, 'ADMIN');
