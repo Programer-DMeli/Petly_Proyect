@@ -43,7 +43,11 @@ class NecesidadViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_authenticated and user.rol == "ALBERGUE":
             return qs.filter(albergue__usuario=user)
-        return qs.filter(albergue__activo=True, estado=NecesidadAlbergue.Estado.ABIERTA)
+        publicadas = qs.filter(albergue__activo=True)
+        if (self.action == "list" and user.is_authenticated and user.rol == "ADOPTANTE"
+                and self.request.query_params.get("incluir_atendidas") == "1"):
+            return publicadas.order_by("-creado_en", "-id")
+        return publicadas.filter(estado=NecesidadAlbergue.Estado.ABIERTA)
 
     def _albergue_propietario(self):
         user = self.request.user

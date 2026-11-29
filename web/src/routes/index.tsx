@@ -2,6 +2,7 @@ import PesosCompatibilidad from '../components/PesosCompatibilidad';
 import EventosPage from '../features/albergue/perfil/pages/EventosPage';
 import EventosAdoptantePage from '../features/adoptante/solicitudes/pages/EventosAdoptantePage';
 import NecesidadesPage from '../features/albergue/perfil/pages/NecesidadesPage';
+import NecesidadesAdoptantePage from '../features/adoptante/solicitudes/pages/NecesidadesAdoptantePage';
 import FavoritosPage from '../features/adoptante/catalogo/pages/FavoritosPage';
 import DisponibilidadPage from '../features/adoptante/perfil/pages/DisponibilidadPage';
 import { createBrowserRouter, replace } from 'react-router-dom';
@@ -79,7 +80,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <CatalogoPage /> },
           { path: 'eventos', element: <EventosAdoptantePage /> },
-          { path: 'necesidades', element: <NecesidadesPage /> },
+          { path: 'necesidades', element: <NecesidadesAdoptantePage /> },
           { path: 'favoritos', element: <FavoritosPage /> },
           { path: 'catalogo', element: <CatalogoPage /> },
           { path: 'catalogo/:id', element: <DetallePage /> },
