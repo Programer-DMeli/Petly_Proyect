@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { errorMessage, spring } from '../../../../services/http';
+import './auditoria.css';
 
 type EventoAuditoria = {
   eventoId: string;
   actorUsuarioId: number | null;
   actorNombre: string | null;
-  actorRol: string;
+  actorRol: string | null;
   accion: string;
   origen: string;
   recursoTipo: string | null;
@@ -15,18 +17,16 @@ type EventoAuditoria = {
   detalle?: string | null;
 };
 
-type Pagina<T> = {
-  content: T[];
+type Pagina = {
+  content: EventoAuditoria[];
   number: number;
-  size: number;
   totalElements: number;
   totalPages: number;
-  first: boolean;
   last: boolean;
-  empty: boolean;
 };
 
 type Filtros = { actorId: string; accion: string; desde: string; hasta: string };
+type ErrorFiltro = { campo: 'actorId' | 'hasta'; mensaje: string };
 
 const FILTROS_VACIOS: Filtros = { actorId: '', accion: '', desde: '', hasta: '' };
 const TAMANO_PAGINA = 20;
@@ -37,191 +37,230 @@ const FECHA_HORA = new Intl.DateTimeFormat('es-PE', {
 });
 
 function fechaHora(value: string) {
-  // LocalDateTime del backend se guarda en la zona operativa de Petly (Lima).
-  const parsed = new Date(`${value}-05:00`);
+  // Los LocalDateTime de auditoría se registran en la zona operativa de Lima.
+  const parsed = new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : value + '-05:00');
   return Number.isNaN(parsed.getTime()) ? value : FECHA_HORA.format(parsed);
 }
 
+function DetalleEvento({ detalle }: { detalle: string }) {
+  const id = useId();
+  const [abierto, setAbierto] = useState(false);
+
+  return <div className="admin-audit__detail">
+    <button type="button" className="secondary" aria-expanded={abierto} aria-controls={id}
+      onClick={() => setAbierto(value => !value)}>
+      {abierto ? 'Ocultar detalles' : 'Ver detalles'}
+    </button>
+    <p id={id} hidden={!abierto}>{detalle}</p>
+  </div>;
+}
+
+function FilaEvento({ evento }: { evento: EventoAuditoria }) {
+  const idActor = evento.actorUsuarioId == null ? null : 'Usuario #' + evento.actorUsuarioId;
+  const nombre = evento.actorNombre?.trim();
+  const actor = nombre || idActor || 'Sistema';
+  const metadatos = [nombre && idActor, evento.actorRol].filter(Boolean).join(' · ');
+  const recurso = [evento.recursoTipo, evento.recursoId && '#' + evento.recursoId].filter(Boolean).join(' ');
+
+  return <tr role="row">
+    <td role="cell" data-label="Fecha y hora">
+      <time dateTime={evento.ocurridoEn}>{fechaHora(evento.ocurridoEn)}</time>
+    </td>
+    <td role="cell" data-label="Actor">
+      <div className="admin-audit__actor">
+        <span className="admin-audit__avatar" aria-hidden="true">{actor.charAt(0).toUpperCase()}</span>
+        <div>
+          <strong>{actor}</strong>
+          {metadatos && <small>{metadatos}</small>}
+        </div>
+      </div>
+    </td>
+    <td role="cell" data-label="Acción"><span className="admin-audit__badge">{evento.accion}</span></td>
+    <td role="cell" data-label="Origen">
+      <span className="admin-audit__badge admin-audit__badge--origin" data-origen={evento.origen}>{evento.origen}</span>
+    </td>
+    <td role="cell" data-label="Recurso">
+      <span>{recurso || '—'}</span>
+      {evento.detalle && <DetalleEvento detalle={evento.detalle} />}
+    </td>
+  </tr>;
+}
+
 export default function AuditoriaPage() {
-  const [filtrosFormulario, setFiltrosFormulario] = useState<Filtros>(FILTROS_VACIOS);
+  const [formulario, setFormulario] = useState<Filtros>(FILTROS_VACIOS);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
   const [pagina, setPagina] = useState(0);
-  const [resultado, setResultado] = useState<Pagina<EventoAuditoria> | null>(null);
+  const [resultado, setResultado] = useState<Pagina | null>(null);
+  const [acciones, setAcciones] = useState<string[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
+  const [errorFiltro, setErrorFiltro] = useState<ErrorFiltro | null>(null);
   const [recarga, setRecarga] = useState(0);
-
-  const cargar = useCallback(async (signal: AbortSignal) => {
-    setCargando(true);
-    setError('');
-    const params = new URLSearchParams({ pagina: String(pagina), tamano: String(TAMANO_PAGINA) });
-    if (filtros.actorId) params.set('actorId', filtros.actorId);
-    if (filtros.accion) params.set('accion', filtros.accion.trim());
-    if (filtros.desde) params.set('desde', filtros.desde);
-    if (filtros.hasta) params.set('hasta', filtros.hasta);
-
-    try {
-      const data = await spring<Pagina<EventoAuditoria>>(`/api/admin/auditoria?${params}`, { signal });
-      if (!signal.aborted) setResultado(data);
-    } catch (cause) {
-      if (!signal.aborted) setError(errorMessage(cause));
-    } finally {
-      if (!signal.aborted) setCargando(false);
-    }
-  }, [filtros, pagina]);
+  const errorFiltroId = useId();
+  const opcionesAccionId = useId();
 
   useEffect(() => {
     const controller = new AbortController();
-    void cargar(controller.signal);
+    const params = new URLSearchParams({ pagina: String(pagina), tamano: String(TAMANO_PAGINA) });
+    Object.entries(filtros).forEach(([campo, valor]) => {
+      if (valor) params.set(campo, valor);
+    });
+
+    setCargando(true);
+    setError('');
+    spring<Pagina>('/api/admin/auditoria?' + params.toString(), { signal: controller.signal })
+      .then(data => {
+        if (controller.signal.aborted) return;
+        setResultado(data);
+        // La API de auditoría registra acciones de Spring y Django sin un catálogo separado.
+        setAcciones(previas => [...new Set([...previas, ...data.content.map(evento => evento.accion)])].sort());
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) setError(errorMessage(cause));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCargando(false);
+      });
+
     return () => controller.abort();
-  }, [cargar, recarga]);
+  }, [filtros, pagina, recarga]);
+
+  function editarFiltro(campo: keyof Filtros, valor: string) {
+    setFormulario(previo => ({ ...previo, [campo]: valor }));
+    if (errorFiltro?.campo === campo || (campo === 'desde' && errorFiltro?.campo === 'hasta')) {
+      setErrorFiltro(null);
+    }
+  }
 
   function aplicarFiltros(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const actorId = formulario.actorId.trim();
+    const idNumerico = /^\d+$/.test(actorId) ? BigInt(actorId) : 0n;
+    if (actorId && (idNumerico < 1n || idNumerico > 9223372036854775807n)) {
+      setErrorFiltro({ campo: 'actorId', mensaje: 'El ID del actor debe ser un entero positivo válido.' });
+      return;
+    }
+    if (formulario.desde && formulario.hasta && formulario.desde > formulario.hasta) {
+      setErrorFiltro({ campo: 'hasta', mensaje: 'La fecha Desde debe ser igual o anterior a Hasta.' });
+      return;
+    }
+    setErrorFiltro(null);
     setPagina(0);
-    setFiltros({ ...filtrosFormulario, accion: filtrosFormulario.accion.trim() });
+    setFiltros({ ...formulario, actorId: actorId ? idNumerico.toString() : '', accion: formulario.accion.trim() });
+  }
+
+  function actualizar() {
+    setRecarga(value => value + 1);
   }
 
   function limpiarFiltros() {
-    setFiltrosFormulario(FILTROS_VACIOS);
+    setFormulario(FILTROS_VACIOS);
     setFiltros(FILTROS_VACIOS);
+    setErrorFiltro(null);
     setPagina(0);
+    actualizar();
   }
 
   const total = resultado?.totalElements ?? 0;
-  const totalPaginas = resultado?.totalPages ?? 0;
+  const hayFiltros = Object.values(filtros).some(Boolean);
+  const hayEventos = Boolean(resultado?.content.length);
 
-  return <main className="admin-audit">
+  return <div className="admin-audit">
     <header className="admin-audit__heading">
-      <p className="eyebrow">Administración · Seguridad</p>
-      <h1>Registro de actividad</h1>
-      <p className="muted">Consulta las acciones sensibles registradas en Petly. Este registro es de solo lectura.</p>
+      <img src="/images/admin-inicio-adopciones.png" alt="" />
+      <div className="admin-audit__intro">
+        <p className="admin-audit__breadcrumb"><strong>Administración</strong> · Seguridad</p>
+        <h1>
+          <span className="admin-audit__shield"><PetlyIcon name="shieldLock" /></span>
+          Registro de actividad
+        </h1>
+        <p>Consulta las acciones sensibles registradas en Petly. Este registro es de solo lectura.</p>
+      </div>
     </header>
 
-    <Feedback error={error} />
-    {error && <button type="button" className="secondary" onClick={() => setRecarga(value => value + 1)}>
-      Reintentar
-    </button>}
-
-    <section className="card admin-audit__panel" aria-labelledby="auditoria-filtros-titulo">
+    <section className="admin-audit__panel" aria-labelledby="auditoria-filtros-titulo">
       <div className="admin-audit__toolbar">
         <div>
-          <h2 id="auditoria-filtros-titulo">Filtrar eventos</h2>
-          <p className="muted">Busca por identificador del actor, acción y rango de fechas.</p>
+          <h2 id="auditoria-filtros-titulo"><PetlyIcon name="filter" />Filtrar eventos</h2>
+          <p>Busca por identificador del actor, acción y rango de fechas.</p>
         </div>
-        <button type="button" className="secondary" onClick={() => setRecarga(value => value + 1)} disabled={cargando}>
-          Actualizar
+        <button type="button" onClick={actualizar} disabled={cargando}>
+          <PetlyIcon name="refresh" />Actualizar
         </button>
       </div>
 
-      <form className="admin-audit__filters" onSubmit={aplicarFiltros}>
+      <form className="admin-audit__filters" onSubmit={aplicarFiltros} noValidate>
         <label>
           ID del actor
-          <input
-            type="number"
-            min="1"
-            step="1"
-            inputMode="numeric"
-            value={filtrosFormulario.actorId}
-            onChange={event => setFiltrosFormulario(value => ({ ...value, actorId: event.target.value }))}
-            placeholder="Cualquier actor"
-          />
+          <input type="text" inputMode="numeric" value={formulario.actorId} placeholder="Cualquier actor"
+            aria-invalid={errorFiltro?.campo === 'actorId'}
+            aria-describedby={errorFiltro?.campo === 'actorId' ? errorFiltroId : undefined}
+            onChange={event => editarFiltro('actorId', event.target.value)} />
         </label>
         <label>
           Acción
-          <input
-            type="search"
-            maxLength={80}
-            value={filtrosFormulario.accion}
-            onChange={event => setFiltrosFormulario(value => ({ ...value, accion: event.target.value }))}
-            placeholder="Ej. SOLICITUD o KYC"
-          />
+          <input type="search" list={opcionesAccionId} maxLength={80} value={formulario.accion}
+            placeholder="Cualquier acción" onChange={event => editarFiltro('accion', event.target.value)} />
         </label>
+        <datalist id={opcionesAccionId}>
+          {acciones.map(accion => <option key={accion} value={accion} />)}
+        </datalist>
         <label>
           Desde
-          <input
-            type="date"
-            value={filtrosFormulario.desde}
-            max={filtrosFormulario.hasta || undefined}
-            onChange={event => setFiltrosFormulario(value => ({ ...value, desde: event.target.value }))}
-          />
+          <input type="date" value={formulario.desde} max={formulario.hasta || undefined}
+            onChange={event => editarFiltro('desde', event.target.value)} />
         </label>
         <label>
           Hasta
-          <input
-            type="date"
-            value={filtrosFormulario.hasta}
-            min={filtrosFormulario.desde || undefined}
-            onChange={event => setFiltrosFormulario(value => ({ ...value, hasta: event.target.value }))}
-          />
+          <input type="date" value={formulario.hasta} min={formulario.desde || undefined}
+            aria-invalid={errorFiltro?.campo === 'hasta'}
+            aria-describedby={errorFiltro?.campo === 'hasta' ? errorFiltroId : undefined}
+            onChange={event => editarFiltro('hasta', event.target.value)} />
         </label>
         <div className="admin-audit__filter-actions">
-          <button type="submit" disabled={cargando}>Aplicar filtros</button>
-          <button type="button" className="secondary" onClick={limpiarFiltros} disabled={cargando}>
-            Limpiar
-          </button>
+          <button type="submit" disabled={cargando}><PetlyIcon name="search" />Aplicar filtros</button>
+          <button type="button" className="secondary" onClick={limpiarFiltros} disabled={cargando}>Limpiar</button>
         </div>
       </form>
+      {errorFiltro && <p className="feedback error" role="alert" id={errorFiltroId}>{errorFiltro.mensaje}</p>}
     </section>
 
-    <section className="card admin-audit__results" aria-labelledby="auditoria-resultados-titulo" aria-busy={cargando}>
-      <div className="admin-audit__toolbar">
-        <div>
-          <h2 id="auditoria-resultados-titulo">Eventos registrados</h2>
-          <p className="muted" aria-live="polite">
-            {cargando ? 'Cargando actividad…' : error ? 'No se pudieron cargar los eventos.'
-              : `${total.toLocaleString('es-PE')} eventos encontrados`}
-          </p>
+    <section className="admin-audit__results" aria-labelledby="auditoria-resultados-titulo" aria-busy={cargando}>
+      <h2 id="auditoria-resultados-titulo"><PetlyIcon name="clipboard" />Eventos registrados</h2>
+      {cargando ? <p className="admin-audit__status" role="status">Cargando actividad…</p>
+        : error ? <div className="admin-audit__status">
+          <Feedback error={'No se pudieron cargar los eventos. ' + error} />
+          <button type="button" className="secondary" onClick={actualizar}>Reintentar</button>
         </div>
-      </div>
-
-      {cargando ? <p role="status">Cargando registros…</p>
-        : !error && resultado?.empty ? <p className="admin-audit__empty">No hay eventos que coincidan con estos filtros.</p>
-          : !error && resultado && <>
-            <div className="admin-audit__table-wrap">
-              <table className="admin-audit__table">
-                <thead><tr>
-                  <th scope="col">Fecha y hora</th>
-                  <th scope="col">Actor</th>
-                  <th scope="col">Acción</th>
-                  <th scope="col">Origen</th>
-                  <th scope="col">Recurso</th>
-                </tr></thead>
-                <tbody>{resultado.content.map(evento => <tr key={evento.eventoId}>
-                  <td><time dateTime={evento.ocurridoEn}>{fechaHora(evento.ocurridoEn)}</time></td>
-                  <td>
-                    <strong>
-                      {evento.actorNombre || (evento.actorUsuarioId == null
-                        ? 'Sistema'
-                        : `Usuario #${evento.actorUsuarioId}`)}
-                    </strong>
-                    {evento.actorNombre && evento.actorUsuarioId != null && <small>Usuario #{evento.actorUsuarioId}</small>}
-                    <small>{evento.actorRol}</small>
-                  </td>
-                  <td><code>{evento.accion}</code></td>
-                  <td>{evento.origen}</td>
-                  <td>
-                    {[evento.recursoTipo, evento.recursoId && `#${evento.recursoId}`].filter(Boolean).join(' ') || '—'}
-                    {evento.detalle && <div>{evento.detalle}</div>}
-                  </td>
-                </tr>)}</tbody>
-              </table>
+        : resultado && <>
+          <p className="admin-audit__count" role="status">{total.toLocaleString('es-PE')}
+            {total === 1 ? ' evento encontrado' : ' eventos encontrados'}
+          </p>
+          {hayEventos ? <table className="admin-audit__table" role="table" aria-labelledby="auditoria-resultados-titulo">
+            <thead role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader"><PetlyIcon name="calendar" />Fecha y hora</th>
+              <th scope="col" role="columnheader"><PetlyIcon name="users" />Actor</th>
+              <th scope="col" role="columnheader">Acción</th>
+              <th scope="col" role="columnheader">Origen</th>
+              <th scope="col" role="columnheader"><PetlyIcon name="file" />Recurso</th>
+            </tr></thead>
+            <tbody role="rowgroup">{resultado.content.map(evento => <FilaEvento key={evento.eventoId} evento={evento} />)}</tbody>
+          </table> : <p className="admin-audit__status">
+            {hayFiltros ? 'No hay eventos que coincidan con estos filtros.' : 'Aún no hay eventos registrados.'}
+          </p>}
+          <nav className="admin-audit__pagination" aria-label="Páginas del registro de actividad">
+            <span>Página {resultado.totalPages ? resultado.number + 1 : 1} de {Math.max(resultado.totalPages, 1)}</span>
+            <div>
+              <button type="button" className="secondary" onClick={() => setPagina(value => value - 1)} disabled={pagina === 0}>
+                <PetlyIcon name="left" />Anterior
+              </button>
+              <button type="button" className="secondary" onClick={() => setPagina(value => value + 1)}
+                disabled={resultado.last || !resultado.totalPages}>
+                Siguiente<PetlyIcon name="right" />
+              </button>
             </div>
-
-            <nav className="admin-audit__pagination" aria-label="Páginas del registro de actividad">
-              <span>Página {pagina + 1} de {Math.max(totalPaginas, 1)}</span>
-              <div>
-                <button type="button" className="secondary" onClick={() => setPagina(value => Math.max(0, value - 1))}
-                  disabled={cargando || pagina === 0}>
-                  Anterior
-                </button>
-                <button type="button" className="secondary" onClick={() => setPagina(value => value + 1)}
-                  disabled={cargando || resultado.last}>
-                  Siguiente
-                </button>
-              </div>
-            </nav>
-          </>}
+          </nav>
+        </>}
     </section>
-  </main>;
+  </div>;
 }
