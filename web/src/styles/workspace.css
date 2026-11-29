@@ -800,39 +800,6 @@
   letter-spacing: 0.04em;
   font-weight: 700;
 }
-.workspace-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-left: auto;
-}
-.workspace-nav__home,
-.workspace-nav__trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  min-height: 46px;
-  padding: 0.65rem 0.9rem;
-  border: 0;
-  border-radius: 10px;
-  color: #fff;
-  background: transparent;
-  font-size: 0.92rem;
-  text-decoration: none;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.workspace-nav__home.active,
-.workspace-nav__trigger.is-current {
-  background: rgb(255 255 255 / 12%);
-}
-.workspace-nav__home:hover,
-.workspace-nav__trigger:hover,
-.workspace-nav__trigger[aria-expanded='true'] {
-  color: #fff;
-  background: rgb(255 255 255 / 20%);
-}
 .workspace-dropdown {
   position: relative;
 }
@@ -845,7 +812,6 @@
   transform: translateY(-0.12rem) rotate(45deg);
   transition: transform 160ms ease;
 }
-.workspace-nav__trigger[aria-expanded='true'] .nav-chevron,
 .workspace-account__trigger[aria-expanded='true'] .nav-chevron,
 .catalog-filters[open] .nav-chevron {
   transform: translateY(0.1rem) rotate(225deg);
@@ -2385,32 +2351,6 @@
     background: transparent;
     color: #fff;
     font-size: 0.85rem;
-  }
-  .workspace-nav {
-    display: none;
-    order: 4;
-    width: 100%;
-    margin: 0;
-    padding: 0.65rem 0 0.5rem;
-    border-top: 1px solid rgb(255 255 255 / 20%);
-  }
-  .workspace-nav.is-open {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .workspace-nav__trigger,
-  .workspace-nav__home {
-    width: 100%;
-    justify-content: space-between;
-    padding-inline: 0.9rem;
-    text-align: left;
-  }
-  .workspace-nav .workspace-menu {
-    position: static;
-    width: 100%;
-    max-width: none;
-    margin: 0.35rem 0 0.5rem;
-    box-shadow: none;
   }
   .workspace-account {
     padding-left: 0.75rem;

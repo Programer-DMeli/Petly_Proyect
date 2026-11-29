@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import AsistenteChat from '../../../../components/AsistenteChat';
+import MensajesFlotante from '../../../../components/MensajesFlotante';
 import PetlyIcon from '../../../../components/PetlyIcon';
 import { modalidad } from '../../../seguimiento/cronogramaDatos';
 import {
@@ -211,7 +212,10 @@ export default function ShelterAgenda({
         <Link className="shelter-text-link" to="/albergue/seguimientos">
           Ver seguimientos <PetlyIcon name="forward" />
         </Link>
-        <AsistenteChat inline />
+      </div>
+      <div className="shelter-agenda__accesses">
+        <MensajesFlotante espacio="albergue" />
+        <AsistenteChat />
       </div>
     </aside>
   );

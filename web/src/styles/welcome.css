@@ -302,14 +302,9 @@
 .welcome-carousel:focus-visible,
 .welcome-carousel a:focus-visible,
 .welcome-carousel button:focus-visible,
-.public-header a:focus-visible,
 .auth--embedded :is(input, button, a):focus-visible {
   outline: 3px solid #b84d04;
   outline-offset: 3px;
-}
-
-.public-header a:focus-visible {
-  outline-color: #ffd18c;
 }
 
 .welcome-carousel__announcement {

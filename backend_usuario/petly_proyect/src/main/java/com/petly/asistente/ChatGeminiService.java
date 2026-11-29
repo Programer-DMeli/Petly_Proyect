@@ -2,8 +2,15 @@ package com.petly.asistente;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petly.common.exception.ApiException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -159,20 +167,34 @@ public class ChatGeminiService {
     }
 
     private static final Logger log = LoggerFactory.getLogger(ChatGeminiService.class);
+    private static final long MAX_RETRY_DELAY_MS = 2_000;
+    private static final long RETRY_WINDOW_MS = 4_000;
     private final RestTemplate http;
     private final String key;
     private final String model;
     private final ObjectMapper json = new ObjectMapper();
+    private final Semaphore providerSlots = new Semaphore(8);
 
     public ChatGeminiService(@Value("${GEMINI_API_KEY:}") String key,
             @Value("${GEMINI_CHAT_MODEL:${GEMINI_MODEL:gemini-3.5-flash-lite}}") String model,
             @Value("${GEMINI_TIMEOUT_SECONDS:20}") int timeout) {
-        this.key = key;
-        this.model = model;
+        this.key = configurationValue(key);
+        this.model = configurationValue(model);
         var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5000);
-        factory.setReadTimeout(Math.clamp(timeout, 1, 40) * 1000);
+        factory.setConnectTimeout(3_000);
+        factory.setReadTimeout(Math.clamp(timeout, 1, 15) * 1_000);
         http = new RestTemplate(factory);
+    }
+
+    // Spring can load .env as a properties file, where surrounding quotes remain part of the value.
+    private static String configurationValue(String raw) {
+        String value = raw.strip();
+        if (value.length() < 2) return value;
+        char quote = value.charAt(0);
+        if ((quote == '"' || quote == '\'') && value.charAt(value.length() - 1) == quote) {
+            return value.substring(1, value.length() - 1).strip();
+        }
+        return value;
     }
 
     public String reply(ChatRequest request) {
@@ -186,6 +208,17 @@ public class ChatGeminiService {
         if (key.isBlank() || !model.matches("[a-zA-Z0-9.-]+")) {
             throw new ApiException(503, "El asistente todavía no está disponible. Inténtalo más tarde.");
         }
+        if (!providerSlots.tryAcquire()) {
+            return ChatLocalGuide.reply(request, role);
+        }
+        try {
+            return providerReply(request, role);
+        } finally {
+            providerSlots.release();
+        }
+    }
+
+    private String providerReply(ChatRequest request, String role) {
         var contents = request.messages().stream()
                 .map(message -> Map.of("role", message.role(), "parts", List.of(Map.of("text", message.text()))))
                 .toList();
@@ -203,18 +236,59 @@ public class ChatGeminiService {
             } catch (HttpStatusCodeException ex) {
                 int status = ex.getStatusCode().value();
                 log.warn("Chat Gemini: HTTP={}, intento={}", status, attempt + 1);
-                boolean withinBudget = System.nanoTime() - started < 10_000_000_000L;
-                if (attempt == 0 && withinBudget && (status == 429 || status == 503 || status == 502 || status == 504)) {
-                    pause();
+                if (status == 404) return ChatLocalGuide.reply(request, role);
+                if (status != 408 && status != 429 && status != 500 && status != 502 && status != 503 && status != 504) {
+                    throw unavailable();
+                }
+                if (attempt == 0 && retryWithinBudget(ex, started)) {
                     continue;
                 }
-                throw new ApiException(503, "El asistente está ocupado en este momento. Espera un poco y vuelve a intentar.");
+                return ChatLocalGuide.reply(request, role);
+            } catch (ResourceAccessException ex) {
+                log.warn("Chat Gemini: conexión fallida, tipo={}", ex.getMostSpecificCause().getClass().getSimpleName());
+                return ChatLocalGuide.reply(request, role);
             } catch (RestClientException ex) {
-                log.warn("Chat Gemini: conexión fallida, tipo={}", ex.getClass().getSimpleName());
-                throw new ApiException(503, "No pudimos conectar con el asistente. Tu mensaje sigue disponible para reintentar.");
+                log.warn("Chat Gemini: cliente HTTP, tipo={}", ex.getClass().getSimpleName());
+                throw unavailable();
             }
         }
-        throw new ApiException(503, "El asistente está ocupado. Inténtalo más tarde.");
+        return ChatLocalGuide.reply(request, role);
+    }
+
+    private boolean retryWithinBudget(HttpStatusCodeException error, long started) {
+        var headers = error.getResponseHeaders();
+        String retryAfter = headers == null ? null : headers.getFirst(HttpHeaders.RETRY_AFTER);
+        long requestedDelay = retryDelay(retryAfter);
+        // A quota or billing limit may outlast this request. Only retry a 429 with an explicit short wait.
+        if (requestedDelay < 0 && error.getStatusCode().value() == 429) return false;
+        long delay = Math.max(requestedDelay, ThreadLocalRandom.current().nextLong(650, 1_001));
+        long elapsed = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        if (delay > MAX_RETRY_DELAY_MS || elapsed + delay >= RETRY_WINDOW_MS) return false;
+        try {
+            Thread.sleep(delay);
+            return true;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private static long retryDelay(String header) {
+        if (header == null || header.isBlank()) return -1;
+        String value = header.strip();
+        if (value.matches("[0-9]+")) {
+            try {
+                return Math.multiplyExact(Long.parseLong(value), 1_000);
+            } catch (IllegalArgumentException | ArithmeticException ex) {
+                return Long.MAX_VALUE;
+            }
+        }
+        try {
+            Instant next = ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+            return Math.max(0, Duration.between(Instant.now(), next).toMillis());
+        } catch (DateTimeParseException ex) {
+            return -1;
+        }
     }
 
     static void validateConversation(ChatRequest request) {
@@ -260,11 +334,4 @@ public class ChatGeminiService {
         return new ApiException(503, "No pudimos completar la respuesta. Puedes volver a intentar.");
     }
 
-    private void pause() {
-        try { Thread.sleep(750); }
-        catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw unavailable();
-        }
-    }
 }

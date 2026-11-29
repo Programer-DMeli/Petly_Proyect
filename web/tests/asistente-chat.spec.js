@@ -41,7 +41,11 @@ for (const role of ['ADOPTANTE', 'ALBERGUE']) {
       await route.fulfill({ json: { reply: bodies.length === 1 ? '¿Qué necesitas saber?' : 'Continuemos con tu consulta.' } });
     });
     await login(page, role);
-    await page.getByRole('button', { name: 'Abrir asistente Petly' }).click();
+    if (role === 'ALBERGUE') await navegar(page, '/albergue/mascotas');
+    const launcher = page.getByRole('button', {
+      name: role === 'ALBERGUE' ? 'Petly-Asistente' : 'Abrir asistente Petly',
+    });
+    await launcher.click();
     const quickQuestion = role === 'ALBERGUE' ? '¿Cómo registro una mascota?' : '¿Cómo empiezo una adopción?';
     const suggestions = page.getByRole('list', { name: 'Preguntas sugeridas' });
     await expect(page.getByRole('heading', { name: '¡Hola! Soy Petly' })).toBeVisible();
@@ -52,7 +56,7 @@ for (const role of ['ADOPTANTE', 'ALBERGUE']) {
     await expect(suggestions).toHaveCount(0);
     await page.getByRole('button', { name: 'Cerrar asistente' }).click();
     await navegar(page, role === 'ALBERGUE' ? '/albergue/solicitudes' : '/adoptante/disponibilidad');
-    await page.getByRole('button', { name: 'Abrir asistente Petly' }).click();
+    await launcher.click();
     await expect(page.getByRole('log')).toContainText('¿Qué necesitas saber?');
     await page.getByLabel('Tu consulta', { exact: true }).fill('¿Y el siguiente paso?');
     await page.getByRole('button', { name: 'Enviar', exact: true }).click();
@@ -67,7 +71,8 @@ for (const role of ['ADOPTANTE', 'ALBERGUE']) {
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page.getByRole('dialog', { name: 'Asistente Petly' })).toHaveCount(0);
     await login(page, role);
-    await page.getByRole('button', { name: 'Abrir asistente Petly' }).click();
+    if (role === 'ALBERGUE') await navegar(page, '/albergue/mascotas');
+    await launcher.click();
     await expect(page.getByRole('log')).toBeEmpty();
     await expect(suggestions.getByRole('button', { name: quickQuestion, exact: true })).toBeVisible();
   });
@@ -106,12 +111,15 @@ test('muestra una guía larga desde el primer paso y mantiene visible el formula
     json: { reply: ['¡Vamos paso a paso!', ...steps, 'Puedes revisar la guía cuando quieras.'].join('\n\n') },
   }));
   await login(page, 'ALBERGUE');
+  await page.setViewportSize({ width: 1440, height: 920 });
   await page.getByRole('button', { name: 'Abrir asistente Petly' }).click();
   const panel = page.getByRole('dialog', { name: 'Asistente Petly' });
-  expect((await panel.boundingBox()).width).toBe(500);
+  await expect(panel).toHaveCSS('width', '560px');
+  await expect(panel).toHaveCSS('height', '820px');
 
   await page.setViewportSize({ width: 506, height: 828 });
-  expect((await panel.boundingBox()).width).toBe(490);
+  await expect(panel).toHaveCSS('width', '490px');
+  await expect(panel).toHaveCSS('height', '812px');
   await panel.getByLabel('Tu consulta').fill('¿Me explicas el proceso paso a paso?');
   await panel.getByRole('button', { name: 'Enviar', exact: true }).click();
   const log = panel.getByRole('log');
@@ -124,6 +132,11 @@ test('muestra una guía larga desde el primer paso y mantiene visible el formula
   await log.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(items.last()).toBeInViewport();
   await expect(log.getByText('Puedes revisar la guía cuando quieras.')).toBeInViewport();
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(panel).toHaveCSS('width', '374px');
+  await expect(panel).toHaveCSS('height', '684px');
+  await expect(panel.getByLabel('Tu consulta')).toBeInViewport();
 });
 
 test('el catálogo reúne preguntas y cuidados de la ficha y el asistente enlaza la guía', async ({ page }) => {

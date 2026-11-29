@@ -21,6 +21,7 @@
   object-fit: contain;
 }
 .petly-chat-backdrop {
+  --chat-edge: 24px;
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -28,7 +29,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
-  padding: 24px;
+  padding: var(--chat-edge);
 }
 .petly-chat {
   --chat-ink: #143f33;
@@ -36,8 +37,8 @@
   --chat-accent: #17634f;
   --chat-border: #d6e5db;
   --chat-gutter: clamp(14px, 4vw, 24px);
-  width: min(500px, 100%);
-  height: min(740px, calc(100dvh - 48px));
+  width: min(560px, 100%);
+  height: min(820px, calc(100dvh - 2 * var(--chat-edge)));
   display: flex;
   flex-direction: column;
   background: #f7faf6;
@@ -340,10 +341,9 @@
 }
 @media (max-width: 560px), (max-height: 500px) {
   .petly-chat-backdrop {
-    padding: 8px;
+    --chat-edge: 8px;
   }
   .petly-chat {
-    height: min(740px, calc(100dvh - 16px));
     border-radius: 20px;
   }
   .petly-chat-launcher {

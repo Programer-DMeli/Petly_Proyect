@@ -29,6 +29,24 @@ Windows documentado en `.env.example` y en `../../docs/instalacion.md`.
 | `DB_USERNAME` | `root` | Usuario local |
 | `DB_PASSWORD` | vacío | Contraseña local (nunca en Git) |
 
+## Asistente Petly
+
+Spring envía las consultas por HTTPS a Gemini con `GEMINI_API_KEY` en un encabezado del servidor.
+El cliente solo se autentica ante Petly y no necesita la clave de Gemini. Las consultas
+requieren una sesión de adoptante o albergue y tienen un límite por cuenta.
+
+Ante errores temporales, el chat realiza como máximo un reintento con una espera breve y
+aleatoria. Si Gemini solicita una espera mayor, pierde la conexión o el modelo no está disponible,
+el chat muestra una guía local identificada como tal. Cada rol tiene respuestas preparadas para
+las preguntas sugeridas de Petly Web. El chat permite hasta ocho consultas simultáneas al
+proveedor por instancia y usa la guía si esos espacios están ocupados. La lectura de Gemini para
+el chat usa `GEMINI_TIMEOUT_SECONDS` con un máximo de 15 segundos por intento.
+
+Antes de una presentación, comprueba el flujo con una cuenta de demostración y una pregunta
+sugerida, por ejemplo «¿Cómo registro una mascota?» en el espacio del albergue. Si Gemini falla
+durante la presentación, esa misma pregunta puede mostrar la guía local mientras Spring siga
+disponible.
+
 ## Estructura de paquetes
 
 ```

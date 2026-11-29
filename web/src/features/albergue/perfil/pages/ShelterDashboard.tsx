@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
-import MensajesFlotante from '../../../../components/MensajesFlotante';
 import PetlyIcon, { type PetlyIconName } from '../../../../components/PetlyIcon';
 import { mediaUrl } from '../../../../services/http';
 import type { EstadoSolicitudAdopcion } from '../../../../services/types';
@@ -46,7 +45,6 @@ const actions = [
     icon: 'paw',
     primary: true,
   },
-  { label: 'Mensajes', to: '/albergue/mensajes' },
   {
     label: 'Publicar evento',
     to: '/albergue/eventos#publicar-evento',
@@ -338,19 +336,15 @@ export default function ShelterDashboard() {
             <h2 id="shelter-quick-title">Accesos rápidos</h2>
             <p>Ve directo a las tareas más frecuentes.</p>
             <div className="shelter-quick__grid">
-              {actions.map(action =>
-                !('icon' in action) ? (
-                  <MensajesFlotante key={action.to} espacio="albergue" inline />
-                ) : (
-                  <Link
-                    key={action.to}
-                    className={`shelter-quick__link${action.primary ? ' shelter-quick__link--primary' : ''}`}
-                    to={action.to}
-                  >
-                    <PetlyIcon name={action.icon} /> {action.label}
-                  </Link>
-                )
-              )}
+              {actions.map(action => (
+                <Link
+                  key={action.to}
+                  className={`shelter-quick__link${action.primary ? ' shelter-quick__link--primary' : ''}`}
+                  to={action.to}
+                >
+                  <PetlyIcon name={action.icon} /> {action.label}
+                </Link>
+              ))}
             </div>
           </section>
         </div>

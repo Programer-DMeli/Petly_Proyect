@@ -4,7 +4,6 @@ import { getSession, subscribe } from '../services/session';
 import { errorMessage, json, spring } from '../services/http';
 import { useDialogFocus } from '../services/useDialogFocus';
 import AsistenteRespuesta from './AsistenteRespuesta';
-import PetlyIcon from './PetlyIcon';
 import '../styles/asistente-chat.css';
 
 type Message = { role: 'user' | 'model'; text: string };
@@ -116,12 +115,12 @@ function Conversation({ shelter, inline }: { shelter: boolean; inline: boolean }
       <button
         className={inline ? 'shelter-agenda__assistant' : 'petly-chat-launcher'}
         type="button"
-        aria-label="Abrir asistente Petly"
+        aria-label={inline ? 'Petly-Asistente' : 'Abrir asistente Petly'}
         aria-expanded={open}
         aria-controls="petly-chat"
         onClick={() => setOpen(true)}
       >
-        {inline ? <PetlyIcon name="sparkle" /> : <img src={avatar} alt="" />}
+        <img src={avatar} alt="" />
       </button>
       {open && (
         <div className="petly-chat-backdrop">

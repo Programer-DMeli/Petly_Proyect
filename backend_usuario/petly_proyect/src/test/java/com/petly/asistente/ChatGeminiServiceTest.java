@@ -2,8 +2,11 @@ package com.petly.asistente;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petly.common.exception.ApiException;
+import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.http.client.MockClientHttpRequest;
@@ -28,7 +31,7 @@ class ChatGeminiServiceTest {
     }
 
     @Test void sendsServerInstructionsAndOrderedConversation() throws Exception {
-        var service = new ChatGeminiService("fake", "gemini-3.1-flash-lite", 1);
+        var service = new ChatGeminiService("\"fake\"", "'gemini-3.1-flash-lite'", 1);
         var server = MockRestServiceServer.bindTo((RestTemplate) ReflectionTestUtils.getField(service, "http")).build();
         server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"))
                 .andExpect(header("x-goog-api-key", "fake"))
@@ -74,6 +77,62 @@ class ChatGeminiServiceTest {
         server.expect(anything()).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         server.expect(anything()).andRespond(withSuccess(response("¿Cuántas horas estaría sola?"), MediaType.APPLICATION_JSON));
         assertEquals("¿Cuántas horas estaría sola?", service.reply(conversation()));
+        server.verify();
+    }
+
+    @Test void switchesToLocalShelterGuideAfterOnlyOneRetry() {
+        var service = new ChatGeminiService("fake", "gemini-test", 1);
+        var server = MockRestServiceServer.bindTo((RestTemplate) ReflectionTestUtils.getField(service, "http")).build();
+        server.expect(anything()).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(anything()).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        var question = new ChatRequest(List.of(new ChatRequest.Message("user", "¿CÓMO registro una mascota?")), "web");
+        var reply = service.reply(question, "ALBERGUE");
+        assertTrue(reply.startsWith("Guía local de Petly."));
+        assertTrue(reply.contains("Mascotas registradas"));
+        server.verify();
+    }
+
+    @Test void doesNotRetryWhenProviderRequestsALongWait() {
+        for (var status : List.of(HttpStatus.TOO_MANY_REQUESTS, HttpStatus.SERVICE_UNAVAILABLE)) {
+            var service = new ChatGeminiService("fake", "gemini-test", 1);
+            var server = MockRestServiceServer.bindTo((RestTemplate) ReflectionTestUtils.getField(service, "http")).build();
+            server.expect(anything()).andRespond(withStatus(status).header(HttpHeaders.RETRY_AFTER, "30"));
+            var question = new ChatRequest(List.of(new ChatRequest.Message("user", "¿Cómo completo mi cuestionario?")));
+            var reply = service.reply(question, "ADOPTANTE");
+            assertTrue(reply.startsWith("Guía local de Petly."));
+            assertTrue(reply.contains("Mi cuestionario"));
+            server.verify();
+        }
+    }
+
+    @Test void networkFailureUsesGenericGuideWithoutEchoingTheQuestion() {
+        var service = new ChatGeminiService("fake", "gemini-test", 1);
+        var server = MockRestServiceServer.bindTo((RestTemplate) ReflectionTestUtils.getField(service, "http")).build();
+        server.expect(anything()).andRespond(withException(new IOException("mensaje técnico del proveedor")));
+        var question = new ChatRequest(List.of(new ChatRequest.Message("user", "Información privada de prueba")));
+        var reply = service.reply(question, "ADOPTANTE");
+        assertTrue(reply.startsWith("Guía local de Petly."));
+        assertFalse(reply.contains("Información privada"));
+        assertFalse(reply.contains("mensaje técnico"));
+        server.verify();
+    }
+
+    @Test void doesNotSendAnotherRequestWhenProviderSlotsAreFull() {
+        var service = new ChatGeminiService("fake", "gemini-test", 1);
+        var server = MockRestServiceServer.bindTo((RestTemplate) ReflectionTestUtils.getField(service, "http")).build();
+        var slots = (Semaphore) ReflectionTestUtils.getField(service, "providerSlots");
+        slots.acquireUninterruptibly(8);
+        assertTrue(service.reply(conversation()).startsWith("Guía local de Petly."));
+        server.verify();
+    }
+
+    @Test void providerPermissionErrorsAreNotRetriedOrExposed() {
+        var service = new ChatGeminiService("fake", "gemini-test", 1);
+        var server = MockRestServiceServer.bindTo((RestTemplate) ReflectionTestUtils.getField(service, "http")).build();
+        server.expect(anything()).andRespond(withStatus(HttpStatus.FORBIDDEN).body("detalle privado del proveedor"));
+        var error = assertThrows(ApiException.class, () -> service.reply(conversation()));
+        assertEquals(503, error.status);
+        assertFalse(error.getMessage().contains("detalle privado"));
         server.verify();
     }
 

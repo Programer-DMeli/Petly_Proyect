@@ -59,6 +59,102 @@ test('Mensajes recupera el hilo sin volver a cargar la lista en cada sondeo', as
   await expect.poll(() => lists).toBe(initialLists + 1);
 });
 
+for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 }]) {
+  test(`tarjetas y formularios de Mensajes del albergue a ${viewport.width} px`, async ({ page }, testInfo) => {
+    const base = '/api/mensajeria/conversaciones/';
+    const session = { token: 'sesion-sintetica', expiresIn: 3600, user: { id: '7', correo: 'albergue@example.test', rol: 'ALBERGUE' } };
+    const message = { id: 1, propio: false, texto: 'Hola, me interesa la adopción de Nube.', creado_en: '2026-11-27T11:00:00Z', adjuntos: [] };
+    const first = {
+      id: 41, solicitud_id: null, mascota: 'Consulta general', nombre_contacto: 'Adoptante',
+      no_leidos: 0, promedio_respuesta_horas: null, ultimo_mensaje: null,
+      bloqueada: false, bloqueada_por_mi: false, puede_enviar: true,
+    };
+    const second = {
+      ...first, id: 42, mascota: 'Nube', solicitud_id: 22, no_leidos: 2, ultimo_mensaje: message,
+    };
+    const messages = [message];
+    let welcome = 'Bienvenido a nuestro albergue.';
+    let sends = 0;
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      const request = route.request();
+      const send = json => route.fulfill({ json });
+      switch (path) {
+        case '/api/auth/refresh': return send(session);
+        case '/api/albergue/alertas-compatibilidad': return send({ results: [], no_leidas: 0 });
+        case '/api/mensajeria/bienvenida/':
+          if (request.method() === 'PUT') welcome = request.postDataJSON().texto;
+          return send({ texto: welcome });
+        case base + 'no-leidos/': return send({ no_leidos: 2 });
+        case base: return send([first, second]);
+        case base + '41/': return send({ conversacion: first, mensajes: [] });
+        case base + '42/': return send({ conversacion: second, mensajes: messages });
+        case base + '42/leer/': return route.fulfill({ status: 204 });
+        case base + '41/mensajes/':
+        case base + '42/mensajes/':
+          if (request.method() === 'POST') {
+            sends++;
+            expect(request.postData()).toContain('Podemos coordinar una visita.');
+            messages.push({ ...message, id: 2, propio: true, texto: 'Podemos coordinar una visita.' });
+            return route.fulfill({ status: 201, json: messages.at(-1) });
+          }
+          return send({ mensajes: [], leidos_hasta_id: null });
+        default: return send({ results: [], count: 0 });
+      }
+    });
+
+    await page.setViewportSize(viewport);
+    await page.goto('/albergue/mensajes');
+    const nav = page.getByRole('navigation', { name: 'Conversaciones' });
+    const inactive = nav.getByRole('button', { name: /Nube · Solicitud #22/ });
+    await expect(page.getByText('Aún no hay mensajes en esta conversación.')).toBeVisible();
+    await expect(nav.getByRole('button', { name: /Consulta general/ })).toHaveAttribute('aria-current', 'true');
+    await expect(inactive).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(inactive.locator('.chat-directo-list__unread')).toBeVisible();
+
+    await inactive.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(inactive).toBeFocused();
+    await expect(inactive).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/albergue/mensajes/42');
+    await expect(inactive).toHaveAttribute('aria-current', 'true');
+    await expect(inactive).toHaveCSS('background-color', 'rgb(231, 244, 236)');
+    const threadHeading = page.getByRole('heading', { name: 'Adoptante · Nube · Solicitud #22' });
+    await expect(threadHeading).toBeVisible();
+    await expect(inactive.locator('.chat-directo-list__unread')).toHaveCount(0);
+    const [listBox, threadBox] = await Promise.all([nav.boundingBox(), threadHeading.boundingBox()]);
+    if (viewport.width > 1000) expect(threadBox.x).toBeGreaterThan(listBox.x + listBox.width);
+    else expect(threadBox.y).toBeGreaterThan(listBox.y + listBox.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    const cdp = await page.context().newCDPSession(page);
+    await expect(nav).toHaveCSS('backdrop-filter', 'blur(8px)');
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+    await expect(nav).toHaveCSS('background-color', 'rgb(244, 251, 247)');
+    await expect(nav).toHaveCSS('backdrop-filter', 'none');
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    await cdp.detach();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath('mensajes-albergue.png'), fullPage: true });
+
+    const sendButton = page.getByRole('button', { name: 'Enviar', exact: true });
+    await expect(sendButton).toBeDisabled();
+    const composer = page.getByLabel('Mensaje', { exact: true });
+    await composer.fill('Podemos coordinar una visita.');
+    await sendButton.click();
+    await expect(page.getByText('Podemos coordinar una visita.', { exact: true })).toBeVisible();
+    await expect(composer).toBeEmpty();
+    expect(sends).toBe(1);
+    await page.getByText('Mensaje de bienvenida automática', { exact: true }).click();
+    await page.getByLabel('Texto que recibirán los adoptantes al abrir el chat').fill('Gracias por contactarnos.');
+    await page.getByRole('button', { name: 'Guardar bienvenida' }).click();
+    await expect(page.getByText(/Mensaje de bienvenida guardado/)).toBeVisible();
+    expect(welcome).toBe('Gracias por contactarnos.');
+  });
+}
+
 for (const role of ['ALBERGUE', 'ADOPTANTE']) {
   test(`lectura sincroniza ambos contadores en ${role} sin volver a pedir la lista`, async ({ page }) => {
     const workspace = role === 'ALBERGUE' ? '/albergue' : '/adoptante';

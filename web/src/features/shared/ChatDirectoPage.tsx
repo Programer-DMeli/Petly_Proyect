@@ -305,28 +305,142 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
     catch (e) { setError(errorMessage(e)); }
   }
 
-  return <section className="card">
-    <h1>Mensajes</h1>
-    <Feedback error={error || threadError || listError} success={success} />
-    {role === 'ALBERGUE' && <details className="card shelter-form-panel"><summary className="shelter-inline-title"><PetlyIcon name="message" /> Mensaje de bienvenida automática</summary><label>Texto que recibirán los adoptantes al abrir el chat<textarea maxLength={1000} value={welcome} onChange={e => setWelcome(e.target.value)} /></label><button type="button" onClick={() => void saveWelcome()}>Guardar bienvenida</button></details>}
-    <div className="chat-directo-layout">
-      <nav aria-label="Conversaciones" className="chat-directo-list">{conversations.map(item => <button type="button" key={item.id} aria-current={String(item.id) === id} onClick={() => {
-        activeConversationRef.current = item.id;
-        void navigate(`${rutaMensajes}/${item.id}`);
-      }}><strong>{item.nombre_contacto}</strong><span>{item.mascota}{item.solicitud_id != null && ` · Solicitud #${item.solicitud_id}`}</span><small>{item.ultimo_mensaje?.texto || item.ultimo_mensaje?.adjuntos[0]?.nombre_original || 'Sin mensajes'}{item.no_leidos ? ` · ${item.no_leidos} sin leer` : ''}</small></button>)}{conversations.length === 0 && <p>Aún no hay conversaciones. Abre una desde una solicitud de adopción.</p>}</nav>
-      <div className="chat-directo-thread">
-        {thread && String(thread.conversacion.id) === id ? <>
-          <header><h2>{thread.conversacion.nombre_contacto} · {thread.conversacion.mascota}{thread.conversacion.solicitud_id != null && ` · Solicitud #${thread.conversacion.solicitud_id}`}</h2><p>Tiempo promedio de respuesta: {thread.conversacion.promedio_respuesta_horas == null ? 'sin datos' : `${thread.conversacion.promedio_respuesta_horas} h`}</p></header>
-          {thread.conversacion.bloqueada && <p role="status">Esta conversación tiene un bloqueo. {thread.conversacion.puede_enviar ? 'La otra persona no puede enviarte mensajes nuevos.' : 'Esta persona te bloqueó y no puedes enviarle mensajes.'}</p>}
-          <div ref={setTranscript} className="chat-directo-messages" aria-live="polite">{thread.mensajes.map(message => <article key={message.id} className={message.propio ? 'chat-directo-message mine' : 'chat-directo-message'}><p>{message.texto}</p>{message.adjuntos.map(fileItem => <button key={fileItem.id} type="button" className="secondary" onClick={() => void downloadAttachment(fileItem.descarga, fileItem.nombre_original)}>{fileItem.nombre_original} · descargar</button>)}<small>{message.bienvenida_automatica ? 'Bienvenida automática · ' : ''}{new Date(message.creado_en).toLocaleString('es-PE')}{message.propio && message.leido ? ' · Leído' : ''}</small></article>)}</div>
-          <form key={id} onSubmit={e => void send(e)}><label htmlFor="chat-directo-draft" className={role === 'ALBERGUE' ? 'shelter-inline-title' : undefined}>{role === 'ALBERGUE' && <PetlyIcon name="message" />}Mensaje</label><textarea id="chat-directo-draft" maxLength={4000} value={draft} onChange={e => setDraft(e.target.value)} disabled={!thread.conversacion.puede_enviar} /><label>Adjunto (JPG, PNG o PDF; máximo 10 MB)<input type="file" accept="image/jpeg,image/png,application/pdf" onChange={e => setFile(e.target.files?.[0] ?? null)} disabled={!thread.conversacion.puede_enviar} /></label>{file && <p>{file.name}</p>}<button disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>{busy ? 'Enviando…' : 'Enviar'}</button></form>
-          <div className="chat-directo-actions"><label>Motivo del reporte<select value={reason} onChange={e => setReason(e.target.value)}><option value="ACOSO">Acoso o amenazas</option><option value="FRAUDE">Fraude o suplantación</option><option value="CONTENIDO">Contenido inapropiado</option><option value="OTRO">Otro motivo</option></select></label><button type="button" className="secondary" onClick={() => void moderate('reportar')}>Reportar conversación</button><details key={id}><summary>Opciones de conversación</summary><button type="button" className={thread.conversacion.bloqueada_por_mi ? 'secondary' : 'danger'} disabled={moderating} onClick={event => {
-            event.currentTarget.closest('details')?.removeAttribute('open');
-            void moderate(thread.conversacion.bloqueada_por_mi ? 'desbloquear' : 'bloquear');
-          }}>{thread.conversacion.bloqueada_por_mi ? 'Desbloquear' : 'Bloquear'}</button></details></div>
-        </> : id ? <p role="status">{threadError ? 'Volviendo a intentar cargar la conversación…' : 'Cargando conversación…'}</p>
-          : <p>Selecciona una conversación para ver los mensajes.</p>}
+  const shelter = role === 'ALBERGUE';
+
+  return (
+    <section className={shelter ? 'card chat-directo-panel--shelter' : 'card'}>
+      <h1>Mensajes</h1>
+      <Feedback error={error || threadError || listError} success={success} />
+      {shelter && (
+        <details className="card shelter-form-panel chat-directo-welcome">
+          <summary className="shelter-inline-title">
+            <PetlyIcon name="message" /> Mensaje de bienvenida automática
+          </summary>
+          <label>
+            Texto que recibirán los adoptantes al abrir el chat
+            <textarea maxLength={1000} value={welcome} onChange={e => setWelcome(e.target.value)} />
+          </label>
+          <button type="button" onClick={() => void saveWelcome()}>Guardar bienvenida</button>
+        </details>
+      )}
+      <div className="chat-directo-layout">
+        <nav aria-label="Conversaciones" className="chat-directo-list">
+          {shelter && <h2><PetlyIcon name="message" /> Conversaciones</h2>}
+          {conversations.map(item => {
+            const preview = item.ultimo_mensaje?.texto || item.ultimo_mensaje?.adjuntos[0]?.nombre_original || 'Sin mensajes';
+            return (
+              <button type="button" key={item.id} aria-current={String(item.id) === id} onClick={() => {
+                activeConversationRef.current = item.id;
+                void navigate(`${rutaMensajes}/${item.id}`);
+              }}>
+                <strong>{item.nombre_contacto}</strong>
+                <span className="chat-directo-list__context">
+                  {item.mascota}{item.solicitud_id != null && ` · Solicitud #${item.solicitud_id}`}
+                </span>
+                <small className="chat-directo-list__preview">
+                  {preview}{!shelter && item.no_leidos ? ` · ${item.no_leidos} sin leer` : ''}
+                </small>
+                {shelter && item.no_leidos > 0 && (
+                  <span className="chat-directo-list__unread">
+                    <span aria-hidden="true">{item.no_leidos > 99 ? '99+' : item.no_leidos}</span>
+                    <span className="visually-hidden">{item.no_leidos} sin leer</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {conversations.length === 0 && <p>Aún no hay conversaciones. Abre una desde una solicitud de adopción.</p>}
+        </nav>
+        <div className="chat-directo-thread">
+          {thread && String(thread.conversacion.id) === id ? (
+            <>
+              <header className="chat-directo-thread__heading">
+                {shelter && <PetlyIcon name="message" />}
+                <div>
+                  <h2>
+                    {thread.conversacion.nombre_contacto} · {thread.conversacion.mascota}
+                    {thread.conversacion.solicitud_id != null && ` · Solicitud #${thread.conversacion.solicitud_id}`}
+                  </h2>
+                  <p>
+                    Tiempo promedio de respuesta: {thread.conversacion.promedio_respuesta_horas == null
+                      ? 'sin datos' : `${thread.conversacion.promedio_respuesta_horas} h`}
+                  </p>
+                </div>
+              </header>
+              {thread.conversacion.bloqueada && (
+                <p role="status">
+                  Esta conversación tiene un bloqueo. {thread.conversacion.puede_enviar
+                    ? 'La otra persona no puede enviarte mensajes nuevos.'
+                    : 'Esta persona te bloqueó y no puedes enviarle mensajes.'}
+                </p>
+              )}
+              <div ref={setTranscript} className="chat-directo-messages" aria-live="polite">
+                {shelter && thread.mensajes.length === 0 && (
+                  <p className="chat-directo-messages__empty">Aún no hay mensajes en esta conversación.</p>
+                )}
+                {thread.mensajes.map(message => (
+                  <article key={message.id} className={message.propio ? 'chat-directo-message mine' : 'chat-directo-message'}>
+                    <p>{message.texto}</p>
+                    {message.adjuntos.map(fileItem => (
+                      <button key={fileItem.id} type="button" className="secondary"
+                        onClick={() => void downloadAttachment(fileItem.descarga, fileItem.nombre_original)}>
+                        {fileItem.nombre_original} · descargar
+                      </button>
+                    ))}
+                    <small>
+                      {message.bienvenida_automatica ? 'Bienvenida automática · ' : ''}
+                      {new Date(message.creado_en).toLocaleString('es-PE')}
+                      {message.propio && message.leido ? ' · Leído' : ''}
+                    </small>
+                  </article>
+                ))}
+              </div>
+              <form key={id} className="chat-directo-compose" onSubmit={e => void send(e)}>
+                <label htmlFor="chat-directo-draft" className={shelter ? 'shelter-inline-title' : undefined}>
+                  {shelter && <PetlyIcon name="message" />}Mensaje
+                </label>
+                <textarea id="chat-directo-draft" maxLength={4000} value={draft}
+                  onChange={e => setDraft(e.target.value)} disabled={!thread.conversacion.puede_enviar} />
+                <label className="chat-directo-compose__attachment">
+                  Adjunto (JPG, PNG o PDF; máximo 10 MB)
+                  <input type="file" accept="image/jpeg,image/png,application/pdf"
+                    onChange={e => setFile(e.target.files?.[0] ?? null)} disabled={!thread.conversacion.puede_enviar} />
+                </label>
+                {file && <p className="chat-directo-compose__filename">{file.name}</p>}
+                <button disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>
+                  {busy ? 'Enviando…' : 'Enviar'}
+                </button>
+              </form>
+              <div className="chat-directo-actions">
+                <label>
+                  Motivo del reporte
+                  <select value={reason} onChange={e => setReason(e.target.value)}>
+                    <option value="ACOSO">Acoso o amenazas</option>
+                    <option value="FRAUDE">Fraude o suplantación</option>
+                    <option value="CONTENIDO">Contenido inapropiado</option>
+                    <option value="OTRO">Otro motivo</option>
+                  </select>
+                </label>
+                <button type="button" className="secondary" onClick={() => void moderate('reportar')}>
+                  Reportar conversación
+                </button>
+                <details key={id}>
+                  <summary>Opciones de conversación</summary>
+                  <button type="button" className={thread.conversacion.bloqueada_por_mi ? 'secondary' : 'danger'}
+                    disabled={moderating} onClick={event => {
+                      event.currentTarget.closest('details')?.removeAttribute('open');
+                      void moderate(thread.conversacion.bloqueada_por_mi ? 'desbloquear' : 'bloquear');
+                    }}>
+                    {thread.conversacion.bloqueada_por_mi ? 'Desbloquear' : 'Bloquear'}
+                  </button>
+                </details>
+              </div>
+            </>
+          ) : id ? (
+            <p role="status">{threadError ? 'Volviendo a intentar cargar la conversación…' : 'Cargando conversación…'}</p>
+          ) : <p>Selecciona una conversación para ver los mensajes.</p>}
+        </div>
       </div>
-    </div>
-  </section>;
+    </section>
+  );
 }

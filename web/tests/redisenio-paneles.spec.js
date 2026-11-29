@@ -369,11 +369,18 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
   });
 }
 
-for (const viewport of [{ width: 1672, height: 941 }, { width: 390, height: 844 }]) {
+for (const viewport of [{ width: 1672, height: 941 }, { width: 834, height: 1112 }, { width: 390, height: 844 }]) {
   test(`inicio de albergue en ${viewport.width}px: historias, indicadores, agenda y atajos`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     await page.clock.setFixedTime(new Date('2026-11-27T17:00:00Z'));
-    const { unknown } = await mockApis(page, 'ALBERGUE', true);
+    const { unknown } = await mockApis(page, 'ALBERGUE', true, true);
+    await page.route('**/api/asistente/chat', async route => {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON()).toEqual({
+        messages: [{ role: 'user', text: '¿Cómo registro una mascota?' }], platform: 'web',
+      });
+      await route.fulfill({ json: { reply: 'Abre Mascotas registradas para añadir una mascota.' } });
+    });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await login(page, 'ALBERGUE');
@@ -447,17 +454,50 @@ for (const viewport of [{ width: 1672, height: 941 }, { width: 390, height: 844 
     await expect(calendar.getByRole('heading')).toHaveText('diciembre de 2026');
     await expect(agenda.getByText('Sin actividades para esta fecha.')).toBeVisible();
     await calendar.getByRole('button', { name: 'Mes anterior' }).click();
+    const messages = agenda.getByRole('link', { name: 'Mensajes, 3 sin leer' });
     const assistant = agenda.getByRole('button', { name: 'Abrir asistente Petly' });
-    await assistant.click();
-    await expect(page.getByRole('dialog', { name: 'Asistente Petly' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir asistente Petly' })).toHaveCount(1);
+    await expect(page.locator('.shelter-dashboard').getByRole('link', { name: /^Mensajes/ })).toHaveCount(1);
+    await expect(messages).toHaveAttribute('href', '/albergue/mensajes');
+    await expect(messages.locator('.mensajes-flotante__contador')).toHaveText('3');
+    await expect(messages.locator('img')).toHaveAttribute('src', '/images/mensajes-gatito.gif');
+    await expect(assistant.locator('img')).toHaveAttribute('src', '/images/asistente-petly.png');
+    const followups = agenda.getByRole('link', { name: 'Ver seguimientos' });
+    const [card, calendarBox, eventBox, followupsBox, messagesBox, assistantBox] = await Promise.all(
+      [agenda, calendar, agenda.getByRole('link', { name: /Jornada de adopción/ }), followups, messages, assistant]
+        .map(element => element.boundingBox())
+    );
+    expect(messagesBox.x - card.x).toBeLessThan(32);
+    expect(card.x + card.width - assistantBox.x - assistantBox.width).toBeLessThan(32);
+    expect(messagesBox.x + messagesBox.width).toBeLessThan(assistantBox.x);
+    for (const box of [messagesBox, assistantBox]) {
+      expect(box.y).toBeGreaterThan(Math.max(...[calendarBox, eventBox, followupsBox].map(item => item.y + item.height)));
+      expect(card.y + card.height - box.y - box.height).toBeLessThan(36);
+    }
+    await followups.focus();
+    await page.keyboard.press('Tab');
+    await expect(messages).toBeFocused();
+    await expect(messages).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Tab');
+    await expect(assistant).toBeFocused();
+    await expect(assistant).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Asistente Petly' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: /Cómo registro una mascota/ }).click();
+    await expect(dialog.getByRole('log')).toContainText('Abre Mascotas registradas para añadir una mascota.');
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await expect(assistant).toBeFocused();
     await agenda.getByRole('link', { name: /Jornada de adopción/ }).click();
     await expect(page).toHaveURL('/albergue/eventos#evento-1');
     await expect(page.getByRole('heading', { name: 'Jornada de adopción' })).toBeVisible();
     await page.goBack();
+    await messages.press('Enter');
+    await expect(page).toHaveURL('/albergue/mensajes');
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Mensajes', exact: true })).toBeVisible();
+    await page.goBack();
     const quick = page.getByRole('region', { name: 'Accesos rápidos' });
-    await expect(quick.getByRole('link', { name: 'Mensajes' })).toHaveAttribute('href', '/albergue/mensajes');
     await expect(quick.getByRole('link', { name: 'Publicar evento' })).toHaveAttribute('href', '/albergue/eventos#publicar-evento');
     await expect(quick.getByRole('link', { name: 'Publicar necesidad' })).toHaveAttribute('href', '/albergue/necesidades#publicar-necesidad');
     await quick.getByRole('link', { name: 'Registrar mascota' }).click();
@@ -558,7 +598,41 @@ for (const size of [sizes[0], sizes[2]]) {
         await expect(toggle).toBeFocused();
       }
 
+      if (link === 'Seguimiento posadopción') {
+        const cover = main.locator('.seguimiento-portada');
+        await expect(cover).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        await expect(cover.locator('p')).toHaveCSS('color', 'rgb(7, 92, 71)');
+      }
+
       if (link === 'Datos del albergue') {
+        const support = main.locator('.shelter-workspace__support');
+        await expect(support.getByRole('link', { name: /^Mensajes/ })).toHaveCount(0);
+        await expect(support.locator('.shelter-quick__count')).toHaveCount(0);
+        await expect(support.getByRole('button')).toHaveCount(1);
+        const assistant = support.getByRole('button', { name: 'Petly-Asistente', exact: true });
+        const avatar = assistant.locator('img');
+        await expect(avatar).toHaveAttribute('src', '/images/asistente-petly.png');
+        await expect.poll(() => avatar.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+        await expect(assistant).toHaveCSS('width', mobile ? '64px' : '72px');
+        await expect(avatar).toHaveCSS('animation-name', 'shelter-assistant-bob');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect(avatar).toHaveCSS('animation-name', 'none');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const [panelBox, assistantBox] = await Promise.all([main.boundingBox(), assistant.boundingBox()]);
+        const rightInset = await main.evaluate(element => parseFloat(getComputedStyle(element).paddingRight));
+        expect(Math.abs(panelBox.x + panelBox.width - assistantBox.x - assistantBox.width - rightInset)).toBeLessThan(1);
+        await assistant.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(assistant).toBeFocused();
+        await expect(assistant).toHaveCSS('outline-style', 'solid');
+        await page.keyboard.press('Enter');
+        const assistantDialog = page.getByRole('dialog', { name: 'Asistente Petly' });
+        await expect(assistantDialog).toContainText('¿En qué te ayudo con tu albergue?');
+        await page.keyboard.press('Escape');
+        await expect(assistantDialog).toBeHidden();
+        await expect(assistant).toBeFocused();
+
         const form = main.locator('.shelter-form');
         const name = form.getByLabel('Nombre del albergue');
         const address = form.getByLabel('Dirección');
@@ -775,4 +849,79 @@ for (const size of [sizes[0], sizes[2]]) {
     expect(errors).toEqual([]);
     expect(unknown).toEqual([]);
   });
+}
+
+const publicSidebarCases = [
+  ['ALBERGUE', 'Navegación del albergue', 'Mascotas registradas', '/albergue/mascotas'],
+  ['ADOPTANTE', 'Navegación del adoptante', 'Explorar mascotas', '/adoptante/catalogo'],
+  ['ADMIN', 'Navegación de administración', 'Albergues y responsables', '/administracion/albergues'],
+  [null, 'Navegación pública', 'Adopta', '/acceso'],
+];
+
+for (const size of [sizes[0], sizes[2]]) {
+  for (const [role, label, destination, path] of publicSidebarCases) {
+    test(`navegación lateral en páginas públicas · ${role ?? 'visitante'} · ${size.name}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mockApis(page, role ?? 'ADOPTANTE', false, true);
+      const paged = { results: [], count: 0, next: null, previous: null };
+      await page.route('**/api/albergues/1/publico/', route => route.fulfill({ json: initialShelter }));
+      await page.route('**/api/albergues/1/resenas', route => route.fulfill({
+        json: { albergue_id: 1, promedio: 0, total: 0, resenas: [] },
+      }));
+      await page.route('**/api/contratos/casos-exito/destacados/**', route => route.fulfill({ json: paged }));
+
+      let releaseSession;
+      const loading = new Promise(resolve => { releaseSession = resolve; });
+      await page.route('**/api/auth/refresh', async route => {
+        await loading;
+        if (!role) return route.fulfill({ status: 401, json: {} });
+        return route.fulfill({ json: { token: 'token-ui-test', expiresIn: 3600,
+          user: { id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role } } });
+      });
+
+      const nav = page.getByRole('navigation', { name: label });
+      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+      const mobile = size.width < 1180;
+      const openSidebar = async () => {
+        if (mobile) await toggle.click();
+        await expect(nav).toBeVisible();
+        await expect(nav.getByRole('link', { name: destination, exact: true })).toHaveAttribute('href', path);
+      };
+      const assertGlobalHeader = async () => {
+        await expect(page.locator('.public-header, .workspace-nav')).toHaveCount(0);
+        const account = page.getByRole('button', { name: 'Abrir menú de usuario' });
+        if (role) await expect(account).toBeVisible();
+        else await expect(account).toHaveCount(0);
+      };
+
+      try {
+        await page.goto('/albergues/1');
+        await expect(page.getByText('Recuperando sesión…')).toBeVisible();
+        await expect(page.locator('.public-header, .workspace-nav, .shelter-sidebar')).toHaveCount(0);
+      } finally {
+        releaseSession();
+      }
+      await expect(page.getByRole('heading', { name: initialShelter.nombre, exact: true })).toBeVisible();
+      await assertGlobalHeader();
+      await openSidebar();
+      if (mobile) {
+        await page.keyboard.press('Escape');
+        await expect(toggle).toBeFocused();
+        await expect(nav).toBeHidden();
+      }
+
+      for (const publicPath of role ? ['/historias-exito'] : ['/registro', '/recuperacion', '/cuenta-eliminada', '/historias-exito']) {
+        await page.goto(publicPath);
+        await assertGlobalHeader();
+        await openSidebar();
+      }
+      await expect(page.getByRole('heading', { name: 'Una adopción, una nueva historia' })).toBeVisible();
+      if (!role) {
+        await expect(nav.getByRole('link', { name: 'Historias de adopción' })).toHaveAttribute('aria-current', 'page');
+      }
+      await nav.getByRole('link', { name: destination, exact: true }).click();
+      await expect(page).toHaveURL(path);
+      if (mobile) await expect(nav).toBeHidden();
+    });
+  }
 }

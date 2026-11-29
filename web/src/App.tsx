@@ -6,7 +6,6 @@ import { ConfirmarMensajesNoLeidosContext, MensajesNoLeidosContext, useMensajesN
 import { HistoriasPendientesContext, historiasPendientesApi } from './services/historiasPendientes';
 import { django } from './services/http';
 import WorkspaceHeader from './components/WorkspaceHeader';
-import PublicHeader from './components/PublicHeader';
 import { isShelterHome } from './features/albergue/perfil/shelterHomeRoute';
 import './styles/workspace.css';
 import './features/albergue/perfil/shelter-dashboard.css';
@@ -20,13 +19,11 @@ export default function App() {
   const pathname = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const isHome = pathname === '/';
   const isLanding = isHome || pathname === '/acceso';
-  const isWorkspace = session && !isLanding;
-  const isAdminRoute = /^\/administracion(?:\/|$)/.test(pathname);
-  const adminWorkspace = session?.identity.rol === 'ADMIN' && isAdminRoute;
-  const isAdopterRoute = /^\/adoptante(?:\/|$)/.test(pathname);
-  const shelterWorkspace =
-    session?.identity.rol === 'ALBERGUE' && /^\/albergue(?:\/|$)/.test(pathname);
-  const adopterWorkspace = session?.identity.rol === 'ADOPTANTE' && isAdopterRoute;
+  const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
+  const showSidebar = !isLanding && (session !== null || restoreStatus === 'ready');
+  const adminWorkspace = showSidebar && session?.identity.rol === 'ADMIN';
+  const shelterWorkspace = showSidebar && session?.identity.rol === 'ALBERGUE';
+  const adopterWorkspace = showSidebar && session?.identity.rol === 'ADOPTANTE';
   const cuenta = session && (shelterWorkspace || adopterWorkspace)
     ? `${session.identity.rol}:${session.identity.id}:${session.generation}`
     : null;
@@ -56,18 +53,17 @@ export default function App() {
   }, [actualizarHistorias, cuentaAlbergue, revisarHistorias]);
   const shelterHome = shelterWorkspace && isShelterHome(pathname, location.search);
   const switchLabel = isHome ? 'Ir a iniciar sesión' : 'Volver a Bienvenida';
-  const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
   const adoptante = session?.identity.rol === 'ADOPTANTE' ? session.identity.id : null;
   useEffect(() => { void restoreSession(); }, []);
   useEffect(() => { if (adoptante) return conectarAvisos(); }, [adoptante]);
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>
-        <div className={`app${isLanding ? ' app--welcome' : ''}${isWorkspace ? ' app--workspace' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
+        <div className={`app${isLanding ? ' app--welcome' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
           <a className="skip-link" href="#contenido-principal">
             Saltar al contenido principal
           </a>
-          {!isLanding && (isWorkspace ? <WorkspaceHeader session={session} shelterWorkspace={shelterWorkspace} adopterWorkspace={adopterWorkspace} adminWorkspace={adminWorkspace} historiasPendientes={totalHistorias} /> : !isAdopterRoute && !isAdminRoute && <PublicHeader />)}
+          {showSidebar && <WorkspaceHeader session={session} historiasPendientes={totalHistorias} />}
           <main id="contenido-principal" tabIndex={-1} className="app__main">
             {isLanding && (
               <nav aria-label="Cambiar pantalla">
