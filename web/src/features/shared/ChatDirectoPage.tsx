@@ -1,9 +1,10 @@
 import PetlyIcon from '../../components/PetlyIcon';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Feedback from '../../components/Feedback';
 import { ApiError, django, downloadDjango, errorMessage, json } from '../../services/http';
 import { ConfirmarMensajesNoLeidosContext } from '../../services/mensajesNoLeidos';
+import './chat-directo-adoptante.css';
 
 type Message = { id: number; remitente_id: number; propio: boolean; texto: string; creado_en: string; bienvenida_automatica: boolean; leido: boolean; adjuntos: { id: number; nombre_original: string; descarga: string }[] };
 type Conversation = { id: number; solicitud_id: number | null; mascota_id: number | null; mascota: string; nombre_contacto: string; no_leidos: number; promedio_respuesta_horas: number | null; ultimo_mensaje: Message | null; bloqueada: boolean; bloqueada_por_mi: boolean; puede_enviar: boolean };
@@ -31,6 +32,8 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   const shelterParam = searchParams.get('albergue');
   const shelterId = shelterParam && /^\d+$/.test(shelterParam) ? Number(shelterParam) : null;
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [listLoaded, setListLoaded] = useState(false);
+  const [conversationSearch, setConversationSearch] = useState('');
   const [thread, setThread] = useState<Thread | null>(null);
   const threadRef = useRef<Thread | null>(null);
   const activeConversationRef = useRef<number | null>(id ? Number(id) : null);
@@ -65,6 +68,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
         return item;
       }));
       setListError('');
+      setListLoaded(true);
       const current = threadRef.current;
       const conversation = result.find(item => item.id === activeConversationRef.current);
       if (current && conversation && current.conversacion.id === conversation.id &&
@@ -306,10 +310,20 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   }
 
   const shelter = role === 'ALBERGUE';
+  const normalizeSearch = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-PE');
+  const query = normalizeSearch(conversationSearch.trim());
+  const visibleConversations = shelter || !query ? conversations : conversations.filter(item =>
+    normalizeSearch(`${item.nombre_contacto} ${item.mascota} ${item.solicitud_id ?? ''}`).includes(query));
 
   return (
-    <section className={shelter ? 'card chat-directo-panel--shelter' : 'card'}>
-      <h1>Mensajes</h1>
+    <section className={shelter ? 'card chat-directo-panel--shelter' : 'card adopter-chat'}>
+      {shelter ? <h1>Mensajes</h1> : <header className="adopter-chat__heading">
+        <span><PetlyIcon name="message" /></span>
+        <div>
+          <h1>Mensajes</h1>
+          <p>Comunícate con los albergues sobre tus solicitudes de adopción.</p>
+        </div>
+      </header>}
       <Feedback error={error || threadError || listError} success={success} />
       {shelter && (
         <details className="card shelter-form-panel chat-directo-welcome">
@@ -326,7 +340,14 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
       <div className="chat-directo-layout">
         <nav aria-label="Conversaciones" className="chat-directo-list">
           {shelter && <h2><PetlyIcon name="message" /> Conversaciones</h2>}
-          {conversations.map(item => {
+          {!shelter && <div className="adopter-chat__search">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" />
+            </svg>
+            <input type="search" aria-label="Buscar conversación" placeholder="Buscar conversación…"
+              value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} />
+          </div>}
+          {visibleConversations.map(item => {
             const preview = item.ultimo_mensaje?.texto || item.ultimo_mensaje?.adjuntos[0]?.nombre_original || 'Sin mensajes';
             return (
               <button type="button" key={item.id} aria-current={String(item.id) === id} onClick={() => {
@@ -349,7 +370,20 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
               </button>
             );
           })}
-          {conversations.length === 0 && <p>Aún no hay conversaciones. Abre una desde una solicitud de adopción.</p>}
+          {shelter && conversations.length === 0 && <p>Aún no hay conversaciones. Abre una desde una solicitud de adopción.</p>}
+          {!shelter && visibleConversations.length === 0 && (
+            listError ? <p className="adopter-chat__list-status">No se pudieron cargar las conversaciones.</p>
+              : !listLoaded ? <p className="adopter-chat__list-status" role="status">Cargando conversaciones…</p>
+              : conversations.length > 0 ? <p className="adopter-chat__list-status" role="status">No encontramos conversaciones con esa búsqueda.</p>
+              : <div className="adopter-chat__empty-list">
+                <div className="adopter-chat__empty-icon" aria-hidden="true">
+                  <PetlyIcon name="message" />
+                </div>
+                <h2>Aún no hay conversaciones</h2>
+                <p>Cuando realices una solicitud de adopción, podrás comunicarte aquí con el albergue.</p>
+                <Link className="button secondary" to="/adoptante/solicitudes"><PetlyIcon name="file" />Ver mis solicitudes</Link>
+              </div>
+          )}
         </nav>
         <div className="chat-directo-thread">
           {thread && String(thread.conversacion.id) === id ? (
@@ -438,7 +472,13 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
             </>
           ) : id ? (
             <p role="status">{threadError ? 'Volviendo a intentar cargar la conversación…' : 'Cargando conversación…'}</p>
-          ) : <p>Selecciona una conversación para ver los mensajes.</p>}
+          ) : shelter ? <p>Selecciona una conversación para ver los mensajes.</p> : (
+            <div className="adopter-chat__empty-thread">
+              <img src="/images/historia-adopcion-mascotas.png" alt="" width="1672" height="941" />
+              <h2>Selecciona una conversación</h2>
+              <p>Elige un chat de la lista para ver los mensajes.</p>
+            </div>
+          )}
         </div>
       </div>
     </section>
