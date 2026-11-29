@@ -1,0 +1,79 @@
+.admin-stories {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+.admin-stories__toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.75rem;
+  padding: .55rem 1rem;
+  border-radius: 999px;
+  background: #075b43;
+  font-weight: 800;
+}
+.admin-stories__toolbar button svg { flex: none; }
+.admin-stories__toolbar button:not(:disabled):hover { background: #064832; }
+.admin-stories > .feedback,
+.admin-stories > [role='status'] { margin: 0; }
+.admin-stories__empty {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: .45rem;
+  overflow: hidden;
+  padding: .3rem clamp(.7rem, 4vw, 2.25rem) 1rem;
+  border: 1px solid #dce9e4;
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(ellipse at 97% 112%, #e8fbf3 0 21%, transparent 21.3%),
+    radial-gradient(ellipse at 13% 4%, #f2fbf7 0 21%, transparent 21.3%),
+    #fff;
+  color: #103641;
+  text-align: center;
+}
+.admin-stories__empty img {
+  display: block;
+  width: min(100%, 22rem);
+  height: auto;
+}
+.admin-stories__empty h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.35vw, 1.65rem);
+  line-height: 1.18;
+}
+.admin-stories__empty p {
+  margin: 0;
+  color: #435e67;
+  font-weight: 700;
+}
+.admin-stories__heart {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-top: .2rem;
+  color: #35a981;
+}
+.admin-stories__heart::before,
+.admin-stories__heart::after {
+  width: clamp(2.5rem, 9vw, 5.5rem);
+  height: 1px;
+  background: #a5e5cd;
+  content: '';
+}
+.admin-stories__paw {
+  position: absolute;
+  z-index: -1;
+  color: #74dab7;
+  opacity: .45;
+}
+.admin-stories__paw svg { width: clamp(1.7rem, 5vw, 3.6rem); height: auto; fill: currentColor; }
+.admin-stories__paw--left { inset: 29% auto auto 3%; transform: rotate(-16deg); }
+.admin-stories__paw--right { inset: 48% 3% auto auto; transform: rotate(12deg); }
+@media (max-width: 540px) {
+  .admin-stories__paw { opacity: .27; }
+  .admin-stories__paw--left { inset-block-start: 17%; }
+  .admin-stories__paw--right { inset-block-start: 28%; }
+}

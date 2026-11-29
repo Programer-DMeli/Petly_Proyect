@@ -1727,3 +1727,38 @@ test('Mis publicaciones reconoce un afiche anterior y admite un encargo nuevo si
   await expect(detalle.getByRole('heading', { name: 'Luna' })).toBeVisible();
   await expect(detalle.getByText('En cola')).toBeVisible();
 });
+
+test('Revisión de historias muestra el estado ilustrado solo al recibir una lista vacía', async ({ page }) => {
+  await mockApis(page, 'ADMIN');
+  let fase = 'error';
+  await page.route('**/api/contratos/casos-exito/pendientes/**', route => {
+    if (fase === 'error') return route.fulfill({ status: 503, json: { detail: 'Servicio temporalmente indisponible.' } });
+    return route.fulfill({ json: { next: null, results: fase === 'pendiente' ? [{
+      id: 4, mascota_nombre: 'Milo de prueba', historia: 'Una historia de prueba.', solicitud_id: 8,
+      albergue_nombre: 'Refugio de prueba', creado_en: '2026-11-28T00:00:00Z', fotos: [],
+    }] : [] } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page, 'ADMIN');
+  await adminNav(page).getByRole('link', { name: 'Revisión de historias', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Servicio temporalmente indisponible.');
+  const titulo = page.getByRole('heading', { name: 'No hay historias pendientes de revisión.' });
+  await expect(titulo).toHaveCount(0);
+
+  fase = 'vacia';
+  const actualizar = page.getByRole('button', { name: 'Actualizar pendientes' });
+  await actualizar.press('Enter');
+  await expect(titulo).toBeVisible();
+  const panel = page.getByRole('status').filter({ has: titulo });
+  await expect(panel).toContainText('¡Gracias por ser parte de la comunidad Petly!');
+  await panel.locator('img').evaluate(imagen => imagen.decode());
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(panel).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  fase = 'pendiente';
+  await actualizar.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Milo de prueba' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aprobar y publicar' })).toBeVisible();
+  await expect(titulo).toHaveCount(0);
+});

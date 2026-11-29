@@ -5,6 +5,7 @@ import { HistoriasPendientesContext, historiasPendientesApi } from '../../servic
 import Feedback from '../../components/Feedback';
 import { django, errorMessage, json } from '../../services/http';
 import FotoCasoExitoPrivada, { type FotoCasoExito } from './FotoCasoExitoPrivada';
+import './revision-historias.css';
 
 type Role = 'ALBERGUE' | 'ADMIN';
 export type CasoPublicado = {
@@ -97,21 +98,30 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
     }
   }
 
-  const contenido = <section className="card">
+  const contenido = <section className={encabezadoAdmin ? 'admin-stories' : 'card'}>
     {!encabezadoAdmin && <header>
       {!onAprobada && <p className="eyebrow">Comunidad Petly</p>}
       <Titulo>{onAprobada ? 'Historias pendientes de revisión' : 'Revisión de historias de adopción'}</Titulo>
       <p className="muted">Revisa el relato y las fotos antes de publicar. Las historias rechazadas no aparecen en la sección pública.</p>
     </header>}
     <Feedback error={error} success={success} />
-    <div className="actions">
-      <button type="button" className="secondary" onClick={() => void cargar()} disabled={loading || busyId !== null}>
-        Actualizar pendientes
+    <div className={encabezadoAdmin ? 'admin-stories__toolbar' : 'actions'}>
+      <button type="button" className={encabezadoAdmin ? undefined : 'secondary'}
+        onClick={() => void cargar()} disabled={loading || busyId !== null}>
+        {encabezadoAdmin && <PetlyIcon name="refresh" />} Actualizar pendientes
       </button>
     </div>
     {loading ? <p role="status">Cargando historias pendientes…</p>
-      : casos.length === 0 ? <p>No hay historias pendientes de revisión.</p>
-        : <div className="list-stack">
+      : casos.length === 0 ? (
+        encabezadoAdmin ? !error && <div className="admin-stories__empty" role="status">
+          <img src="/images/historia-adopcion-mascotas.png" width="1677" height="938" alt="" />
+          <span className="admin-stories__paw admin-stories__paw--left" aria-hidden="true"><PetlyIcon name="paw" /></span>
+          <span className="admin-stories__paw admin-stories__paw--right" aria-hidden="true"><PetlyIcon name="paw" /></span>
+          <h2>No hay historias pendientes de revisión.</h2>
+          <p>¡Gracias por ser parte de la comunidad Petly!</p>
+          <span className="admin-stories__heart" aria-hidden="true"><PetlyIcon name="heart" /></span>
+        </div> : <p>No hay historias pendientes de revisión.</p>
+      ) : <div className="list-stack">
           {casos.map(caso => <article className="card" key={caso.id}>
             <NombreMascota>{caso.mascota_nombre}</NombreMascota>
             <p className="muted">Albergue: {caso.albergue_nombre} · Solicitud #{caso.solicitud_id} · Enviada {new Date(caso.creado_en).toLocaleDateString('es-PE')}</p>
