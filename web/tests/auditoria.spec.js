@@ -58,7 +58,9 @@ for (const ancho of [1440, 390]) {
     await expect(page.getByText('21 eventos encontrados')).toBeVisible();
     const fila = page.getByRole('row').filter({ hasText: 'Administración de prueba' });
     await expect(fila).toContainText('Usuario #67 · ADMIN');
-    await expect(fila).toContainText('SPRING');
+    await expect(page.getByRole('columnheader', { name: 'Origen', exact: true })).toHaveCount(0);
+    await expect(fila.getByRole('cell')).toHaveCount(4);
+    await expect(fila).not.toContainText('SPRING');
     await expect(fila).toContainText('USUARIO #68');
     expect(await fila.evaluate(el => getComputedStyle(el).display)).toBe(ancho === 390 ? 'grid' : 'table-row');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -72,7 +74,7 @@ for (const ancho of [1440, 390]) {
     await page.getByRole('button', { name: 'Siguiente' }).click();
     await expect(page.getByText('Página 2 de 2')).toBeVisible();
     await expect(page.getByText('Usuario #2', { exact: true })).toBeVisible();
-    await expect(page.getByText('DJANGO', { exact: true })).toBeVisible();
+    await expect(page.getByText('DJANGO', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Actualizar' }).click();
     await expect(page.getByText('Página 2 de 2')).toBeVisible();
     expect(consultas.at(-1)).toEqual({ pagina: '1', tamano: '20' });

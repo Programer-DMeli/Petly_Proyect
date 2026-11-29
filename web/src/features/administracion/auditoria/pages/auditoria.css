@@ -152,13 +152,12 @@
   overflow-wrap: anywhere;
 }
 .admin-audit__table th {
-  width: 20%;
   background: var(--audit-mint);
 }
-.admin-audit__table th:nth-child(2) { width: 24%; }
-.admin-audit__table th:nth-child(3) { width: 24%; }
-.admin-audit__table th:nth-child(4) { width: 11%; }
-.admin-audit__table th:nth-child(5) { width: 21%; }
+.admin-audit__table th:first-child { width: 21%; }
+.admin-audit__table th:nth-child(2),
+.admin-audit__table th:nth-child(3) { width: 28%; }
+.admin-audit__table th:last-child { width: 23%; }
 .admin-audit__table th svg {
   width: 1rem;
   height: 1rem;
@@ -197,14 +196,6 @@
   color: #07543d;
   font-size: .75rem;
   font-weight: 750;
-}
-.admin-audit__badge--origin {
-  background: #e8e9f6;
-  color: #353d68;
-}
-.admin-audit__badge--origin[data-origen='DJANGO'] {
-  background: #dceaf6;
-  color: #244868;
 }
 .admin-audit__detail {
   margin-top: .3rem;

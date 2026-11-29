@@ -11,7 +11,6 @@ type EventoAuditoria = {
   actorNombre: string | null;
   actorRol: string | null;
   accion: string;
-  origen: string;
   recursoTipo: string | null;
   recursoId: string | null;
   ocurridoEn: string;
@@ -77,9 +76,6 @@ function FilaEvento({ evento }: { evento: EventoAuditoria }) {
       </div>
     </td>
     <td role="cell" data-label="Acción"><span className="admin-audit__badge">{evento.accion}</span></td>
-    <td role="cell" data-label="Origen">
-      <span className="admin-audit__badge admin-audit__badge--origin" data-origen={evento.origen}>{evento.origen}</span>
-    </td>
     <td role="cell" data-label="Recurso">
       <span>{recurso || '—'}</span>
       {evento.detalle && <DetalleEvento detalle={evento.detalle} />}
@@ -237,7 +233,6 @@ export default function AuditoriaPage() {
               <th scope="col" role="columnheader"><PetlyIcon name="calendar" />Fecha y hora</th>
               <th scope="col" role="columnheader"><PetlyIcon name="users" />Actor</th>
               <th scope="col" role="columnheader">Acción</th>
-              <th scope="col" role="columnheader">Origen</th>
               <th scope="col" role="columnheader"><PetlyIcon name="file" />Recurso</th>
             </tr></thead>
             <tbody role="rowgroup">{resultado.content.map(evento => <FilaEvento key={evento.eventoId} evento={evento} />)}</tbody>
