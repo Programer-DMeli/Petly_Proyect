@@ -101,6 +101,33 @@ class RankingAdopcionesTest(APITestCase):
         })
         self.assertEqual(self.ranking()["hasta"], timezone.localdate().isoformat())
 
+    def test_inicio_admin_usa_entregas_confirmadas_y_el_ranking_de_albergues(self):
+        primera = self.mascota("P1", "PERRO", date(2026, 1, 1))
+        segunda = self.mascota("G2", "GATO", date(2026, 1, 1))
+        pendiente = self.mascota("P3", "PERRO", date(2026, 1, 1))
+        self.solicitud(primera, date(2026, 1, 5))
+        ultima = self.solicitud(primera, date(2026, 1, 7))
+        anterior = self.solicitud(segunda, date(2026, 1, 6))
+        self.solicitud(pendiente, date(2026, 1, 8), estado="APROBADA")
+
+        url = reverse("inicio_admin")
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.status_code, 200)
+        resumen = respuesta.data
+        self.assertEqual(resumen["total_adopciones"], 2)
+        self.assertEqual(resumen["total_albergues"], 1)
+        self.assertEqual([item["id"] for item in resumen["adopciones_recientes"]], [ultima.pk, anterior.pk])
+        self.assertEqual(
+            resumen["albergues"],
+            [{"albergue_id": self.albergue.pk, "albergue__nombre": self.albergue.nombre, "total": 2}],
+        )
+        self.assertEqual(self.ranking(agrupacion="albergue")["albergues"], resumen["albergues"])
+        self.assertEqual(self.ranking(agrupacion="albergue", hasta="2026-01-05")["albergues"][0]["total"], 1)
+
+        for actor, codigo in ((self.adoptante, 403), (self.responsable, 403), (None, 401)):
+            self.client.force_authenticate(actor)
+            self.assertEqual(self.client.get(url).status_code, codigo)
+
     def test_valida_filtros_y_restringe_acceso_a_admin(self):
         for filtro in ({"desde": "ayer"}, {"desde": "2026-01-11", "hasta": "2026-01-10"}, {"agrupacion": "refugio"}):
             with self.subTest(filtro=filtro):
@@ -109,6 +136,29 @@ class RankingAdopcionesTest(APITestCase):
             with self.subTest(actor=actor):
                 self.client.force_authenticate(actor)
                 self.assertEqual(self.client.get(self.url).status_code, codigo)
+
+    def test_inicio_admin_permite_leer_mas_entregas_y_albergues(self):
+        for numero in range(1, 7):
+            cuenta = get_user_model().objects.create_user(username=f"refugio-{numero}", rol="ALBERGUE")
+            albergue = Albergue.objects.create(usuario=cuenta, nombre=f"Refugio {numero}", direccion="Lima")
+            mascota = Mascota.objects.create(
+                albergue=albergue, nombre=f"Mascota {numero}", codigo=f"M-{numero}", especie="GATO",
+            )
+            SolicitudAdopcion.objects.create(
+                albergue=albergue, mascota=mascota, estado="ENTREGADA", fecha_entrega=date(2026, 1, numero),
+            )
+
+        url = reverse("inicio_admin")
+        inicial = self.client.get(url).data
+        siguiente = self.client.get(url, {"pagina_adopciones": 2, "pagina_ranking": 2}).data
+        self.assertTrue(inicial["mas_adopciones"])
+        self.assertTrue(inicial["mas_albergues"])
+        self.assertFalse(siguiente["mas_adopciones"])
+        self.assertFalse(siguiente["mas_albergues"])
+        self.assertEqual([item["mascota"] for item in siguiente["adopciones_recientes"]],
+                         ["Mascota 3", "Mascota 2", "Mascota 1"])
+        self.assertEqual([item["albergue__nombre"] for item in siguiente["albergues"]], ["Refugio 6"])
+        self.assertEqual(self.client.get(url, {"pagina_ranking": 0}).status_code, 400)
 
     def test_regresion_analitica_y_exportaciones_se_filtran_por_entrega(self):
         anterior = self.mascota("P-ANTERIOR", "PERRO", date(2025, 12, 31))

@@ -8,11 +8,13 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.petly.usuarios.dto.ActualizarRolRequest;
 import com.petly.usuarios.dto.AplicarSuspensionRequest;
 import com.petly.usuarios.dto.UsuarioAdministracionResponse;
+import com.petly.usuarios.dto.ResumenUsuariosResponse;
 
 import io.jsonwebtoken.Claims;
 import jakarta.validation.Valid;
@@ -30,6 +32,11 @@ public class AdministracionUsuariosController {
     @GetMapping
     public List<UsuarioAdministracionResponse> listar() {
         return administracion.listar();
+    }
+
+    @GetMapping("/resumen")
+    public ResumenUsuariosResponse resumen(@RequestParam(defaultValue = "1") int pagina) {
+        return administracion.resumen(pagina);
     }
 
     @PatchMapping("/{usuarioId}/rol")

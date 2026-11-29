@@ -208,7 +208,7 @@ export function clearSessionLocally() {
 
 export function roleHome(role: Role) {
   return role === 'ADMIN'
-    ? '/administracion/albergues'
+    ? '/administracion'
     : role === 'ALBERGUE'
       ? '/albergue'
       : '/adoptante/catalogo';

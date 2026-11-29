@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import { django, errorMessage } from '../../../../services/http';
 
-type Agrupacion = 'especie' | 'raza';
+type Agrupacion = 'especie' | 'raza' | 'albergue';
 type Conteo = {
   mascotas_ingresadas: number;
   mascotas_entregadas: number;
@@ -10,7 +11,8 @@ type Conteo = {
   dias_promedio: number | null;
 };
 type Grupo = Conteo & { especie: string; nombre_especie: string; raza: string | null };
-type Ranking = { hasta: string; totales: Conteo; grupos: Grupo[] };
+export type AlbergueRank = { albergue_id: number; albergue__nombre: string; total: number };
+type Ranking = { hasta: string; totales: Conteo; grupos: Grupo[] } | { albergues: AlbergueRank[] };
 type Resultado = { consulta: string; datos: Ranking } | { consulta: string; error: string };
 
 const numeros = new Intl.NumberFormat('es-PE');
@@ -31,7 +33,11 @@ function Cifras({ conteo }: { conteo: Conteo }) {
 }
 
 export default function RankingAdopciones({ desde, hasta }: { desde: string; hasta: string }) {
-  const [agrupacion, setAgrupacion] = useState<Agrupacion>('especie');
+  const [search] = useSearchParams();
+  const { hash } = useLocation();
+  const [agrupacion, setAgrupacion] = useState<Agrupacion>(
+    search.get('agrupacion') === 'albergue' ? 'albergue' : 'especie',
+  );
   const [intento, setIntento] = useState(0);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const parametros = new URLSearchParams({ agrupacion });
@@ -39,6 +45,10 @@ export default function RankingAdopciones({ desde, hasta }: { desde: string; has
   if (hasta) parametros.set('hasta', hasta);
   const url = `/api/acceso/analitica/adopciones/ranking/?${parametros}`;
   const consulta = `${url}#${intento}`;
+
+  useEffect(() => {
+    if (hash === '#ranking-adopciones') document.getElementById('ranking-adopciones')?.focus();
+  }, [hash]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,20 +67,36 @@ export default function RankingAdopciones({ desde, hasta }: { desde: string; has
 
   return <section className="card adoption-analytics__chart adoption-ranking" aria-labelledby="ranking-adopciones">
     <header className="adoption-ranking__header">
-      <h2 id="ranking-adopciones">Ranking de adopción</h2>
+      <h2 id="ranking-adopciones" tabIndex={-1}>Ranking de adopción</h2>
       <label htmlFor="ranking-agrupacion">
         Agrupar por
         <select id="ranking-agrupacion" value={agrupacion}
-          onChange={event => setAgrupacion(event.target.value === 'raza' ? 'raza' : 'especie')}>
+          onChange={event => setAgrupacion(event.target.value as Agrupacion)}>
           <option value="especie">Por especie</option>
           <option value="raza">Por raza</option>
+          <option value="albergue">Por albergue</option>
         </select>
       </label>
     </header>
     {actual === null ? <p role="status">Cargando ranking de adopción…</p> : 'error' in actual ? <div>
       <Feedback error={actual.error} />
       <button type="button" className="secondary" onClick={() => setIntento(valor => valor + 1)}>Reintentar ranking</button>
-    </div> : actual.datos.grupos.length === 0 ? (
+    </div> : 'albergues' in actual.datos ? (
+      actual.datos.albergues.length ? (
+        <div className="adoption-ranking__scroll" role="region" aria-label="Entregas por albergue" tabIndex={0}>
+          <table>
+            <thead><tr><th scope="col">Puesto</th><th scope="col">Albergue</th><th scope="col" aria-sort="descending">Adopciones</th></tr></thead>
+            <tbody>
+              {actual.datos.albergues.map((albergue, index) => (
+                <tr key={albergue.albergue_id}>
+                  <td>{index + 1}</td><th scope="row">{albergue.albergue__nombre}</th><td>{numeros.format(albergue.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="adoption-analytics__empty" role="status">No hay entregas confirmadas en el periodo seleccionado.</p>
+    ) : actual.datos.grupos.length === 0 ? (
       <p className="adoption-analytics__empty" role="status">Sin datos. No hubo ingresos en el periodo seleccionado.</p>
     ) : <>
       <p className="muted">De las mascotas ingresadas en el periodo, cuántas se entregaron hasta el {fechas.format(new Date(`${actual.datos.hasta}T12:00:00`))}. Ordenado de menor a mayor tasa.</p>
