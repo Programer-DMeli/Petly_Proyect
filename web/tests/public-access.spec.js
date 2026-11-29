@@ -64,6 +64,32 @@ async function noHorizontalOverflow(page) {
   );
 }
 
+test('crear una cuenta para un albergue continúa al formulario de alta', async ({ page }) => {
+  const correo = 'persona@example.test';
+  const datos = [];
+  await mockPublicSession(page, () => ({
+    json: { token: 'token-adoptante', expiresIn: 3600, user: { id: '7', correo, rol: 'ADOPTANTE' } },
+  }));
+  await page.route('**/api/auth/registro', route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: apiHeaders });
+    datos.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, headers: apiHeaders, json: { id: 7, correo, rol: 'ADOPTANTE' } });
+  });
+  await page.route('**/api/albergues/mi-solicitud-alta/', route =>
+    route.fulfill({ headers: apiHeaders, json: { solicitud: null } }),
+  );
+  await page.goto('/registro');
+  await expect(page.getByRole('radio', { name: 'Quiero adoptar' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Quiero registrar un albergue' }).check();
+  await page.getByLabel('Correo', { exact: true }).fill(correo);
+  await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-prueba');
+  await page.getByLabel('Confirmar contraseña', { exact: true }).fill('contraseña-prueba');
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+  await expect(page).toHaveURL('/adoptante/registro-albergue');
+  await expect(page.getByLabel('Nombre del albergue')).toBeVisible();
+  expect(datos).toEqual([{ correo, password: 'contraseña-prueba' }]);
+});
+
 test('el acceso conserva su composición en escritorio y móvil', async ({ page }) => {
   await mockPublicSession(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -154,7 +180,7 @@ for (const viewport of [
     await expect(access).toBeVisible();
     await access.getByRole('link', { name: 'Crear cuenta', exact: true }).click();
     await expect(page).toHaveURL('/registro');
-    await expect(page.getByRole('heading', { name: 'Crear cuenta de adoptante' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Crear cuenta', exact: true })).toBeVisible();
   });
 }
 

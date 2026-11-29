@@ -57,6 +57,9 @@ public class EventoAuditoria {
     @Column(name = "ocurrido_en", nullable = false, updatable = false)
     private LocalDateTime ocurridoEn;
 
+    @Column(name = "detalle", length = 600, updatable = false)
+    private String detalle;
+
     protected EventoAuditoria() {
     }
 
@@ -69,6 +72,12 @@ public class EventoAuditoria {
             String recursoTipo,
             String recursoId,
             LocalDateTime ocurridoEn) {
+        this(eventoId, actorUsuarioId, actorRol, accion, origen, recursoTipo, recursoId, ocurridoEn, null);
+    }
+
+    public EventoAuditoria(
+            String eventoId, Long actorUsuarioId, String actorRol, String accion, String origen,
+            String recursoTipo, String recursoId, LocalDateTime ocurridoEn, String detalle) {
         this.eventoId = eventoId == null ? UUID.randomUUID().toString() : eventoId;
         this.actorUsuarioId = actorUsuarioId;
         this.actorRol = actorRol;
@@ -77,6 +86,7 @@ public class EventoAuditoria {
         this.recursoTipo = recursoTipo;
         this.recursoId = recursoId;
         this.ocurridoEn = ocurridoEn == null ? LocalDateTime.now() : ocurridoEn;
+        this.detalle = detalle;
     }
 
     public Long getId() { return id; }
@@ -88,4 +98,5 @@ public class EventoAuditoria {
     public String getRecursoTipo() { return recursoTipo; }
     public String getRecursoId() { return recursoId; }
     public LocalDateTime getOcurridoEn() { return ocurridoEn; }
+    public String getDetalle() { return detalle; }
 }

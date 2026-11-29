@@ -1,40 +1,19 @@
 import { useDialogFocus } from '../../../../services/useDialogFocus';
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage } from '../../../../services/http';
 import type { Shelter, Page } from '../../../../services/types';
+import CamposInstitucion, { institucionVacia } from '../../../albergue/perfil/CamposInstitucion';
 interface Account {
   id: number;
   correo: string;
   asignada: boolean;
 }
 const initial = {
-  nombre: '',
-  direccion: '',
-  descripcion: '',
-  foto_url: '',
-  telefono: '',
-  email: '',
-  sitio_web: '',
-  horario_atencion: '',
-  capacidad_maxima: 0,
-  responsable_nombre: '',
-  responsable_email: '',
-  responsable_telefono: '',
+  ...institucionVacia,
   propietario_spring_id: '',
   activo: true,
-};
-const labels = {
-  nombre: 'Nombre del albergue',
-  direccion: 'Ubicación / dirección',
-  telefono: 'Teléfono de contacto',
-  email: 'Correo institucional',
-  sitio_web: 'Sitio web',
-  foto_url: 'URL de la foto del albergue',
-  horario_atencion: 'Horario de atención',
-  responsable_nombre: 'Nombre del responsable',
-  responsable_email: 'Correo del responsable',
-  responsable_telefono: 'Teléfono del responsable',
 };
 export default function AlberguesAdminPage() {
   const [items, setItems] = useState<Shelter[]>([]);
@@ -178,6 +157,7 @@ export default function AlberguesAdminPage() {
         <div>
           <span className="eyebrow">ADMINISTRACIÓN PETLY</span>
           <h1>Albergues y responsables</h1>
+          <Link to="/administracion/albergues/solicitudes-alta">Revisar solicitudes de alta</Link>
           <p className="muted">
             Organiza los refugios que dan una nueva oportunidad a cada mascota.
           </p>
@@ -296,46 +276,7 @@ export default function AlberguesAdminPage() {
                 Selecciona una cuenta existente del responsable. Cada cuenta ALBERGUE administra una
                 institución.
               </p>
-              <div className="grid">
-                {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
-                  <label key={key}>
-                    {labels[key]}
-                    <input
-                      type={key.includes('email') ? 'email' : key === 'sitio_web' || key === 'foto_url' ? 'url' : 'text'}
-                      required={key === 'nombre' || key === 'direccion'}
-                      maxLength={
-                        key === 'foto_url' ? 500 : key.includes('telefono')
-                          ? 20
-                          : key === 'direccion'
-                            ? 255
-                            : key === 'horario_atencion'
-                              ? 100
-                              : 150
-                      }
-                      value={draft[key]}
-                      onChange={e => setDraft({ ...draft, [key]: e.target.value })}
-                    />
-                  </label>
-                ))}
-                <label>
-                  Capacidad máxima
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    required
-                    value={draft.capacidad_maxima}
-                    onChange={e => setDraft({ ...draft, capacidad_maxima: Number(e.target.value) })}
-                  />
-                </label>
-              </div>
-              <label>
-                Descripción institucional
-                <textarea
-                  value={draft.descripcion}
-                  onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-                />
-              </label>
+              <CamposInstitucion datos={draft} onChange={datos => setDraft(actual => ({ ...actual, ...datos }))} />
               <label>
                 <input
                   type="checkbox"

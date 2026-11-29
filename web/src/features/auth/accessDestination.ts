@@ -5,10 +5,11 @@ type AccessState = {
   solicitud?: unknown;
   destinoSeguimiento?: unknown;
   destinoAfiche?: unknown;
+  altaAlbergue?: unknown;
 };
 
 export function accessDestination(role: Role, state: unknown) {
-  const { mascotaId, solicitud, destinoSeguimiento, destinoAfiche } =
+  const { mascotaId, solicitud, destinoSeguimiento, destinoAfiche, altaAlbergue } =
     typeof state === 'object' && state !== null ? (state as AccessState) : {};
   if (
     role === 'ALBERGUE' &&
@@ -32,6 +33,7 @@ export function accessDestination(role: Role, state: unknown) {
     return destinoSeguimiento;
   }
 
+  if (role === 'ADOPTANTE' && altaAlbergue === true) return '/adoptante/registro-albergue';
   if (role === 'ADOPTANTE' && typeof solicitud === 'string' && /^\d+$/.test(solicitud)) {
     return `/adoptante/solicitudes/${solicitud}`;
   }

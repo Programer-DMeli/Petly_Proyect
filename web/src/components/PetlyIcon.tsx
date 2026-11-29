@@ -13,6 +13,10 @@ const paths = {
   paw: 'M8 14c1.5-2 2.5-2.5 4-2.5s2.5.5 4 2.5l2 3c1 2-.3 4-2.4 4-1.4 0-2.4-1-3.6-1s-2.2 1-3.6 1C6.3 21 5 19 6 17z M3 8.5a1.6 2.2-30 1 0 2.8-1.6A1.6 2.2-30 0 0 3 8.5ZM8 5.5a1.5 2.2-10 1 0 3-.5 1.5 2.2-10 0 0-3 .5ZM13 5a1.5 2.2 10 1 0 3 .5 1.5 2.2 10 0 0-3-.5ZM18.2 6.9A1.6 2.2 30 1 0 21 8.5a1.6 2.2 30 0 0-2.8-1.6Z',
   message: 'M21 11.5a8.4 8.4 0 0 1-8.5 8.5H4l1.8-3.5A8.5 8.5 0 1 1 21 11.5ZM8 12h8m-8 4h4',
   shield: 'M12 22s7-3.6 7-10V5l-7-3-7 3v7c0 6.4 7 10 7 10Zm-3-10 2 2 4-4',
+  shieldLock: 'M12 22s8-3.8 8-10.5V5l-8-3-8 3v6.5C4 18.2 12 22 12 22Z|M9 11h6v5H9zM10 11V9a2 2 0 0 1 4 0v2',
+  filter: 'M3 4h18v2l-7 7v6l-4 2v-8L3 6z',
+  refresh: 'M20 7v5h-5M4 17v-5h5M4.7 8A8 8 0 0 1 18 5l2 2M4 17l2 2a8 8 0 0 0 13.3-3',
+  search: 'M15.5 15.5 21 21M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   calendar:
     'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm11-2v4M8 3v4M3 10h18m-12 5h.01m3 0h.01m3 0h.01',
   heart:
@@ -44,7 +48,7 @@ export default function PetlyIcon({ name }: { name: PetlyIconName }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d={paths[name]} />
+      {paths[name].split('|').map(path => <path key={path} d={path} />)}
     </svg>
   );
 }

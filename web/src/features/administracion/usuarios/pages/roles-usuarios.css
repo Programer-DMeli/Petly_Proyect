@@ -1,0 +1,236 @@
+.admin-user-roles {
+  --roles-ink: #0d3933;
+  --roles-mint: #d8f5e9;
+  --roles-danger: #972c26;
+  display: grid;
+  gap: 1rem;
+  max-width: 82rem;
+  margin: 0.75rem auto 2rem;
+}
+
+.admin-user-roles__heading {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(10rem, 15vw, 12.5rem);
+  overflow: hidden;
+  padding: clamp(1.2rem, 3vw, 2rem);
+  border: 1px solid #d8eee3;
+  border-radius: 1.45rem;
+  background: #dbf8eb;
+}
+
+.admin-user-roles__hero-image {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 auto;
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+
+.admin-user-roles__heading::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #effbf5 11%, #effbf5db 38%, transparent 70%);
+  content: '';
+}
+
+.admin-user-roles__intro { max-width: 60%; }
+.admin-user-roles__intro .eyebrow { color: var(--petly-primary-dark); }
+.admin-user-roles__intro :is(h1, p) { margin: 0; }
+.admin-user-roles__intro h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-block: 0.5rem 0.35rem;
+  color: var(--roles-ink);
+  font-size: clamp(1.6rem, 3.3vw, 2.85rem);
+  line-height: 1.14;
+}
+
+.admin-user-roles__shield,
+.admin-user-roles__info,
+.admin-user-roles__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.admin-user-roles__shield {
+  width: clamp(2.1rem, 4.2vw, 3.15rem);
+  aspect-ratio: 1;
+  background: var(--petly-primary-dark);
+  color: #fff;
+}
+
+.admin-user-roles__shield svg { width: 57%; height: 57%; }
+.admin-user-roles__panel { display: grid; gap: 1rem; min-width: 0; padding: clamp(0.85rem, 2.1vw, 1.4rem); }
+.admin-user-roles__notice {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #c9eadb;
+  border-radius: 1rem;
+  background: linear-gradient(100deg, var(--roles-mint), #e9f9f2);
+  color: var(--roles-ink);
+}
+
+.admin-user-roles__notice h2 { margin: 0; font-size: 1.04rem; }
+.admin-user-roles__notice p { margin: 0.15rem 0 0; font-size: 0.88rem; }
+.admin-user-roles__info { width: 1.6rem; height: 1.6rem; background: var(--petly-primary-dark); color: #fff; font-weight: 800; }
+.admin-user-roles__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.7rem; }
+.admin-user-roles__toolbar > button { min-height: 2.75rem; gap: 0.55rem; border-radius: 1rem; }
+.admin-user-roles__toolbar > button svg { flex: none; }
+.admin-user-roles__search { position: relative; flex: 0 1 28rem; min-width: 0; margin: 0; }
+.admin-user-roles__search svg { position: absolute; inset-block-start: 50%; inset-inline-start: 0.75rem; transform: translateY(-50%); pointer-events: none; color: var(--petly-text-secondary); }
+.admin-user-roles .admin-user-roles__search input[type='search'] {
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding-inline-start: 2.3rem;
+  border-radius: 1rem;
+}
+
+.admin-user-roles__table-wrap {
+  min-width: 0;
+  border: 1px solid var(--petly-border);
+  border-radius: 1rem;
+}
+
+.admin-user-roles__table { width: 100%; table-layout: fixed; border-spacing: 0; text-align: left; }
+.admin-user-roles__table th { background: var(--roles-mint); color: var(--roles-ink); font-size: 0.8rem; font-weight: 800; }
+.admin-user-roles__table th:first-child { width: 29%; border-start-start-radius: calc(1rem - 1px); }
+.admin-user-roles__table th:nth-child(2) { width: 12%; }
+.admin-user-roles__table th:nth-child(3) { width: 14%; }
+.admin-user-roles__table th:nth-child(4) { width: 15%; }
+.admin-user-roles__table th:nth-child(5) { width: 12%; }
+.admin-user-roles__table th:last-child { width: 18%; border-start-end-radius: calc(1rem - 1px); }
+.admin-user-roles__table :is(th, td) { padding: 0.75rem clamp(0.45rem, 1vw, 0.8rem); }
+.admin-user-roles__table td { vertical-align: middle; font-size: 0.87rem; overflow-wrap: anywhere; }
+.admin-user-roles__table tbody tr + tr td { border-top: 1px solid #e6efe9; }
+.admin-user-roles__account { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+.admin-user-roles__account > div { min-width: 0; }
+.admin-user-roles__account :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.admin-user-roles__account small { margin-top: 0.2rem; color: var(--petly-text-secondary); }
+.admin-user-roles__avatar { width: 2.3rem; height: 2.3rem; background: var(--roles-mint); color: var(--petly-primary); }
+.admin-user-roles__table select { width: 100%; min-height: 2.75rem; min-width: 0; margin: 0; padding-inline: 0.45rem; font-size: 0.85rem; }
+.admin-user-roles__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  background: var(--roles-mint);
+  color: var(--petly-primary-dark);
+  font-size: 0.76rem;
+  font-weight: 750;
+}
+
+.admin-user-roles__badge svg { flex: none; width: 0.87rem; height: 0.87rem; }
+.admin-user-roles__badge--admin { background: #fff2db; color: #78520d; }
+.admin-user-roles__badge--albergue { background: #e9f3f5; color: #245b67; }
+.admin-user-roles__badge--suspendida { background: #fff0ed; color: var(--roles-danger); }
+.admin-user-roles__badge--activa::before,
+.admin-user-roles__badge--suspendida::before { width: 0.45rem; height: 0.45rem; flex: none; border-radius: 50%; background: currentColor; content: ''; }
+.admin-user-roles__suspension-detail { display: block; margin-top: 0.35rem; color: var(--petly-text-secondary); font-size: 0.76rem; }
+
+.admin-user-roles__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.admin-user-roles__controls > button { min-height: 2.75rem; padding-inline: 0.55rem; font-size: 0.8rem; }
+.admin-user-roles__actions { position: relative; margin: 0; }
+.admin-user-roles__actions summary {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.2rem;
+  font-size: 1.35rem;
+  cursor: pointer;
+  list-style: none;
+}
+.admin-user-roles__actions summary::-webkit-details-marker { display: none; }
+.admin-user-roles__actions-panel {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 0.3rem);
+  width: max-content;
+  padding: 0.35rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 0.8rem;
+  background: #fff;
+  box-shadow: 0 0.45rem 1.15rem rgb(17 47 39 / 16%);
+}
+
+.admin-user-roles__actions-panel button { min-height: 2.75rem; }
+.admin-user-roles .admin-user-roles__danger { background: #fce5e1; border-color: #e9beb9; color: var(--roles-danger); }
+.admin-user-roles .admin-user-roles__danger:not(:disabled):hover { background: #f9d5ce; }
+.admin-user-roles :is(a, button, input, select, summary, textarea):focus-visible { outline: 2px solid var(--petly-primary-dark); outline-offset: 2px; }
+.admin-user-roles :is(.admin-user-roles__empty, .admin-user-roles__count) { margin: 0; color: var(--petly-text-secondary); font-size: 0.88rem; }
+
+.admin-user-roles__overlay {
+  position: fixed;
+  z-index: 1500;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(15 35 29 / 48%);
+}
+.admin-user-roles__dialog {
+  width: min(100%, 34rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 18%);
+  overflow-wrap: anywhere;
+}
+.admin-user-roles__dialog h2 { margin: 0 0 0.75rem; color: var(--petly-primary-dark); }
+.admin-user-roles__dialog p:not(.eyebrow) { line-height: 1.55; }
+.admin-user-roles__dialog-field { display: grid; gap: 0.45rem; margin-top: 1rem; color: var(--petly-text-secondary); font-size: 0.9rem; font-weight: 650; }
+.admin-user-roles__dialog-field textarea { min-height: 6rem; resize: vertical; }
+.admin-user-roles__dialog-field small { justify-self: end; font-weight: 400; }
+.admin-user-roles__dialog-field :is(input, textarea) { width: 100%; min-width: 0; }
+.admin-user-roles__dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+
+@media (max-width: 900px) {
+  .admin-user-roles__table-wrap { border: 0; }
+  .admin-user-roles__table, .admin-user-roles__table tbody { display: block; }
+  .admin-user-roles__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-user-roles__table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.75rem 0.95rem;
+    margin-bottom: 0.7rem;
+    padding: 0.85rem;
+    border: 1px solid var(--petly-border);
+    border-radius: 1rem;
+    background: var(--petly-surface);
+  }
+  .admin-user-roles__table tbody td,
+  .admin-user-roles__table tbody tr + tr td { min-width: 0; padding: 0; border: 0; }
+  .admin-user-roles__table td[data-label]::before {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--petly-text-secondary);
+    font-size: 0.76rem;
+    font-weight: 800;
+    content: attr(data-label) / '';
+  }
+  .admin-user-roles__account-cell,
+  .admin-user-roles__controls-cell { grid-column: 1 / -1; }
+  .admin-user-roles__table .admin-user-roles__account-cell { padding-bottom: 0.65rem; border-bottom: 1px solid #e6efe9; }
+  .admin-user-roles__controls { justify-content: space-between; }
+}
+
+@media (max-width: 600px) {
+  .admin-user-roles__heading { min-height: 0; }
+  .admin-user-roles__intro { max-width: none; }
+  .admin-user-roles__hero-image { display: none; }
+  .admin-user-roles__search { flex: 1 1 100%; }
+}
