@@ -37,11 +37,12 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   const refuge = 'Refugio Web ' + suffix;
   const pet = 'Luna Web ' + suffix;
   const area = 'Patio principal ' + suffix;
-  const petRow = shelter.locator('article.list-row').filter({has: shelter.getByRole('heading', {name:pet,exact:true})});
-  const areaRow = shelter.locator('article.list-row').filter({has: shelter.getByRole('heading', {name:area,exact:true})});
+  const petRow = shelter.getByRole('article', { name: pet, exact: true });
+  const areaRow = shelter.getByRole('listitem').filter({has: shelter.getByRole('heading', {name:area,exact:true})});
   // Albergue autentica en Spring y guarda datos institucionales/mascotas en Django.
   await login(shelter, 'ALBERGUE');
-  await shelter.getByRole('link', { name: 'Mi albergue', exact: true }).click();
+  await shelter.getByRole('button', { name: 'Abrir menú de usuario' }).click();
+  await shelter.getByRole('link', { name: 'Datos del albergue', exact: true }).click();
   await shelter.getByLabel('Nombre del albergue', { exact: true }).fill(refuge);
   await shelter.getByLabel('Dirección', { exact: true }).fill('Lima, Perú');
   await shelter.getByLabel('Capacidad máxima', { exact: true }).fill('30');
@@ -50,7 +51,6 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   if (await createShelter.count()) await createShelter.click();
   else await shelter.getByRole('button', { name: 'Actualizar albergue', exact: true }).click();
   await expect(shelter.getByText('Información del albergue guardada.')).toBeVisible();
-  await shelter.getByRole('button', { name: 'Siguiente: Infraestructura' }).click();
   await shelter.getByLabel('Nombre del área').fill(area);
   await shelter.getByLabel('Capacidad del área').fill('10');
   await shelter.getByRole('button', { name: 'Agregar área' }).click();
@@ -60,8 +60,8 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   await areaRow.getByRole('button', { name: 'Editar área', exact: true }).click();
   await shelter.getByLabel('Capacidad del área').fill('12');
   await shelter.getByRole('button', { name: 'Actualizar área', exact: true }).click();
-  await expect(areaRow.getByText('PATIO · 12 · Activa')).toBeVisible();
-  await shelter.getByRole('button', { name: 'Siguiente: Mascotas' }).click();
+  await expect(areaRow.getByText(/Capacidad: 12/)).toBeVisible();
+  await shelter.getByRole('navigation', { name: 'Navegación del albergue' }).getByRole('link', { name: 'Registrar mascota' }).click();
   await shelter.getByLabel('Nombre de la mascota').fill(pet);
   await shelter.getByLabel('Edad: años', { exact: true }).fill('2');
   await shelter.getByLabel('Edad: meses adicionales').fill('3');
@@ -69,8 +69,10 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
     .locator('input[type=file]')
     .setInputFiles({ name: 'luna.png', mimeType: 'image/png', buffer: photo });
   await shelter.getByRole('button', { name: 'Registrar mascota', exact: true }).click();
-  await expect(shelter.getByRole('heading', { name: pet, exact: true })).toBeVisible();
-  await petRow.getByRole('button', { name: 'Editar mascota', exact: true }).click();
+  await expect(shelter.getByText('Mascota guardada.', { exact: true })).toBeVisible();
+  await shelter.getByRole('navigation', { name: 'Navegación del albergue' }).getByRole('link', { name: 'Mascotas registradas' }).click();
+  await petRow.getByRole('button', { name: `Ver opciones de ${pet}` }).click();
+  await petRow.getByRole('link', { name: 'Editar mascota', exact: true }).click();
   await shelter
     .getByLabel('Descripción de la mascota')
     .fill('Mascota de prueba con comportamiento por evaluar.');
@@ -123,7 +125,8 @@ test('Sprint 1 integrado: tres roles, CRUD, perfil, consentimiento, catálogo y 
   await expect(admin.getByText('Responsable de prueba', { exact: true })).toBeVisible();
   await admin.getByRole('link', { name: 'Albergues', exact: true }).click();
   // Corrección manual de estados y reflejo en catálogo web.
-  await shelter.getByRole('button', { name: 'Anterior', exact: true }).click();
+  await shelter.getByRole('navigation', { name: 'Navegación del albergue' }).getByRole('link', { name: 'Mascotas registradas' }).click();
+  await petRow.getByRole('button', { name: `Ver opciones de ${pet}` }).click();
   shelter.on('dialog', dialog => dialog.accept());
   await petRow.getByRole('button', { name: 'Cambiar a ADOPTADO', exact: true }).click();
   await expect(shelter.getByText('Disponibilidad actualizada.')).toBeVisible();

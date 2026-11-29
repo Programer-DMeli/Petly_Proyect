@@ -6,15 +6,20 @@ export default function ShelterFormCard({
   icon,
   children,
   heading: Heading = 'h4',
+  className,
 }: {
   title: string;
   icon: PetlyIconName;
   children: ReactNode;
-  heading?: 'h3' | 'h4' | 'h5';
+  heading?: 'h2' | 'h3' | 'h4' | 'h5';
+  className?: string;
 }) {
   const id = useId();
   return (
-    <section className="shelter-form-card" aria-labelledby={id}>
+    <section
+      className={className ? `shelter-form-card ${className}` : 'shelter-form-card'}
+      aria-labelledby={id}
+    >
       <Heading id={id} className="shelter-form-card__title">
         <PetlyIcon name={icon} /> {title}
       </Heading>

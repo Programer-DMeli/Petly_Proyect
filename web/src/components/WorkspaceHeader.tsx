@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { logoutSession, roleHome, type Role, type Session } from '../services/session';
 import NotificacionesMenu from './NotificacionesMenu';
 import PetlyIcon, { type PetlyIconName } from './PetlyIcon';
-import { getShelterSection, isShelterHome } from '../features/albergue/perfil/shelterHomeRoute';
+import { getShelterSection, isShelterHome, mascotasRegistradasPath, registrarMascotaPath, shelterDataPath, shelterProfilePath } from '../features/albergue/perfil/shelterHomeRoute';
 import { MensajesNoLeidosContext } from '../services/mensajesNoLeidos';
 import { guidePath } from '../features/adoptante/perfil/guia/guiaAdopcion';
 
@@ -50,14 +50,7 @@ const groups: Record<Role, Group[]> = {
     {
       label: 'Mi albergue',
       items: [
-        {
-          label: 'Datos del albergue',
-          to: '/albergue?seccion=datos',
-        },
-        {
-          label: 'Infraestructura',
-          to: '/albergue?seccion=infraestructura',
-        },
+        { label: 'Perfil del albergue', to: shelterProfilePath },
         {
           label: 'Respuestas del chatbot',
           to: '/albergue/respuestas-chatbot',
@@ -69,7 +62,11 @@ const groups: Record<Role, Group[]> = {
       items: [
         {
           label: 'Mascotas registradas',
-          to: '/albergue/mascotas',
+          to: mascotasRegistradasPath,
+        },
+        {
+          label: 'Registrar mascota',
+          to: registrarMascotaPath,
         },
         {
           label: 'Solicitudes',
@@ -93,10 +90,6 @@ const groups: Record<Role, Group[]> = {
     {
       label: 'Comunidad',
       items: [
-        {
-          label: 'Reseñas recibidas',
-          to: '/albergue/resenas',
-        },
         {
           label: 'Testimonios destacados',
           to: '/albergue/testimonios',
@@ -160,16 +153,15 @@ const labels: Record<Role, string> = {
   ADMIN: 'Administración',
 };
 const shelterIcons: Record<string, PetlyIconName> = {
-  '/albergue?seccion=datos': 'file',
-  '/albergue?seccion=infraestructura': 'building',
+  [shelterProfilePath]: 'building',
   '/albergue/respuestas-chatbot': 'sparkle',
-  '/albergue/mascotas': 'paw',
+  [mascotasRegistradasPath]: 'paw',
+  [registrarMascotaPath]: 'clipboard',
   '/albergue/solicitudes': 'file',
   '/albergue/mensajes': 'message',
   '/albergue?seccion=perfiles': 'shield',
   '/albergue/seguimientos': 'calendar',
   '/albergue/casos-exito': 'heart',
-  '/albergue/resenas': 'star',
   '/albergue/testimonios': 'heart',
   '/albergue/eventos': 'calendar',
   '/albergue/necesidades': 'gift',
@@ -286,7 +278,7 @@ export default function WorkspaceHeader({
       new URLSearchParams(location.search).has('seccion') &&
       getShelterSection(location.search) === new URLSearchParams(query).get('seccion');
     return matchesPath(path) ||
-      (to === '/albergue/mascotas' && currentPath === home && getShelterSection(location.search) === 'mascotas');
+      (to === mascotasRegistradasPath && currentPath === home && getShelterSection(location.search) === 'mascotas');
   }
   function closeSidebar(event: React.MouseEvent<HTMLAnchorElement>) {
     if (!mobile || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -406,6 +398,17 @@ export default function WorkspaceHeader({
                   <p>Sesión iniciada como</p>
                   <strong className="workspace-account__email">{session.identity.correo}</strong>
                   <span className="badge">{labels[session.identity.rol]}</span>
+                  {shelterWorkspace && <Link
+                    to={shelterDataPath}
+                    aria-current={isShelterItemCurrent(shelterDataPath) ? 'page' : undefined}
+                    onClick={event => {
+                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      setOpen(null);
+                      document.getElementById('contenido-principal')?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <PetlyIcon name="building" /> Datos del albergue
+                  </Link>}
                   <button
                     type="button"
                     disabled={logoutBusy}

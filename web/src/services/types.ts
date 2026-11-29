@@ -178,8 +178,6 @@ export interface AdminPet {
   registros_clinicos?: RegistroClinico[];
   estado: string;
   foto_principal: string | null;
-  foto_original_ia?: string | null;
-  foto_mejorada_ia?: string | null;
   edad_texto?: string;
 }
 export interface Page<T> {

@@ -3,13 +3,13 @@ import json
 
 from django.test import TestCase
 from django.contrib.auth import get_user_model
+from django.urls import Resolver404, resolve
 from rest_framework.test import APIClient
 from rest_framework import status
 from unittest.mock import patch
 from apps.albergues.models import Albergue
 from apps.mascotas.models import Mascota
 from apps.mascotas.descripcion_ia import ProveedorDescripcionNoConfigurado
-from apps.mascotas.foto_ia import ProveedorFotoNoConfigurado
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
@@ -273,87 +273,22 @@ class MascotaAPITest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
         generar.assert_called_once()
 
-    @patch("apps.mascotas.foto_ia.mejorar_foto", return_value={
-        "mime_type": "image/png", "nombre": "Firulais-mejorada.png",
-        "base64": "aW1hZ2Vu", "data_url": "data:image/png;base64,aW1hZ2Vu",
-        "ancho": 10, "alto": 10,
-    })
-    def test_mejorar_foto_devuelve_preview_sin_reemplazar_original(self, mejorar):
-        self.mascota.foto_principal = foto_prueba()
-        self.mascota.save(update_fields=["foto_principal"])
-        original = self.mascota.foto_principal.name
+    def test_opciones_ia_retiradas_y_edicion_manual_disponible(self):
         self._auth(self.user)
-
-        response = self.client.post(f"/api/mascotas/{self.mascota.pk}/mejorar-foto/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.assertFalse(response.data["guardada"])
-        self.assertEqual(response.data["foto_mejorada"]["data_url"], "data:image/png;base64,aW1hZ2Vu")
-        self.mascota.refresh_from_db()
-        self.assertEqual(self.mascota.foto_principal.name, original)
-        mejorar.assert_called_once_with(self.mascota)
-
-    def test_confirmar_foto_mejorada_persiste_referencias_original_y_mejorada(self):
-        self._auth(self.user)
-        self.mascota.foto_principal = foto_prueba("original.png")
-        self.mascota.save(update_fields=["foto_principal"])
-        original_name = self.mascota.foto_principal.name
+        url = f"/api/mascotas/{self.mascota.pk}/"
+        for accion in ("sugerir-temperamento", "mejorar-foto"):
+            with self.subTest(accion=accion), self.assertRaises(Resolver404):
+                resolve(url + accion + "/")
 
         response = self.client.patch(
-            f"/api/mascotas/{self.mascota.pk}/",
-            {"foto_principal": foto_prueba("Firulais-mejorada.png"), "foto_mejorada_confirmada": "true"},
+            url, {"foto_principal": foto_prueba("reemplazo.png"), "temperamento": "SOCIABLE"},
             format="multipart",
         )
-
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.mascota.refresh_from_db()
-        self.assertEqual(self.mascota.foto_original_ia.name, original_name)
-        self.assertEqual(self.mascota.foto_mejorada_ia.name, self.mascota.foto_principal.name)
-        self.assertTrue(self.mascota.foto_original_ia.storage.exists(original_name))
-        self.assertIn("foto_original_ia", response.data)
-        self.assertIn("foto_mejorada_ia", response.data)
-
-    def test_reemplazar_foto_manualmente_limpia_referencias_ia_anteriores(self):
-        self._auth(self.user)
-        self.mascota.foto_principal = foto_prueba("original.png")
-        self.mascota.foto_original_ia = foto_prueba("ia-original.png")
-        self.mascota.foto_mejorada_ia = foto_prueba("ia-mejorada.png")
-        self.mascota.save()
-
-        response = self.client.patch(
-            f"/api/mascotas/{self.mascota.pk}/",
-            {"foto_principal": foto_prueba("reemplazo-manual.png")},
-            format="multipart",
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
-        self.mascota.refresh_from_db()
-        self.assertFalse(self.mascota.foto_original_ia.name)
-        self.assertFalse(self.mascota.foto_mejorada_ia.name)
-
-    @patch("apps.mascotas.foto_ia.mejorar_foto")
-    def test_otro_albergue_no_puede_mejorar_foto_ajena(self, mejorar):
-        Albergue.objects.create(
-            usuario=self.other_user, nombre="Otro albergue", direccion="Calle 2"
-        )
-        self._auth(self.other_user)
-
-        response = self.client.post(f"/api/mascotas/{self.mascota.pk}/mejorar-foto/")
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        mejorar.assert_not_called()
-
-    @patch(
-        "apps.mascotas.foto_ia.mejorar_foto",
-        side_effect=ProveedorFotoNoConfigurado("sin proveedor"),
-    )
-    def test_mejorar_foto_informa_servicio_no_configurado(self, mejorar):
-        self._auth(self.user)
-
-        response = self.client.post(f"/api/mascotas/{self.mascota.pk}/mejorar-foto/")
-
-        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
-        mejorar.assert_called_once_with(self.mascota)
+        self.assertEqual(response.data["temperamento"], "SOCIABLE")
+        self.assertTrue(response.data["foto_principal"])
+        self.assertNotIn("foto_original_ia", response.data)
+        self.assertNotIn("foto_mejorada_ia", response.data)
 
     def test_cambiar_estado_transicion_valida(self):
         """Cambio DISPONIBLE -> EN_PROCESO permitido."""
@@ -487,33 +422,3 @@ class MascotaAPITest(TestCase):
         self.mascota.refresh_from_db()
         self.assertIsNone(self.mascota.edad_anos)
         self.assertIsNone(self.mascota.edad_meses)
-
-    @patch('apps.mascotas.gemini.temperamento')
-    def test_temperamento_sugerido_no_se_guarda_hasta_confirmar(self, generate):
-        self._auth(self.user)
-        generate.return_value = {'etiqueta': 'SOCIABLE', 'explicacion': 'Observación registrada.', 'evidencia': 'Juega con otros perros', 'guardado': False}
-        url = f'/api/mascotas/{self.mascota.id}/sugerir-temperamento/'
-        response = self.client.post(url, {}, format='json')
-        self.assertEqual(response.status_code, 200)
-        self.mascota.refresh_from_db()
-        self.assertEqual(self.mascota.temperamento, 'POR_EVALUAR')
-        response = self.client.patch(f'/api/mascotas/{self.mascota.id}/', {'temperamento': 'SOCIABLE'}, format='json')
-        self.assertEqual(response.status_code, 200)
-        self.mascota.refresh_from_db()
-        self.assertEqual(self.mascota.temperamento, 'SOCIABLE')
-        Albergue.objects.get_or_create(usuario=self.other_user, defaults={'nombre': 'Otro', 'direccion': 'Lima'})
-        self._auth(self.other_user)
-        self.assertEqual(self.client.post(url, {}, format='json').status_code, 404)
-        self._auth(self.staff)
-        self.assertEqual(self.client.post(url, {}, format='json').status_code, 403)
-
-    @patch('apps.mascotas.gemini.temperamento')
-    def test_error_temperamento_conserva_etiqueta(self, generate):
-        from apps.mascotas.descripcion_ia import ErrorProveedorDescripcion
-        generate.side_effect = ErrorProveedorDescripcion('Servicio no disponible')
-        self._auth(self.user)
-        original = self.mascota.temperamento
-        response = self.client.post(f'/api/mascotas/{self.mascota.id}/sugerir-temperamento/', {}, format='json')
-        self.assertEqual(response.status_code, 502)
-        self.mascota.refresh_from_db()
-        self.assertEqual(self.mascota.temperamento, original)

@@ -3,7 +3,6 @@ import os
 import sys
 import json
 from pathlib import Path
-from types import SimpleNamespace
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'backend-admin'))
 os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings'
@@ -22,20 +21,19 @@ if '--models' in sys.argv:
     raise SystemExit()
 from django.core.files import File
 from apps.mascotas.descripcion_ia import generar_borrador
-from apps.mascotas.gemini import temperamento
+from apps.mascotas.models import Mascota
 photos = list((root / 'img_mascotas').glob('*.jpg')) or list((root / 'backend-admin/media').rglob('*.jpg'))
 if not photos:
     print('No hay foto local para prueba real.'); raise SystemExit(1)
-results = []
-for name, function in [('descripcion', generar_borrador), ('temperamento', temperamento)]:
-    try:
-        with photos[0].open('rb') as stream:
-            pet = SimpleNamespace(foto_principal=File(stream, name=photos[0].name), descripcion='Se acerca a otros perros y juega con ellos durante los paseos.', temperamento='POR_EVALUAR', energia='MEDIA', especie='PERRO')
-            result = function(pet)
-        results.append({'flujo': name, 'resultado': 'OK', 'respuesta': result, 'datos': 'Foto local y observación de prueba; sin persistencia'})
-    except Exception as exc:
-        cause = exc.__cause__
-        results.append({'flujo': name, 'resultado': 'ERROR', 'tipo': type(exc).__name__, 'causa': type(cause).__name__ if cause else None, 'http': getattr(cause, 'code', None), 'mensaje': str(exc)})
+try:
+    with photos[0].open('rb') as stream:
+        pet = Mascota(nombre='Luna', especie=Mascota.Especie.PERRO,
+                      foto_principal=File(stream, name=photos[0].name))
+        result = generar_borrador(pet)
+    results = [{'flujo': 'descripcion', 'resultado': 'OK', 'respuesta': result, 'datos': 'Foto local de prueba; sin persistencia'}]
+except Exception as exc:
+    cause = exc.__cause__
+    results = [{'flujo': 'descripcion', 'resultado': 'ERROR', 'tipo': type(exc).__name__, 'causa': type(cause).__name__ if cause else None, 'http': getattr(cause, 'code', None), 'mensaje': str(exc)}]
 from django.conf import settings
 from datetime import datetime, timezone
 report = {'proveedor': 'Gemini real', 'modelo': settings.GEMINI_MODEL, 'fecha': datetime.now(timezone.utc).isoformat(), 'resultados': results}

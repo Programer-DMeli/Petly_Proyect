@@ -6,7 +6,6 @@ from urllib.error import HTTPError
 from django.test import SimpleTestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
-from apps.mascotas.gemini import temperamento
 from apps.mascotas.descripcion_ia import generar_borrador, ErrorProveedorDescripcion, ProveedorDescripcionNoConfigurado
 
 
@@ -75,33 +74,8 @@ class GeminiTest(SimpleTestCase):
         send.assert_not_called()
 
     @patch('apps.mascotas.gemini.urlopen')
-    def test_labels_require_profile_evidence_and_confirmation(self, send):
-        send.return_value = self.response({'etiqueta': 'SOCIABLE', 'explicacion': 'Observado durante paseos.', 'evidencia': 'Juega con otros perros'})
-        pet = self.pet(); result = temperamento(pet)
-        self.assertEqual(result['etiqueta'], 'SOCIABLE'); self.assertFalse(result['guardado'])
-        self.assertEqual(pet.temperamento, 'POR_EVALUAR')
-        send.return_value = self.response({'etiqueta': 'SOCIABLE', 'explicacion': 'Solo por la foto.', 'evidencia': ''})
-        self.assertEqual(temperamento(self.pet('Pelaje marrón.'))['etiqueta'], 'POR_EVALUAR')
-
-    @patch('apps.mascotas.gemini.urlopen')
-    def test_reject_unknown_label(self, send):
-        send.return_value = self.response({'etiqueta': 'PELIGROSO', 'explicacion': 'No permitida.', 'evidencia': ''})
-        with self.assertRaises(ErrorProveedorDescripcion): temperamento(self.pet())
-
-    @patch('apps.mascotas.gemini.urlopen')
-    def test_rasgo_visual_no_es_evidencia_y_no_se_filtran_campos_extra(self, send):
-        send.return_value = self.response({'etiqueta': 'SOCIABLE', 'explicacion': 'Por su color.', 'evidencia': 'Pelaje marrón con manchas blancas.', 'score': 99})
-        result = temperamento(self.pet('Pelaje marrón con manchas blancas.'))
-        self.assertEqual(result['etiqueta'], 'POR_EVALUAR')
-        self.assertEqual(result['evidencia'], '')
-        self.assertNotIn('score', result)
-
-    @patch('apps.mascotas.gemini.urlopen')
     def test_descripcion_por_rasgos_no_requiere_foto_y_rechaza_respuestas_no_objeto(self, send):
-        from apps.mascotas.descripcion_ia import DescripcionIAError
         pet = self.pet(); pet.foto_principal = None
-        with self.assertRaises(DescripcionIAError): temperamento(pet)
-        send.assert_not_called()
         send.return_value = self.response({'description': 'Luna busca una familia.'})
         self.assertEqual(generar_borrador(pet), 'Luna busca una familia.')
         self.assertEqual(len(json.loads(send.call_args.args[0].data)['contents'][0]['parts']), 1)

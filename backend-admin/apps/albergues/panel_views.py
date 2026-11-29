@@ -247,7 +247,6 @@ def mascota_editar(request, mascota_id):
                 foto = request.FILES.get("foto_principal")
                 if foto is not None:
                     mascota.foto_principal = preparar(FotoPrincipalField().run_validation(foto), mascota)
-                    mascota.foto_original_ia = mascota.foto_mejorada_ia = None
                 mascota.save()
         except APIException as error:
             return _error_foto_formulario(error)

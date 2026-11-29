@@ -1,55 +1,82 @@
-import { useCallback, useEffect, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import ShelterFormCard from '../ShelterFormCard';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage } from '../../../../services/http';
 import type { Infrastructure } from '../../../../services/types';
-const types = [
-  'RECEPCION',
-  'OFICINA',
-  'ZONA_CUARENTENA',
-  'ZONA_CACHORROS',
-  'ZONA_ADULTOS',
-  'ZONA_GATOS',
-  'ENFERMERIA',
-  'QUIROFANO',
-  'ALMACEN',
-  'PATIO',
-  'BAÑOS',
-  'OTRO',
-];
-const initial = {
-  tipo: 'PATIO',
-  nombre: '',
-  descripcion: '',
-  capacidad: '',
-  metros_cuadrados: '',
-  equipamiento: '',
-  activo: true,
+
+const types = {
+  RECEPCION: 'Recepción',
+  OFICINA: 'Oficina administrativa',
+  ZONA_CUARENTENA: 'Zona de cuarentena',
+  ZONA_CACHORROS: 'Zona de cachorros',
+  ZONA_ADULTOS: 'Zona de adultos',
+  ZONA_GATOS: 'Zona de gatos',
+  ENFERMERIA: 'Enfermería / Veterinaria',
+  QUIROFANO: 'Quirófano',
+  ALMACEN: 'Almacén de insumos',
+  PATIO: 'Patio / Área de recreación',
+  BAÑOS: 'Baños / Lavaderos',
+  OTRO: 'Otro',
+} as const;
+const schema = z.object({
+  tipo: z.enum(Object.keys(types) as Array<keyof typeof types>),
+  nombre: z.string().trim().min(1, 'Ingresa el nombre del área.').max(100),
+  descripcion: z.string(),
+  capacidad: z.string().refine(value => value === '' || (Number.isSafeInteger(Number(value)) && Number(value) >= 0),
+    'Ingresa un número entero mayor o igual a cero.'),
+  metros_cuadrados: z.string().refine(value => value === '' || (/^(?:\d+|\d*\.\d{1,2})$/.test(value) && Number(value) <= 999999.99),
+    'Ingresa una superficie de hasta 999999,99 con un máximo de dos decimales.'),
+  equipamiento: z.string(),
+  activo: z.boolean(),
+});
+type Draft = z.infer<typeof schema>;
+const initial: Draft = {
+  tipo: 'PATIO', nombre: '', descripcion: '', capacidad: '', metros_cuadrados: '', equipamiento: '', activo: true,
 };
+
 export default function InfraestructuraPanel({ shelterId }: { shelterId: number }) {
+  const { register, reset, handleSubmit, setFocus, formState: { errors } } =
+    useForm<Draft>({ resolver: zodResolver(schema), defaultValues: initial });
   const [items, setItems] = useState<Infrastructure[]>([]);
-  const [draft, setDraft] = useState(initial);
   const [id, setId] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
+  const working = useRef(false);
   const path = `/api/albergues/${shelterId}/infraestructura/`;
-  const load = useCallback(async () => {
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setListError('');
     try {
-      setItems(await django<Infrastructure[]>(path));
+      const result = await django<Infrastructure[]>(path, { signal });
+      if (!signal?.aborted) setItems(result);
     } catch (e) {
-      setError(errorMessage(e));
+      if (!signal?.aborted) setListError(errorMessage(e));
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
   }, [path]);
+
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
-  async function save() {
+
+  async function save(draft: Draft) {
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
     setError('');
     setSuccess('');
     try {
-      await django(id ? path + `${id}/` : path, {
+      await django(id ? `${path}${id}/` : path, {
         method: id ? 'PATCH' : 'POST',
         body: json({
           ...draft,
@@ -57,165 +84,130 @@ export default function InfraestructuraPanel({ shelterId }: { shelterId: number 
           metros_cuadrados: draft.metros_cuadrados === '' ? null : draft.metros_cuadrados,
         }),
       });
-      setDraft(initial);
+      reset(initial);
       setId(null);
       setSuccess('Área guardada.');
       await load();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
+
   async function remove(value: number) {
-    if (!window.confirm('¿Eliminar esta área de infraestructura?')) return;
+    if (working.current || !window.confirm('¿Eliminar esta área de infraestructura?')) return;
+    working.current = true;
     setBusy(true);
     setError('');
+    setSuccess('');
     try {
-      await django(path + `${value}/`, { method: 'DELETE' });
+      await django(`${path}${value}/`, { method: 'DELETE' });
       if (id === value) {
         setId(null);
-        setDraft(initial);
+        reset(initial);
       }
       await load();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
+
+  function edit(area: Infrastructure) {
+    const { id, tipo, nombre, descripcion, capacidad, metros_cuadrados, equipamiento, activo } = area;
+    setId(id);
+    setError('');
+    setSuccess('');
+    reset({
+      tipo: Object.hasOwn(types, tipo) ? tipo as keyof typeof types : 'OTRO',
+      nombre, descripcion, equipamiento, activo,
+      capacidad: capacidad === null ? '' : String(capacidad),
+      metros_cuadrados: metros_cuadrados ?? '',
+    });
+    requestAnimationFrame(() => setFocus('nombre'));
+  }
+
   return (
-    <section className="card">
-      <h2>Infraestructura</h2>
+    <section className="shelter-profile__section" id="infraestructura" aria-labelledby="shelter-areas-title">
+      <h2 id="shelter-areas-title">Infraestructura</h2>
       <Feedback error={error} success={success} />
-      <form
-        className="shelter-form"
-        onSubmit={e => {
-          e.preventDefault();
-          void save();
-        }}
-      >
+      <form className="shelter-form shelter-profile__form"
+        onSubmit={event => { void handleSubmit(save)(event); }}>
         <fieldset disabled={busy}>
-          <div className="shelter-form-cards">
-            <ShelterFormCard title="Datos del área" icon="building">
+          <div className="shelter-form-cards shelter-profile__cards">
+            <ShelterFormCard title="Datos del área" icon="building" heading="h3">
               <div className="grid">
-                <label>
-                  Tipo de área
-                  <select
-                    value={draft.tipo}
-                    onChange={e => setDraft({ ...draft, tipo: e.target.value })}
-                  >
-                    {types.map(t => (
-                      <option key={t} value={t}>
-                        {t.replaceAll('_', ' ')}
-                      </option>
-                    ))}
+                <label>Tipo de área
+                  <select {...register('tipo')}>
+                    {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
-                <label>
-                  Nombre del área
-                  <input
-                    required
-                    maxLength={100}
-                    value={draft.nombre}
-                    onChange={e => setDraft({ ...draft, nombre: e.target.value })}
-                  />
+                <label><span id="area-label-name">Nombre del área</span>
+                  <input required maxLength={100} aria-invalid={!!errors.nombre}
+                    aria-labelledby="area-label-name"
+                    aria-describedby={errors.nombre ? 'area-error-name' : undefined} {...register('nombre')} />
+                  {errors.nombre && <small id="area-error-name" className="shelter-field-error">{errors.nombre.message}</small>}
                 </label>
-                <label>
-                  Capacidad del área
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={draft.capacidad}
-                    onChange={e => setDraft({ ...draft, capacidad: e.target.value })}
-                  />
+                <label><span id="area-label-capacity">Capacidad del área</span>
+                  <input type="number" min={0} step={1} aria-invalid={!!errors.capacidad}
+                    aria-labelledby="area-label-capacity"
+                    aria-describedby={errors.capacidad ? 'area-error-capacity' : undefined} {...register('capacidad')} />
+                  {errors.capacidad && <small id="area-error-capacity" className="shelter-field-error">{errors.capacidad.message}</small>}
                 </label>
-                <label>
-                  Metros cuadrados
-                  <input
-                    type="number"
-                    min={0}
-                    max={999999.99}
-                    step="0.01"
-                    value={draft.metros_cuadrados}
-                    onChange={e => setDraft({ ...draft, metros_cuadrados: e.target.value })}
-                  />
+                <label><span id="area-label-surface">Metros cuadrados</span>
+                  <input type="number" min={0} max={999999.99} step="0.01" aria-invalid={!!errors.metros_cuadrados}
+                    aria-labelledby="area-label-surface"
+                    aria-describedby={errors.metros_cuadrados ? 'area-error-surface' : undefined} {...register('metros_cuadrados')} />
+                  {errors.metros_cuadrados && <small id="area-error-surface" className="shelter-field-error">{errors.metros_cuadrados.message}</small>}
                 </label>
               </div>
             </ShelterFormCard>
-            <ShelterFormCard title="Descripción y equipamiento" icon="file">
-              <label>
-                Descripción del área
-                <textarea
-                  value={draft.descripcion}
-                  onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-                />
-              </label>
-              <label>
-                Equipamiento
-                <textarea
-                  value={draft.equipamiento}
-                  onChange={e => setDraft({ ...draft, equipamiento: e.target.value })}
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draft.activo}
-                  onChange={e => setDraft({ ...draft, activo: e.target.checked })}
-                />{' '}
-                Área activa
-              </label>
+            <ShelterFormCard title="Descripción y equipamiento" icon="file" heading="h3">
+              <div className="grid">
+                <label>Descripción del área<textarea rows={2} {...register('descripcion')} /></label>
+                <label>Equipamiento<textarea rows={2} {...register('equipamiento')} /></label>
+                <label className="shelter-profile__check shelter-form__wide">
+                  <input type="checkbox" {...register('activo')} /> Área activa
+                </label>
+              </div>
             </ShelterFormCard>
           </div>
           <div className="actions shelter-form__actions">
-            <button>{id ? 'Actualizar área' : 'Agregar área'}</button>
-            {id && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  setId(null);
-                  setDraft(initial);
-                }}
-              >
-                Cancelar edición
-              </button>
-            )}
+            <button type="submit">{id ? 'Actualizar área' : 'Agregar área'}</button>
+            {id && <button type="button" className="secondary" onClick={() => {
+              setId(null);
+              setError('');
+              reset(initial);
+            }}>Cancelar edición</button>}
           </div>
         </fieldset>
       </form>
-      {items.map(v => (
-        <article key={v.id} className="list-row">
-          <div>
-            <h3>{v.nombre}</h3>
-            <p>
-              {v.tipo.replaceAll('_', ' ')} · {v.capacidad ?? 'Capacidad sin indicar'} ·{' '}
-              {v.activo ? 'Activa' : 'Inactiva'}
-            </p>
-          </div>
-          <div className="actions">
-            <button
-              disabled={busy}
-              className="secondary"
-              onClick={() => {
-                setId(v.id);
-                setDraft({
-                  ...v,
-                  capacidad: v.capacidad === null ? '' : String(v.capacidad),
-                  metros_cuadrados: v.metros_cuadrados ?? '',
-                });
-              }}
-            >
-              Editar área
-            </button>
-            <button disabled={busy} className="danger" onClick={() => void remove(v.id)}>
-              Eliminar área
-            </button>
-          </div>
-        </article>
-      ))}
+
+      <div className="shelter-profile__areas" aria-labelledby="shelter-area-list-title">
+        <h3 id="shelter-area-list-title">Áreas registradas</h3>
+        <Feedback error={listError} />
+        {loading ? <p role="status">Cargando áreas…</p> : listError
+          ? <button type="button" className="secondary" onClick={() => void load()}>Volver a cargar las áreas</button>
+          : items.length === 0 && <p className="muted">Aún no hay áreas registradas.</p>}
+        {items.length > 0 && <ul>
+          {items.map(area => <li key={area.id} className="shelter-profile__area">
+            <div>
+              <h4>{area.nombre}</h4>
+              <p>{types[area.tipo as keyof typeof types] ?? area.tipo} · {area.capacidad === null
+                ? 'Capacidad sin indicar' : `Capacidad: ${area.capacidad}`}</p>
+            </div>
+            <span className="shelter-profile__area-state" data-active={area.activo}>{area.activo ? 'Activa' : 'Inactiva'}</span>
+            <div className="actions">
+              <button type="button" disabled={busy} className="secondary" onClick={() => edit(area)}>Editar área</button>
+              <button type="button" disabled={busy} className="danger" onClick={() => void remove(area.id)}>Eliminar área</button>
+            </div>
+          </li>)}
+        </ul>}
+      </div>
     </section>
   );
 }

@@ -119,8 +119,6 @@ class MascotaSerializer(serializers.ModelSerializer):
     temperamento_display = serializers.CharField(source="get_temperamento_display", read_only=True)
     edad_texto = serializers.CharField(read_only=True)
     albergue_nombre = serializers.CharField(source="albergue.nombre", read_only=True)
-    foto_original_ia = serializers.ImageField(read_only=True)
-    foto_mejorada_ia = serializers.ImageField(read_only=True)
     evidencia_vacunacion = serializers.ImageField(read_only=True)
     evidencia_esterilizacion = serializers.ImageField(read_only=True)
     registros_clinicos = serializers.SerializerMethodField()
@@ -171,8 +169,6 @@ class MascotaSerializer(serializers.ModelSerializer):
             "evidencia_esterilizacion",
             "registros_clinicos",
             "foto_principal",
-            "foto_original_ia",
-            "foto_mejorada_ia",
             "fotos_adicionales",
             "fecha_ingreso",
             "fecha_adopcion",
@@ -265,7 +261,6 @@ class MascotaCreateUpdateSerializer(serializers.ModelSerializer):
     """Serializador para crear/actualizar mascota."""
 
     foto_principal = FotoPrincipalField()
-    foto_mejorada_confirmada = serializers.BooleanField(write_only=True, required=False, default=False)
     evidencia_vacunacion = serializers.ImageField(required=False, allow_null=True, validators=[validate_evidence_image])
     evidencia_esterilizacion = serializers.ImageField(required=False, allow_null=True, validators=[validate_evidence_image])
     eliminar_evidencia_vacunacion = serializers.BooleanField(write_only=True, required=False, default=False)
@@ -298,20 +293,10 @@ class MascotaCreateUpdateSerializer(serializers.ModelSerializer):
             "eliminar_evidencia_esterilizacion",
             "registros_clinicos",
             "foto_principal",
-            "foto_mejorada_confirmada",
             "fotos_adicionales",
         ]
 
     def validate(self, attrs):
-        confirmed = attrs.get("foto_mejorada_confirmada", False)
-        if confirmed and not attrs.get("foto_principal"):
-            raise serializers.ValidationError({
-                "foto_principal": "Envía la foto mejorada para registrar su referencia."
-            })
-        if confirmed and self.instance is None:
-            raise serializers.ValidationError({
-                "foto_mejorada_confirmada": "La mejora solo se puede confirmar al editar una mascota existente."
-            })
         years = attrs.get("edad_anos", getattr(self.instance, "edad_anos", None))
         months = attrs.get("edad_meses", getattr(self.instance, "edad_meses", None))
         if years is not None and not 0 <= years <= 50:
@@ -346,7 +331,6 @@ class MascotaCreateUpdateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         registros = validated_data.pop("registros_clinicos", [])
-        validated_data.pop("foto_mejorada_confirmada", None)
         validated_data.pop("eliminar_evidencia_vacunacion", None)
         validated_data.pop("eliminar_evidencia_esterilizacion", None)
         mascota = super().create(validated_data)
@@ -356,8 +340,6 @@ class MascotaCreateUpdateSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         registros = validated_data.pop("registros_clinicos", [])
-        improved_confirmed = validated_data.pop("foto_mejorada_confirmada", False)
-        photo_replaced = "foto_principal" in validated_data
         remove_vaccination = validated_data.pop("eliminar_evidencia_vacunacion", False)
         remove_sterilization = validated_data.pop("eliminar_evidencia_esterilizacion", False)
         if remove_vaccination:
@@ -366,7 +348,6 @@ class MascotaCreateUpdateSerializer(serializers.ModelSerializer):
         if remove_sterilization:
             instance.evidencia_esterilizacion.delete(save=False)
             validated_data.pop("evidencia_esterilizacion", None)
-        original_photo_name = instance.foto_principal.name if improved_confirmed and instance.foto_principal else None
         instance = super().update(instance, validated_data)
         for registro in registros:
             registro_id = registro.pop("id", None)
@@ -374,18 +355,6 @@ class MascotaCreateUpdateSerializer(serializers.ModelSerializer):
                 instance.registros_clinicos.create(**registro)
             else:
                 instance.registros_clinicos.filter(pk=registro_id).update(**registro)
-        if improved_confirmed:
-            # Reuse the stored names: the original file remains in storage and
-            # the improved upload is already saved as foto_principal.
-            instance.foto_original_ia.name = original_photo_name
-            instance.foto_mejorada_ia.name = instance.foto_principal.name
-            instance.save(update_fields=["foto_original_ia", "foto_mejorada_ia"])
-        elif photo_replaced:
-            # A manually uploaded replacement is not the previously accepted
-            # IA proposal; avoid exposing stale provenance for the new photo.
-            instance.foto_original_ia = None
-            instance.foto_mejorada_ia = None
-            instance.save(update_fields=["foto_original_ia", "foto_mejorada_ia"])
         return instance
 
 class MascotaDescripcionBorradorSerializer(serializers.Serializer):

@@ -28,6 +28,7 @@ import CasosExitoPage from '../features/adoptante/solicitudes/pages/CasosExitoPa
 import SolicitudesAdoptantePage from '../features/adoptante/solicitudes/pages/SolicitudesAdoptantePage';
 import ShelterIndexPage from '../features/albergue/perfil/pages/ShelterIndexPage';
 import MascotasPanel from '../features/albergue/perfil/pages/MascotasPanel';
+import RegistrarMascotaPage from '../features/albergue/perfil/pages/RegistrarMascotaPage';
 import SolicitudesPage from '../features/albergue/perfil/pages/SolicitudesPage';
 import SeguimientosPage from '../features/albergue/perfil/pages/SeguimientosPage';
 import RespuestasChatbotPage from '../features/albergue/perfil/pages/RespuestasChatbotPage';
@@ -39,8 +40,7 @@ import ChatDirectoPage from '../features/shared/ChatDirectoPage';
 import RevisionCasosExitoPage from '../features/shared/RevisionCasosExitoPage';
 import HistoriasExitoPublicasPage from '../features/shared/HistoriasExitoPublicasPage';
 import GestionTestimoniosPage from '../features/albergue/perfil/pages/GestionTestimoniosPage';
-import ResenasPage from '../features/albergue/perfil/pages/ResenasPage';
-import PerfilPublicoAlberguePage from '../features/shared/PerfilPublicoAlberguePage';
+import PerfilAlberguePage from '../features/shared/PerfilAlberguePage';
 import AnaliticaAdopcionesPage from '../features/administracion/analitica/pages/AnaliticaAdopcionesPage';
 import RolesUsuariosPage from '../features/administracion/usuarios/pages/RolesUsuariosPage';
 import AuditoriaPage from '../features/administracion/auditoria/pages/AuditoriaPage';
@@ -67,7 +67,7 @@ export const router = createBrowserRouter([
       { path: 'sobre-petly', loader: () => replace('/') },
       { path: 'conoce-petly', loader: () => replace('/') },
       { path: 'historias-exito', element: <HistoriasExitoPublicasPage /> },
-      { path: 'albergues/:albergueId', element: <PerfilPublicoAlberguePage /> },
+      { path: 'albergues/:albergueId', element: <PerfilAlberguePage /> },
       { path: 'acceso', element: <LoginPage /> },
       { path: 'registro', element: <AccesoPage register /> },
       { path: 'recuperacion', element: <RecuperacionPage /> },
@@ -117,22 +117,15 @@ export const router = createBrowserRouter([
         ),
         children: [
           { index: true, element: <ShelterIndexPage /> },
-          {
-            path: 'mascotas',
-            element: (
-              <section className="card">
-                <h1>Mascotas registradas</h1>
-                <p className="muted">Consulta y administra las mascotas de tu albergue.</p>
-                <MascotasPanel />
-              </section>
-            ),
-          },
+          { path: 'perfil', element: <PerfilAlberguePage gestion /> },
+          { path: 'mascotas', element: <MascotasPanel /> },
+          { path: 'registrar-mascota', element: <RegistrarMascotaPage /> },
+          { path: 'mascotas/:mascotaId/editar', element: <RegistrarMascotaPage /> },
           { path: 'solicitudes', element: <SolicitudesPage /> },
           { path: 'seguimientos', element: <SeguimientosPage /> },
           { path: 'respuestas-chatbot', element: <RespuestasChatbotPage /> },
           { path: 'casos-exito', element: <RevisionCasosExitoPage role="ALBERGUE" /> },
           { path: 'testimonios', element: <GestionTestimoniosPage /> },
-          { path: 'resenas', element: <ResenasPage /> },
           { path: 'mensajes/:id?', element: <ChatDirectoPage role="ALBERGUE" /> },
           { path: 'eventos', element: <EventosPage gestionar /> },
           { path: 'necesidades', element: <NecesidadesPage gestionar /> },

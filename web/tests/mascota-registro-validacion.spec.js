@@ -49,6 +49,8 @@ for (const viewport of [
         } else {
           expect(route.request().postData()).toMatch(/name="edad_anos"\r\n\r\n\r\n/);
           expect(route.request().postData()).toMatch(/name="edad_meses"\r\n\r\n0\r\n/);
+          expect(route.request().postData()).toContain('name="evidencia_vacunacion"; filename="vacuna.png"');
+          expect(route.request().postData()).toContain('name="foto_principal"; filename="lazy.png"');
           await saveGate;
         }
         return attempts === 1
@@ -70,6 +72,19 @@ for (const viewport of [
       .getByRole('link', { name: 'Registrar mascota' })
       .click();
     const form = page.locator('#registrar-mascota');
+    const vet = form.getByRole('region', { name: 'Ficha veterinaria' });
+    const photoCard = form.getByRole('region', { name: 'Fotografía y herramientas' });
+    await expect(photoCard.getByText('JPEG o PNG · Máximo 5 MB')).toBeVisible();
+    expect((await photoCard.boundingBox()).y).toBeLessThan((await vet.boundingBox()).y);
+    const records = vet.getByRole('region', { name: 'Registros clínicos' });
+    const evidence = vet.getByRole('region', { name: 'Evidencias médicas' });
+    await expect(vet.getByText('Sin registros', { exact: true })).toBeVisible();
+    await expect(vet.getByRole('region', { name: 'Cuidados especiales' })).toBeVisible();
+    await expect(vet.getByRole('region', { name: 'Certificados veterinarios' })).toHaveCount(0);
+    await expect(vet.getByRole('region', { name: 'Alerta clínica' })).toBeVisible();
+    const [recordsBox, evidenceBox] = await Promise.all([records.boundingBox(), evidence.boundingBox()]);
+    if (viewport.columns > 1) expect(evidenceBox.x).toBeGreaterThan(recordsBox.x);
+    else expect(evidenceBox.y).toBeGreaterThan(recordsBox.y);
     const cards = form.locator('.shelter-form-cards--pet');
     await expect(cards.getByRole('heading')).toHaveText([
       'Información básica',
@@ -105,7 +120,9 @@ for (const viewport of [
     await page.getByLabel('Sexo', { exact: true }).selectOption('HEMBRA');
     await page.getByLabel('Edad: años', { exact: true }).fill('1');
     await page.getByLabel('Edad: meses adicionales').fill('2');
-    const photo = page.getByLabel('Fotografía JPEG/PNG, máximo 5 MB');
+    const photo = photoCard.getByLabel('Fotografía principal');
+    await photo.focus();
+    await expect(photoCard.locator('.pet-vet-dropzone')).toHaveCSS('outline-style', 'solid');
     await photo.setInputFiles({
       name: 'lazy.png',
       mimeType: 'image/png',
@@ -124,16 +141,24 @@ for (const viewport of [
     await expect(page.getByLabel('Nombre de la mascota')).toHaveValue('Lazy');
     await expect(page.getByLabel('Edad: años', { exact: true })).toHaveValue('1');
     await expect(page.getByLabel('Edad: meses adicionales')).toHaveValue('2');
-    await photo.setInputFiles({
-      name: 'lazy.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=',
-        'base64'
-      ),
-    });
     await page.getByLabel('Edad: años', { exact: true }).fill('');
     await page.getByLabel('Edad: meses adicionales').fill('0');
+    const evidenceInput = evidence.getByLabel('Evidencia de vacunación', { exact: true });
+    await evidenceInput.focus();
+    await expect(evidenceInput).toBeFocused();
+    await expect(evidence.locator('.pet-vet-dropzone').first()).toHaveCSS('outline-style', 'solid');
+    for (const [target, filename] of [[photo, 'lazy.png'], [evidenceInput, 'vacuna.png']]) {
+      const dropped = await page.evaluateHandle(name => {
+        const data = new DataTransfer();
+        const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII='), char => char.charCodeAt(0));
+        data.items.add(new File([bytes], name, { type: 'image/png' }));
+        return data;
+      }, filename);
+      await target.dispatchEvent('drop', { dataTransfer: dropped });
+      await dropped.dispose();
+    }
+    await expect(photoCard.getByRole('img', { name: 'Vista previa: fotografía principal' })).toBeVisible();
+    await expect(evidence.getByRole('img', { name: 'Vista previa: evidencia de vacunación' })).toBeVisible();
     try {
       await form.evaluate(element => {
         element.requestSubmit();

@@ -92,7 +92,7 @@
 
 .welcome-carousel__stage {
   position: relative;
-  height: clamp(20rem, 31vw, 31rem);
+  height: var(--petly-portrait-height);
   perspective: 95rem;
   touch-action: pan-y;
 }
@@ -105,11 +105,11 @@
   top: 0;
   left: 50%;
   z-index: 3;
-  width: clamp(15.5rem, 29vw, 30rem);
+  width: var(--petly-portrait-width);
   height: 100%;
   overflow: hidden;
   border: 2px solid #ffffffec;
-  border-radius: clamp(1.35rem, 2.8vw, 2.75rem);
+  border-radius: var(--petly-portrait-radius);
   background: #dbece1;
   box-shadow: 0 1rem 2.4rem #214b3b40;
   transform: translateX(calc(-50% + var(--shift))) rotateY(var(--rotation)) scale(var(--scale));
@@ -340,10 +340,10 @@
     display: none;
   }
   .welcome-carousel__stage {
-    height: clamp(19rem, 88vw, 25rem);
+    height: var(--petly-portrait-height);
   }
   .welcome-carousel__slide {
-    width: min(75vw, 21rem, 100% - 2 * var(--welcome-gutter));
+    width: min(var(--petly-portrait-width), 100% - 2 * var(--welcome-gutter));
   }
   .welcome-carousel__slide[data-position='-1'] {
     --shift: -32%;

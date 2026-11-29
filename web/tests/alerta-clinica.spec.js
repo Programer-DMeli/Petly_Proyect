@@ -46,14 +46,17 @@ test('el albergue guarda, reabre, corrige y retira la alerta clínica', async ({
   });
 
   const alerta = page.getByRole('textbox', { name: 'Alerta clínica', exact: true });
-  const editar = page.getByRole('button', { name: 'Editar mascota', exact: true });
+  const editar = async () => {
+    await page.getByRole('button', { name: 'Ver opciones de Nube', exact: true }).click();
+    await page.getByRole('link', { name: 'Editar mascota', exact: true }).click();
+  };
   async function guardarYReabrir() {
     await page.getByRole('button', { name: 'Guardar cambios de mascota', exact: true }).click();
     await expect(page.getByText('Mascota guardada.', { exact: true })).toBeVisible();
-    await editar.click();
+    await editar();
   }
 
-  await editar.click();
+  await editar();
   await expect(alerta).toHaveValue('');
   await alerta.fill('Alergia a un alimento.');
   await guardarYReabrir();

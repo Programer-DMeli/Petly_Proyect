@@ -102,17 +102,14 @@ class FotosCatalogoTest(TransactionTestCase):
         self.assertNotEqual(nueva, anterior)
         self.assertTrue(self.mascota.foto_principal.storage.exists(historica))
 
-    def test_reemplazo_conserva_foto_referenciada_por_ia_y_afiche(self):
+    def test_reemplazo_conserva_foto_referenciada_por_afiche(self):
         self.assertEqual(self.reemplazar().status_code, 200)
-        original, = self.objetos
-        self.assertEqual(self.reemplazar(foto_mejorada_confirmada="true").status_code, 200)
+        anterior, = self.objetos
+        PedidoAfiche.objects.create(mascota=self.mascota, albergue=self.albergue, foto_ruta=anterior)
+        self.assertEqual(self.reemplazar().status_code, 200)
         self.mascota.refresh_from_db()
-        self.assertEqual(self.mascota.foto_original_ia.name, original)
-        mejorada = self.mascota.foto_principal.name
-        PedidoAfiche.objects.create(mascota=self.mascota, albergue=self.albergue, foto_ruta=mejorada)
-        self.assertEqual(self.reemplazar().status_code, 200)
-        self.assertNotIn(original, self.objetos)
-        self.assertIn(mejorada, self.objetos)
+        self.assertIn(anterior, self.objetos)
+        self.assertNotEqual(self.mascota.foto_principal.name, anterior)
 
     def test_fallo_de_subida_ambiguo_conserva_anterior_y_limpia_el_objeto(self):
         anterior = self.mascota.foto_principal.name

@@ -441,9 +441,6 @@
   align-items: stretch;
   grid-template-columns: minmax(0, 1fr);
 }
-.shelter-form-cards--pet-extra {
-  margin-top: 0.65rem;
-}
 .shelter-form-card {
   min-width: 0;
   display: grid;
@@ -455,8 +452,7 @@
   background: var(--shelter-glass-solid);
   box-shadow: var(--shelter-glass-shadow);
 }
-.shelter-form-card .shelter-form-card__title,
-.workspace--albergue .pet-vet-card .shelter-form-card__title {
+.shelter-form-card .shelter-form-card__title {
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -507,11 +503,6 @@
   padding-top: 0;
   border-top: 0;
 }
-.workspace--albergue .pet-edit-form .pet-vet-card {
-  margin: 0;
-  background: var(--shelter-glass-solid);
-  box-shadow: var(--shelter-glass-shadow);
-}
 .workspace--albergue .pet-edit-form .pet-ai-tools {
   margin: 0;
   gap: 0.65rem;
@@ -520,7 +511,6 @@
   background: transparent;
 }
 .workspace--albergue .pet-edit-form #descripcion-mascota { min-height: 9rem; }
-.workspace--albergue .pet-edit-form .pet-photo-note { margin: 0; }
 
 @container shelter-form (min-width: 26rem) {
   .shelter-form-cards--pet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -528,7 +518,6 @@
 
 @container shelter-form (min-width: 57rem) {
   .shelter-form-cards--pet { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .shelter-form-cards--pet-extra { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
   .shelter-form-cards--pet > :last-child {
     align-content: stretch;
     grid-template-rows: auto 1fr;
@@ -571,7 +560,7 @@
 .app--shelter .workspace--albergue :is(input[type='checkbox'], input[type='radio']) {
   accent-color: var(--shelter-green);
 }
-.app--shelter .workspace--albergue :is(form, .adoption-dialog, .shelter-reviews-management, .testimonials-management) button {
+.app--shelter .workspace--albergue :is(form, .adoption-dialog, .testimonials-management) button {
   min-height: 44px;
 }
 .app--shelter .workspace--albergue :is(.shelter-form, .pet-edit-form, .chat-directo-thread form) button:not(.secondary, .danger) {
@@ -775,11 +764,16 @@
 }
 
 .shelter-workspace__support {
-  justify-self: end;
+  --shelter-support-size: clamp(4rem, 6vw, 4.5rem);
+  min-height: var(--shelter-support-size);
 }
 .shelter-workspace__support .shelter-agenda__assistant {
-  width: clamp(4rem, 6vw, 4.5rem);
-  height: clamp(4rem, 6vw, 4.5rem);
+  position: fixed;
+  right: max(var(--shelter-space), env(safe-area-inset-right));
+  bottom: max(var(--shelter-space), env(safe-area-inset-bottom));
+  z-index: 40;
+  width: var(--shelter-support-size);
+  height: var(--shelter-support-size);
 }
 .shelter-workspace__support .shelter-agenda__assistant img {
   display: block;
@@ -787,16 +781,6 @@
   height: 100%;
   padding: 0.4rem;
   object-fit: contain;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .shelter-workspace__support .shelter-agenda__assistant img {
-    animation: shelter-assistant-bob 2.2s ease-in-out 2;
-  }
-}
-
-@keyframes shelter-assistant-bob {
-  50% { transform: translateY(-4px); }
 }
 
 @media (max-width: 600px) {
@@ -840,11 +824,171 @@
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   @media not (prefers-reduced-transparency: reduce) {
-    .app--shelter .shelter-form-card,
-    .app--shelter .workspace--albergue .pet-edit-form .pet-vet-card {
+    .app--shelter .shelter-form-card {
       background: var(--shelter-glass-tint);
       -webkit-backdrop-filter: blur(var(--shelter-glass-blur));
       backdrop-filter: blur(var(--shelter-glass-blur));
     }
   }
+}
+
+.app--shelter .workspace-menu--account > a {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  margin-bottom: 0.35rem;
+}
+
+.app--shelter .workspace-menu--account > a[aria-current='page'] {
+  background: #e5f2ea;
+}
+
+.shelter-profile {
+  display: grid;
+  gap: clamp(1rem, 2vw, 1.45rem);
+  min-width: 0;
+}
+
+.shelter-profile__hero {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 1.25rem);
+  padding: clamp(1rem, 2.6vw, 2rem);
+  border: 1px solid var(--shelter-line);
+  border-radius: 1.5rem;
+  background: linear-gradient(120deg, #edf8ee, #d9f0e5);
+  box-shadow: var(--shelter-glass-shadow);
+}
+
+.shelter-profile__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: clamp(42px, 6vw, 58px);
+  aspect-ratio: 1;
+  border: 1px solid var(--shelter-line);
+  border-radius: 1rem;
+  background: #f8fdf9;
+  color: var(--shelter-green);
+}
+
+.shelter-profile__hero h1,
+.shelter-profile__section > h2,
+.shelter-profile__areas h3,
+.shelter-profile__area h4 {
+  margin: 0;
+}
+
+.shelter-profile__hero p {
+  margin: 0.25rem 0 0;
+  color: var(--shelter-label);
+}
+
+.shelter-profile__section {
+  min-width: 0;
+  padding: clamp(0.85rem, 2vw, 1.4rem);
+  border: 1px solid var(--shelter-line);
+  border-radius: 1.45rem;
+  background: #fafdfb;
+  box-shadow: var(--shelter-glass-shadow);
+}
+
+.shelter-profile__form {
+  margin: 0.75rem 0 0;
+}
+
+.shelter-profile__form textarea {
+  min-height: 4.5rem;
+}
+
+.shelter-profile__cards,
+.shelter-profile__cards .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container shelter-form (min-width: 22rem) {
+  .shelter-profile__cards .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app--shelter .shelter-profile__cards input[type='number'] {
+    max-width: 12rem;
+  }
+}
+
+@container shelter-form (min-width: 44rem) {
+  .shelter-profile__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .shelter-profile__cards--info {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+.shelter-profile__check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 44px;
+}
+
+.shelter-profile__areas {
+  margin-top: 1.15rem;
+}
+
+.shelter-profile__areas ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelter-profile__area {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--shelter-line);
+  border-radius: 1rem;
+  background: #f1f8f4;
+  overflow-wrap: anywhere;
+}
+
+.shelter-profile__area > div:first-child {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.shelter-profile__area p {
+  margin: 0.18rem 0 0;
+  color: var(--shelter-label);
+  font-size: 0.88rem;
+}
+
+.shelter-profile__area > .actions {
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.shelter-profile__area button {
+  min-height: 44px;
+}
+
+.shelter-profile__area-state {
+  padding: 0.25rem 0.65rem;
+  border-radius: 99px;
+  background: #e8eeea;
+  color: #42594d;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.shelter-profile__area-state[data-active='true'] {
+  background: #d8f1e1;
+  color: #205b3e;
 }

@@ -16,6 +16,7 @@ import {
   type DashboardRequest,
 } from '../shelterDashboardData';
 import ShelterAgenda from './ShelterAgenda';
+import { registrarMascotaPath } from '../shelterHomeRoute';
 
 type StoryCard = {
   id: string | number;
@@ -41,7 +42,7 @@ const requestLabels: Record<EstadoSolicitudAdopcion, string> = {
 const actions = [
   {
     label: 'Registrar mascota',
-    to: '/albergue/mascotas#registrar-mascota',
+    to: registrarMascotaPath,
     icon: 'paw',
     primary: true,
   },

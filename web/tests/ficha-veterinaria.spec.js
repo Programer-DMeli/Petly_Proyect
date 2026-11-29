@@ -58,9 +58,14 @@ test('edita y reabre el historial clínico de cada mascota', async ({ page }) =>
     dispatchEvent(new PopStateEvent('popstate'));
   });
 
-  const nube = page.locator('article.list-row').filter({ hasText: 'Nube' });
-  const luna = page.locator('article.list-row').filter({ hasText: 'Luna' });
-  const editar = mascota => mascota.getByRole('button', { name: 'Editar mascota' }).click();
+  const nube = page.getByRole('article', { name: 'Nube', exact: true });
+  const luna = page.getByRole('article', { name: 'Luna', exact: true });
+  const editar = async mascota => {
+    const cancelar = page.getByRole('button', { name: 'Cancelar edición', exact: true });
+    if (await cancelar.isVisible()) await cancelar.click();
+    await mascota.getByRole('button', { name: /Ver opciones de/ }).click();
+    await mascota.getByRole('link', { name: 'Editar mascota', exact: true }).click();
+  };
   const tipo = page.getByLabel('Tipo de procedimiento');
   const fecha = page.getByLabel('Fecha del procedimiento');
   const guardar = page.getByRole('button', { name: 'Guardar cambios de mascota' });

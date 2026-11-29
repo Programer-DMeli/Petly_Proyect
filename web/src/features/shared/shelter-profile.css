@@ -1,0 +1,198 @@
+.shelter-profile {
+  display: grid;
+  gap: clamp(1rem, 2vw, 1.5rem);
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.shelter-profile__hero,
+.shelter-profile__section {
+  border: 1px solid var(--petly-border);
+  border-radius: 1.5rem;
+  box-shadow: 0 10px 28px rgb(18 86 67 / 7%);
+}
+
+.shelter-profile__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  padding: clamp(1.15rem, 4vw, 2.5rem);
+  background: linear-gradient(125deg, var(--petly-secondary), var(--petly-background) 76%);
+}
+
+.shelter-profile__photo {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  max-block-size: 13rem;
+  overflow: hidden;
+  border: 1px solid var(--petly-surface);
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--petly-secondary) 55%, var(--petly-surface));
+}
+
+.shelter-profile__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+
+.shelter-profile__photo-placeholder {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--petly-surface);
+  color: var(--petly-primary-dark);
+}
+
+.shelter-profile__photo-placeholder svg {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.shelter-profile__label {
+  margin: 0 0 0.35rem;
+  color: var(--petly-primary-dark);
+  font-weight: 700;
+}
+
+.shelter-profile__intro h1 {
+  margin: 0;
+  color: var(--petly-heading);
+  font-family: Nunito, Inter, system-ui, sans-serif;
+  font-size: clamp(1.75rem, 4vw, 2.65rem);
+  font-weight: 800;
+  line-height: 1.12;
+}
+
+.shelter-profile__description {
+  max-width: 65ch;
+  margin: 0.65rem 0 0;
+  white-space: pre-line;
+}
+
+.shelter-profile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.shelter-profile__actions .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 999px;
+}
+
+.shelter-profile__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.shelter-profile__section {
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.65rem);
+  background: var(--petly-background);
+}
+
+@supports (backdrop-filter: blur(8px)) {
+  .shelter-profile__section {
+    background: rgb(255 255 255 / 84%);
+    backdrop-filter: blur(8px);
+  }
+}
+
+.shelter-profile__section h2,
+.shelter-profile__details dt,
+.shelter-profile__stories-link {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.shelter-profile__section h2 {
+  margin: 0;
+  color: var(--petly-heading);
+  font-size: 1.3rem;
+}
+
+.shelter-profile__section :is(h2, dt, .shelter-profile__stories-link) > svg {
+  flex-shrink: 0;
+  color: var(--petly-primary);
+}
+
+.shelter-profile__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 1rem 0 0;
+}
+
+.shelter-profile__details > div {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--petly-border);
+}
+
+.shelter-profile__details dt {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--petly-text-secondary);
+}
+
+.shelter-profile__details dd {
+  margin: 0.25rem 0 0 1.8rem;
+}
+
+.shelter-profile__details a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.shelter-profile__empty {
+  margin: 1rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  background: var(--petly-background);
+  color: var(--petly-text-secondary);
+}
+
+.shelter-profile__stories-link {
+  width: fit-content;
+  min-height: 44px;
+  margin-top: 0.6rem;
+  font-weight: 700;
+}
+
+.shelter-profile :is(a, button):focus-visible {
+  outline: 2px solid var(--petly-focus);
+  outline-offset: 3px;
+}
+
+@container (min-width: 34rem) {
+  .shelter-profile__hero {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 33.99rem) {
+  .shelter-profile__photo:has(.shelter-profile__photo-placeholder) {
+    inline-size: 5.5rem;
+    aspect-ratio: 1;
+  }
+}
+
+@container (min-width: 50rem) {
+  .shelter-profile__grid {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+}

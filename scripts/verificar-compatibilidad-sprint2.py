@@ -94,16 +94,10 @@ if args.gemini:
     assert not draft['guardado']
     assert call('GET', D, f'/api/mascotas/{pets[0]}/', owner)['descripcion'] == original['descripcion']
     ai.append({'flujo': 'descripción Django', 'estado': 'DISPONIBLE', 'respuesta': draft})
-    labels = call('POST', D, f'/api/mascotas/{pets[0]}/sugerir-temperamento/', owner, json={})
-    assert not labels['guardado']
-    assert call('GET', D, f'/api/mascotas/{pets[0]}/', owner)['temperamento'] == original['temperamento']
-    call('PATCH', D, f'/api/mascotas/{pets[0]}/', owner, json={'temperamento': labels['etiqueta'], 'descripcion': draft['borrador']})
+    call('PATCH', D, f'/api/mascotas/{pets[0]}/', owner, json={'descripcion': draft['borrador']})
     stored = call('GET', D, f'/api/mascotas/{pets[0]}/', owner)
-    assert stored['temperamento'] == labels['etiqueta'] and stored['descripcion'] == draft['borrador']
-    filtered = call('GET', S, '/api/catalogo', a, params={'search': prefix, 'temperamento': labels['etiqueta']})
-    assert pets[0] in [p['id'] for p in filtered['items']]
-    ai.append({'flujo': 'temperamento Django', 'estado': 'DISPONIBLE', 'respuesta': labels})
-    checks.append('US-29/30: IA real devuelve borrador/etiqueta sin guardar; confirmación explícita persiste y actualiza filtros Spring')
+    assert stored['temperamento'] == original['temperamento'] and stored['descripcion'] == draft['borrador']
+    checks.append('US-29: IA real devuelve un borrador y la confirmación explícita guarda la descripción')
 private = Path('/tmp/petly-matching-fixtures.json')
 with os.fdopen(os.open(private, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as f:
     json.dump({'cuentas': accounts, 'mascotas': pets, 'busqueda': prefix}, f)

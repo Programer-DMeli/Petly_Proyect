@@ -12,7 +12,6 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
 from django.db import DatabaseError, transaction
-from django.db.models import Q
 from django.utils.deconstruct import deconstructible
 from rest_framework.exceptions import APIException
 
@@ -107,8 +106,7 @@ def _eliminar_sin_referencias(ruta):
     from .models import Mascota, PedidoAfiche
 
     try:
-        fotos = Q(foto_principal=ruta) | Q(foto_original_ia=ruta) | Q(foto_mejorada_ia=ruta)
-        if not Mascota.objects.filter(fotos).exists() and not PedidoAfiche.objects.filter(foto_ruta=ruta).exists():
+        if not Mascota.objects.filter(foto_principal=ruta).exists() and not PedidoAfiche.objects.filter(foto_ruta=ruta).exists():
             almacenamiento_fotos_catalogo.delete(ruta)
     except (DatabaseError, OSError):
         logger.warning("Quedó pendiente revisar la foto de catálogo %s", ruta)
@@ -143,11 +141,9 @@ def guardar_foto_catalogo():
         except (OSError, HTTPException, ValueError) as exc:
             # Sin confirmación, la subida podría haberse completado en el servidor.
             raise FotoCatalogoNoDisponible() from exc
-        if mascota is not None:
-            anteriores = {mascota.foto_principal.name, mascota.foto_original_ia.name, mascota.foto_mejorada_ia.name}
-            for ruta in anteriores:
-                if ruta and RUTA_REMOTA.fullmatch(ruta):
-                    transaction.on_commit(lambda ruta=ruta: _eliminar_sin_referencias(ruta))
+        if mascota is not None and RUTA_REMOTA.fullmatch(mascota.foto_principal.name or ""):
+            anterior = mascota.foto_principal.name
+            transaction.on_commit(lambda: _eliminar_sin_referencias(anterior))
         return candidata
 
     try:

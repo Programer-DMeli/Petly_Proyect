@@ -1,237 +1,24 @@
 import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
-import ShelterFormCard from '../ShelterFormCard';
 import Feedback from '../../../../components/Feedback';
-import { django, json, errorMessage, ApiError } from '../../../../services/http';
-import type { Shelter, Profile } from '../../../../services/types';
+import { django, errorMessage } from '../../../../services/http';
+import type { Profile } from '../../../../services/types';
 import MascotasPanel from './MascotasPanel';
-import InfraestructuraPanel from './InfraestructuraPanel';
-import { getShelterSection, shelterSections } from '../shelterHomeRoute';
-type ShelterDraft = Pick<
-  Shelter,
-  | 'nombre'
-  | 'direccion'
-  | 'descripcion'
-  | 'telefono'
-  | 'email'
-  | 'capacidad_maxima'
-  | 'responsable_nombre'
-  | 'responsable_email'
-  | 'responsable_telefono'
->;
-const initial: ShelterDraft = {
-  nombre: '',
-  direccion: '',
-  descripcion: '',
-  telefono: '',
-  email: '',
-  capacidad_maxima: 0,
-  responsable_nombre: '',
-  responsable_email: '',
-  responsable_telefono: '',
-};
-const profileFields = {
-  nombre: 'Nombre del albergue',
-  direccion: 'Dirección',
-  telefono: 'Teléfono público',
-  email: 'Correo de contacto público',
-  responsable_nombre: 'Nombre del responsable',
-  responsable_telefono: 'Teléfono del responsable',
-  responsable_email: 'Correo del responsable',
-};
+import DatosAlberguePanel from './DatosAlberguePanel';
+import { getShelterSection } from '../shelterHomeRoute';
 
 export default function PanelAlberguePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const step = shelterSections.indexOf(getShelterSection(searchParams));
-  function setStep(index: number) { setSearchParams({ seccion: shelterSections[index] ?? 'datos' }); }
-  const [shelter, setShelter] = useState<Shelter | null>(null);
-  const [draft, setDraft] = useState(initial);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const load = useCallback(async () => {
-    setError('');
-    try {
-      const value = await django<Shelter>('/api/albergues/mi-perfil/');
-      setShelter(value);
-      setDraft({
-        nombre: value.nombre,
-        direccion: value.direccion,
-        descripcion: value.descripcion,
-        telefono: value.telefono,
-        email: value.email,
-        capacidad_maxima: value.capacidad_maxima,
-        responsable_nombre: value.responsable_nombre,
-        responsable_email: value.responsable_email,
-        responsable_telefono: value.responsable_telefono,
-      });
-      setLoaded(true);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setLoaded(true);
-      else setError(errorMessage(e));
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  async function save() {
-    setBusy(true);
-    setError('');
-    setSuccess('');
-    try {
-      const value = await django<Shelter>(
-        shelter ? `/api/albergues/${shelter.id}/` : '/api/albergues/',
-        { method: shelter ? 'PATCH' : 'POST', body: json(draft) }
-      );
-      setShelter(value);
-      setSuccess('Información del albergue guardada.');
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+  const [searchParams] = useSearchParams();
+  switch (getShelterSection(searchParams)) {
+    case 'perfiles':
+      return <PerfilesCompartidos />;
+    case 'mascotas':
+      return <MascotasPanel />;
+    default:
+      return <DatosAlberguePanel />;
   }
-  function profileField(key: keyof typeof profileFields) {
-    return (
-      <label key={key} className={key === 'direccion' ? 'shelter-form__wide' : undefined}>
-        {profileFields[key]}
-        <input
-          id={key === 'telefono' ? 'contacto-publico' : undefined}
-          type={key.includes('email') ? 'email' : key.includes('telefono') ? 'tel' : 'text'}
-          required={key === 'nombre' || key === 'direccion'}
-          maxLength={key === 'direccion' ? 255 : key.includes('telefono') ? 20 : 150}
-          value={draft[key]}
-          onChange={e => setDraft({ ...draft, [key]: e.target.value })}
-        />
-      </label>
-    );
-  }
-
-  const steps = ['Datos del albergue', 'Infraestructura', 'Mascotas', 'Perfiles autorizados'];
-  return (
-    <section className="card shelter-wizard">
-      <h1>Panel del albergue</h1>
-      <p className="muted">Completa cada paso para organizar la información de tu albergue.</p>
-      {shelter && (
-        <nav className="shelter-steps" aria-label="Pasos del panel del albergue">
-          {steps.map((label, index) => (
-            <button
-              key={label}
-              type="button"
-              className={`shelter-step${step === index ? ' shelter-step--active' : ''}`}
-              aria-current={step === index ? 'step' : undefined}
-              onClick={() => setStep(index)}
-            >
-              <span className="shelter-step__number">{index + 1}</span>
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
-      {step === 0 && (
-        <>
-          <h2>Mi albergue</h2>
-          <Feedback error={error} success={success} />
-          {!loaded ? (
-            <button onClick={() => void load()}>Cargar información</button>
-          ) : (
-            <form
-              className="shelter-form"
-              onSubmit={e => {
-                e.preventDefault();
-                void save();
-              }}
-            >
-              <fieldset disabled={busy}>
-                <div className="shelter-form-cards">
-                  <ShelterFormCard title="Información pública" icon="building" heading="h3">
-                    <div className="grid">
-                      {(['nombre', 'direccion', 'telefono', 'email'] as const).map(profileField)}
-                      <label className="shelter-form-short">
-                        Capacidad máxima
-                        <input
-                          type="number"
-                          required
-                          min={0}
-                          step={1}
-                          value={draft.capacidad_maxima}
-                          onChange={e => setDraft({ ...draft, capacidad_maxima: Number(e.target.value) })}
-                        />
-                      </label>
-                    </div>
-                    <label>
-                      Descripción
-                      <textarea
-                        value={draft.descripcion}
-                        onChange={e => setDraft({ ...draft, descripcion: e.target.value })}
-                      />
-                    </label>
-                  </ShelterFormCard>
-                  <ShelterFormCard title="Contacto del responsable" icon="message" heading="h3">
-                    <div className="grid">
-                      {(['responsable_nombre', 'responsable_telefono', 'responsable_email'] as const).map(
-                        profileField
-                      )}
-                    </div>
-                  </ShelterFormCard>
-                </div>
-                <div className="actions shelter-form__actions">
-                  <button>
-                    {busy ? 'Guardando…' : shelter ? 'Actualizar albergue' : 'Registrar albergue'}
-                  </button>
-                </div>
-              </fieldset>
-            </form>
-          )}
-          {shelter && (
-            <div className="shelter-wizard__actions">
-              <button type="button" onClick={() => setStep(1)}>
-                Siguiente: Infraestructura
-              </button>
-            </div>
-          )}
-        </>
-      )}
-      {shelter && step === 1 && (
-        <>
-          <InfraestructuraPanel shelterId={shelter.id} />
-          <div className="shelter-wizard__actions">
-            <button type="button" className="secondary" onClick={() => setStep(0)}>
-              Anterior
-            </button>
-            <button type="button" onClick={() => setStep(2)}>
-              Siguiente: Mascotas
-            </button>
-          </div>
-        </>
-      )}
-      {shelter && step === 2 && (
-        <>
-          <MascotasPanel shelter={shelter} />
-          <div className="shelter-wizard__actions">
-            <button type="button" className="secondary" onClick={() => setStep(1)}>
-              Anterior
-            </button>
-            <button type="button" onClick={() => setStep(3)}>
-              Siguiente: Perfiles autorizados
-            </button>
-          </div>
-        </>
-      )}
-      {shelter && step === 3 && (
-        <>
-          <PerfilesCompartidos />
-          <div className="shelter-wizard__actions">
-            <button type="button" className="secondary" onClick={() => setStep(2)}>
-              Anterior
-            </button>
-          </div>
-        </>
-      )}
-    </section>
-  );
 }
+
 function PerfilesCompartidos() {
   const [profiles, setProfiles] = useState<{ adoptanteId: number; correo: string }[]>([]);
   const [selected, setSelected] = useState<Profile | null>(null);
@@ -268,7 +55,7 @@ function PerfilesCompartidos() {
   }
   return (
     <section className="card">
-      <h2>Perfiles autorizados</h2>
+      <h1>Perfiles autorizados</h1>
       <p className="muted">
         La autorización se comprueba en cada consulta. No representa una solicitud de adopción.
       </p>

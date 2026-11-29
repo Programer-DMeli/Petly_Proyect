@@ -69,30 +69,47 @@ test('el adoptante ve el cierre, envía su opinión y recupera su reseña al reg
   expect(consultas).toBeGreaterThan(consultasPrevias);
 });
 
-test('el albergue ve su foto, el resumen y las opiniones recibidas', async ({ page }) => {
+test('el albergue abre su perfil desde el menú y las opiniones se muestran en la ficha pública', async ({ page }) => {
   const foto = '/foto-albergue-prueba.png';
   await page.route('**' + foto, route => route.fulfill({
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZkAAAAASUVORK5CYII=', 'base64'),
   }));
+  const perfil = {
+    id: 9, nombre: 'Refugio Nube', descripcion: 'Cuidamos a animales rescatados.',
+    email: 'contacto@example.test', direccion: 'Av. Lima', activo: true,
+    foto_url: new URL(foto, 'http://localhost:5173').href,
+  };
+  let consultasResenas = 0;
   await ingresar(page, 'ALBERGUE', (route, path) => {
-    if (path === '/api/albergues/mi-perfil/') return route.fulfill({ json: {
-      id: 9, nombre: 'Refugio Nube', descripcion: 'Cuidamos a animales rescatados.',
-      foto_url: new URL(foto, 'http://localhost:5173').href,
-    } });
-    if (path === '/api/albergue/resenas') return route.fulfill({ json: [
-      { id: 1, calificacion: 4, comentario: 'Atención amable.', estado_moderacion: 'VISIBLE', creado_en: '2026-11-24T10:00:00' },
-      { id: 2, calificacion: 5, comentario: 'Excelente atención.', estado_moderacion: 'VISIBLE', creado_en: '2026-11-24T10:00:00' },
-    ] });
+    if (path === '/api/albergues/mi-perfil/' || path === '/api/albergues/9/publico/') {
+      return route.fulfill({ json: perfil });
+    }
+    if (path === '/api/albergues/9/resenas') {
+      consultasResenas++;
+      return route.fulfill({ json: { promedio: 4, total: 1, resenas: [
+        { id: 1, calificacion: 4, comentario: 'Atención amable.', creado_en: '2026-11-24T10:00:00' },
+      ] } });
+    }
     return route.fulfill({ json: { results: [], next: null } });
   });
   const menu = page.getByRole('button', { name: 'Abrir menú de navegación' });
   if (await menu.isVisible()) await menu.click();
-  await page.getByRole('link', { name: /Reseñas recibidas/ }).click();
+  const nav = page.getByRole('navigation', { name: 'Navegación del albergue' });
+  await expect(nav.getByRole('link', { name: 'Reseñas recibidas' })).toHaveCount(0);
+  const enlace = nav.getByRole('group', { name: 'Mi albergue' }).getByRole('link', { name: 'Perfil del albergue' });
+  await enlace.press('Enter');
+  await expect(page).toHaveURL('/albergue/perfil');
+  await expect(page.getByRole('heading', { name: 'Refugio Nube' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Foto de Refugio Nube' })).toBeVisible();
-  await expect(page.getByText('Cuidamos a animales rescatados.')).toBeVisible();
-  const resumen = page.getByRole('region', { name: 'Calificación del albergue' });
-  await expect(resumen.getByText('4.5', { exact: true })).toBeVisible();
-  await expect(resumen.getByRole('progressbar', { name: '1 opinión de 4 estrellas' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Editar datos' })).toHaveAttribute('href', '/albergue?seccion=datos');
+  await expect(page.getByRole('link', { name: perfil.email })).toHaveAttribute('href', `mailto:${perfil.email}`);
+  await expect(page.getByRole('heading', { name: 'Reseñas de Refugio Nube' })).toHaveCount(0);
+  expect(consultasResenas).toBe(0);
+
+  await page.getByRole('link', { name: 'Ver perfil público' }).click();
+  await expect(page).toHaveURL('/albergues/9');
+  await expect(page.getByRole('heading', { name: 'Reseñas de Refugio Nube' })).toBeVisible();
   await expect(page.getByText('Atención amable.')).toBeVisible();
+  expect(consultasResenas).toBe(1);
 });

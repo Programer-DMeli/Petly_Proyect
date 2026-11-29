@@ -89,7 +89,7 @@ test('Simulada: ADMIN valida suma de pesos y recupera versión guardada',async({
  await expect(page.getByLabel('vivienda',{exact:true})).toHaveValue('40');expect(writes).toBe(1);
 });
 
-test('Simulada: borrador editable y etiquetas se descartan o confirman sin guardar automáticamente',async({page})=>{
+test('Simulada: borrador de descripción editable sin guardado automático',async({page})=>{
  const animal={id:1,nombre:'Mascota Sprint 2',especie:'PERRO',sexo:'HEMBRA',tamanio:'GRANDE',temperamento:'POR_EVALUAR',energia:'ALTA',edad_anos:2,edad_meses:0,descripcion:'Descripción original. Juega con otros perros.',estado:'DISPONIBLE',foto_principal:'/test.png'};
  let writes=0,generates=0;
  await login(page,'ALBERGUE',async(route,path)=>{
@@ -104,12 +104,12 @@ test('Simulada: borrador editable y etiquetas se descartan o confirman sin guard
    generates++;
    if(generates===1){await route.fulfill({status:502,json:{detail:'Gemini no disponible. Reintenta.'}});return true;}
    result={borrador:'Pelaje marrón.',guardado:false};
-  }else if(path.endsWith('/sugerir-temperamento/'))result={etiqueta:'SOCIABLE',explicacion:'Juega con otros perros.',evidencia:'Juega con otros perros',guardado:false};
-  else return false;
+  }else return false;
   await route.fulfill({json:result});return true;
  });
  await nav(page,'/albergue/mascotas');
- await page.getByRole('button',{name:'Editar mascota',exact:true}).click();
+ await page.getByRole('button',{name:'Ver opciones de Mascota Sprint 2',exact:true}).click();
+ await page.getByRole('link',{name:'Editar mascota',exact:true}).click();
  const original=page.getByRole('textbox',{name:'Descripción de la mascota',exact:true});
  const generate=page.getByRole('button',{name:'Sugerir descripción con IA',exact:true});
  await generate.click();await expect(page.getByText('Gemini no disponible. Reintenta.',{exact:true})).toBeVisible();
@@ -120,15 +120,13 @@ test('Simulada: borrador editable y etiquetas se descartan o confirman sin guard
  await expect(original).toHaveValue(animal.descripcion);
  await generate.click();await page.getByLabel('Borrador editable de Gemini').fill('Descripción revisada.');
  await page.getByRole('button',{name:'Aplicar descripción al editor'}).click();
- const suggest=page.getByRole('button',{name:'Sugerir temperamento con Gemini'});
- await suggest.click();await expect(page.getByLabel('Temperamento',{exact:true})).toHaveValue('POR_EVALUAR');
- await page.getByRole('button',{name:'Descartar sugerencia'}).click();
- await suggest.click();await page.getByRole('button',{name:'Aplicar al editor',exact:true}).click();
- await expect(page.getByLabel('Temperamento',{exact:true})).toHaveValue('SOCIABLE');expect(writes).toBe(0);
+ await expect(page.getByRole('button',{name:/Sugerir temperamento|Proponer mejora de foto/})).toHaveCount(0);
+ expect(writes).toBe(0);
  await page.getByLabel('Temperamento',{exact:true}).selectOption('TRANQUILO');
  await page.getByRole('button',{name:'Guardar cambios de mascota'}).click();
  await expect(page.getByText('Mascota guardada.',{exact:true})).toBeVisible();expect(writes).toBe(1);
- await page.getByRole('button',{name:'Editar mascota',exact:true}).click();
+ await page.getByRole('button',{name:'Ver opciones de Mascota Sprint 2',exact:true}).click();
+ await page.getByRole('link',{name:'Editar mascota',exact:true}).click();
  await expect(original).toHaveValue('Descripción revisada.');
  await expect(page.getByLabel('Temperamento',{exact:true})).toHaveValue('TRANQUILO');
 });
