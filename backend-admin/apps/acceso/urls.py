@@ -23,6 +23,7 @@ from .eventos_avisos import eventos_avisos
 from .analitica import AnaliticaAdopcionesView
 from .analitica_exportaciones import ExportarAnaliticaAdopcionesView
 from .analitica_ranking import RankingAdopcionesView
+from .inicio_admin import InicioAdminView
 from .roles_internos import SincronizarRolInternoView
 from .auditoria_interna import FeedEventosAuditoriaInternoView
 from .privacidad import BajaDatosAdoptanteInternoView, ExportarDatosAdoptanteInternoView
@@ -47,6 +48,7 @@ urlpatterns = [
     path("analitica/adopciones/", AnaliticaAdopcionesView.as_view(), name="analitica_adopciones"),
     path("analitica/adopciones/exportar/", ExportarAnaliticaAdopcionesView.as_view(), name="analitica_adopciones_exportar"),
     path("analitica/adopciones/ranking/", RankingAdopcionesView.as_view(), name="analitica_adopciones_ranking"),
+    path("administracion/inicio/", InicioAdminView.as_view(), name="inicio_admin"),
     path("notificaciones/dispositivos/", VincularPushView.as_view()),
     path("notificaciones/dispositivos/rotar/", GestionarPushView.as_view(), {"operacion": "rotar"}),
     path("notificaciones/dispositivos/revocar/", GestionarPushView.as_view(), {"operacion": "revocar"}),

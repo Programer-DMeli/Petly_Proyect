@@ -17,7 +17,10 @@ async function abrirAnalitica(page, resolverRanking, exportaciones = []) {
     if (path === '/api/auth/refresh') return route.fulfill({ status: 401 });
     if (path === '/api/auth/login') return route.fulfill({ json: { token: 'token-admin', expiresIn: 3600, user: usuario } });
     if (path === '/api/auth/me') return route.fulfill({ json: usuario });
-    if (path === '/api/albergues/cuentas-disponibles/') return route.fulfill({ json: [] });
+    if (path === '/api/acceso/administracion/inicio/') {
+      return route.fulfill({ json: { total_adopciones: 3, total_albergues: 0, albergues: [], adopciones_recientes: [] } });
+    }
+    if (path === '/api/admin/usuarios/resumen') return route.fulfill({ json: { total: 1, recientes: [] } });
     if (path === rankingApi) {
       expect(route.request().headers().authorization).toBe('Bearer token-admin');
       return resolverRanking(route, url.searchParams);
@@ -34,7 +37,7 @@ async function abrirAnalitica(page, resolverRanking, exportaciones = []) {
   await page.getByLabel('Correo electrónico', { exact: true }).fill(usuario.correo);
   await page.getByLabel('Contraseña', { exact: true }).fill('clave-de-prueba');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page).toHaveURL(/\/administracion\/albergues$/);
+  await expect(page).toHaveURL('/administracion');
   await page.getByRole('navigation', { name: 'Navegación de administración' })
     .getByRole('link', { name: 'Analítica de adopciones', exact: true }).click();
   await expect(page).toHaveURL(/\/administracion\/analitica\/adopciones$/);

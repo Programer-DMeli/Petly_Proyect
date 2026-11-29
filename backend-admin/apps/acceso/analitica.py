@@ -64,10 +64,14 @@ def resumir_adopciones(entregas):
     ]
 
     return {
-        "total_adopciones": entregas.values("mascota_id").distinct().count(),
+        "total_adopciones": contar_mascotas_entregadas(entregas),
         "por_mes": por_mes,
         "por_especie": por_especie,
     }
+
+
+def contar_mascotas_entregadas(entregas):
+    return entregas.order_by().values("mascota_id").distinct().count()
 
 
 class EsAdministradorPetly(permissions.BasePermission):

@@ -8,6 +8,7 @@ import {
 import type { PreferenciasNotificacion } from '../../../../services/types';
 import CriteriosAvisoMascotas from './CriteriosAvisoMascotas';
 import { useGuide } from '../guia/guiaAdopcion';
+import './preferencias-notificacion.css';
 
 const canales = [
   { clave: 'email', etiqueta: 'Correo electrónico' },
@@ -54,33 +55,38 @@ export default function PreferenciasNotificacionPage() {
   }
 
   return (
-    <div className="workspace">
-      <h1>Preferencias de notificación</h1>
+    <section className="notification-settings" aria-labelledby="notification-settings-title">
+      <header className="notification-settings__intro">
+        <h1 id="notification-settings-title">Preferencias de notificación</h1>
+        <p>Elige qué avisos quieres recibir y por dónde.</p>
+      </header>
       <CriteriosAvisoMascotas />
-      <section className="card">
-        <h2>Canales de notificación</h2>
+      <section className="notification-settings__panel" aria-labelledby="notification-channels">
+        <h2 id="notification-channels">Canales de notificación</h2>
         <p>Elige por qué canales quieres recibir alertas de adopción y seguimiento.</p>
         <Feedback error={error} success={success} />
         {!preferencias && !error ? (
-          <p>Cargando preferencias...</p>
+          <p role="status">Cargando preferencias…</p>
         ) : preferencias && (
           <form onSubmit={event => void guardar(event)}>
             <fieldset disabled={busy}>
-              {canales.map(({ clave, etiqueta }) => (
-                <label key={clave}>
-                  <input
-                    type="checkbox"
-                    checked={preferencias[clave]}
-                    onChange={e => setPreferencias({ ...preferencias, [clave]: e.target.checked })}
-                  />
-                  {etiqueta}
-                </label>
-              ))}
-              <button>Guardar preferencias</button>
+              <div className="notification-settings__channels">
+                {canales.map(({ clave, etiqueta }) => (
+                  <label className="notification-settings__choice" key={clave}>
+                    <span>{etiqueta}</span>
+                    <input
+                      type="checkbox"
+                      checked={preferencias[clave]}
+                      onChange={e => setPreferencias({ ...preferencias, [clave]: e.target.checked })}
+                    />
+                  </label>
+                ))}
+              </div>
+              <button type="submit">Guardar preferencias</button>
             </fieldset>
           </form>
         )}
       </section>
-    </div>
+    </section>
   );
 }

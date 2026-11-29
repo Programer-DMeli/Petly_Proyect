@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const sizes = [{ name: 'escritorio', width: 1440, height: 1000, columns: 4 }, { name: 'tableta', width: 834, height: 1112, columns: 2 }, { name: 'movil', width: 390, height: 844, columns: 1 }];
-const roleHome = { ADOPTANTE: '/adoptante/catalogo', ALBERGUE: '/albergue', ADMIN: '/administracion/albergues' };
+const roleHome = { ADOPTANTE: '/adoptante/catalogo', ALBERGUE: '/albergue', ADMIN: '/administracion' };
 const initialShelter = { id: 1, nombre: 'Refugio Esperanza', direccion: 'Lima, Perú', descripcion: 'Una nueva oportunidad para cada compañero.', telefono: '999111222', email: 'refugio@example.test', sitio_web: '', horario_atencion: '09:00–17:00', capacidad_maxima: 30, responsable_nombre: 'Responsable de prueba', responsable_email: 'responsable@example.test', responsable_telefono: '999111222', propietario_spring_id: 8, propietario_correo: 'albergue@example.test', activo: true, infraestructura: [] };
 const profile = { vivienda: 'Casa', horasFuera: 4, presupuesto: 250, tieneNinos: false, tieneOtrasMascotas: false, finalizado: true };
 const pets = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, nombre: ['Luna', 'Toby', 'Nube', 'Miel', 'Simba', 'Bruno', 'Domi', 'Copito'][index % 8] + (index > 7 ? ' II' : ''), especie: index % 2 ? 'Gato' : 'Perro', tamano: 'Mediano', edadMeses: 24, temperamento: 'Sociable', energia: 'Media', descripcion: 'Compañero de prueba para revisar la interfaz.', albergue: 'Refugio Esperanza', albergueId: 1, ubicacion: 'Lima', estado: 'Disponible', fotografiaUrl: '/images/mascotas-portada.webp', compatibilidad: { porcentaje: 85, puntaje: 85, cobertura: 100, datosInsuficientes: false, mensaje: 'Compatibilidad orientativa.', versionReglas: 'v1', criterios: [] } }));
@@ -57,6 +57,14 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
         user: { id: '7', correo: `${role.toLowerCase()}@example.test`, rol: role } });
     }
     if (path === '/api/admin/usuarios') return send([]);
+    if (path === '/api/admin/usuarios/resumen') return send({
+      total: 20, recientes: [{ id: 9, nombre: 'Cuenta de prueba', creadoEn: today + 'T12:00:00' }],
+    });
+    if (path === '/api/acceso/administracion/inicio/') return send({
+      total_adopciones: 2, total_albergues: 1,
+      albergues: [{ albergue_id: shelter.id, albergue__nombre: shelter.nombre, total: 2 }],
+      adopciones_recientes: [{ id: 1, mascota: 'Copito', fecha: today, foto: null }],
+    });
     if (path === '/api/admin/auditoria') return send({ content: [], number: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true, empty: true });
     if (path === '/api/admin/compatibilidad/reglas') return send({ pesos: { vivienda: 40, rutina: 30, convivencia: 30 }, versionReglas: 'v1' });
     if (path === '/api/admin/configuracion-global') return send({ maxImagenMb: 5, expiracionSesionDias: 30, actualizadoEn: null });
@@ -180,7 +188,101 @@ async function login(page, role) {
   await page.goto('/acceso'); await page.getByLabel('Correo electrónico', { exact: true }).fill(`${role.toLowerCase()}@example.test`); await page.getByLabel('Contraseña', { exact: true }).fill('password-ui-test'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(roleHome[role]);
 }
 const adminNav = page => page.locator('#workspace-navigation[aria-label="Navegación de administración"]');
+test('el inicio ADMIN separa la simulación de las cifras reales', async ({ page }) => {
+  await mockApis(page, 'ADMIN');
+  await login(page, 'ADMIN');
+  const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
+  const valores = home.locator('.admin-home__metric dd:first-of-type');
+  const toggle = home.getByRole('button', { name: 'Simular adopciones' });
+  await expect(valores).toHaveText(['2', '1', '20']);
+  await toggle.press('Enter');
+  await expect(page).toHaveURL('/administracion?simulacion=1');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(home.getByText('Datos ficticios en adopciones y ranking.')).toBeVisible();
+  await expect(valores).toHaveText(['12', '1', '20']);
+  await expect(home.getByRole('group', { name: 'Ranking de albergues' }).locator('li')).toHaveCount(7);
+  await expect(home.getByRole('group', { name: 'Adopciones recientes' }).locator('li')).toHaveCount(12);
+  const banner = home.getByRole('link', { name: 'Ver adopciones reales' });
+  const bannerRegion = home.getByRole('region', { name: 'Construyamos juntos un mundo más pet friendly' });
+  const marca = home.getByRole('img', { name: 'Petly. Un refugio más feliz' });
+  await expect(bannerRegion.getByRole('heading')).toBeVisible();
+  await expect(bannerRegion.getByText('Cada adopción hace la diferencia.')).toBeVisible();
+  await expect(banner).toHaveAttribute('href', '/administracion/analitica/adopciones');
+  for (const [imagen, archivo, ancho, alto] of [
+    [bannerRegion.locator('img'), 'admin-inicio-adopciones.png', 2172, 724],
+    [marca, 'admin-inicio-petly.png', 1339, 1174],
+  ]) {
+    await expect(imagen).toHaveAttribute('src', '/images/' + archivo);
+    await expect.poll(() => imagen.evaluate(img => img.naturalWidth)).toBe(ancho);
+    await expect.poll(() => imagen.evaluate(img => img.naturalHeight)).toBe(alto);
+    const size = await imagen.boundingBox();
+    expect(size.width / size.height).toBeCloseTo(ancho / alto);
+  }
+  await toggle.click();
+  await expect(page).toHaveURL('/administracion');
+  await expect(valores).toHaveText(['2', '1', '20']);
+  await expect(home.getByRole('group', { name: 'Adopciones recientes' }).locator('li')).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits(page);
+  const enlaceReal = home.getByRole('link', { name: 'Ver adopciones', exact: true });
+  await enlaceReal.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/administracion/analitica/adopciones');
+});
+
+for (const width of [390, 1440]) test(`el inicio ADMIN carga más registros en ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await mockApis(page, 'ADMIN');
+  const albergues = Array.from({ length: 6 }, (_, i) => ({
+    albergue_id: i + 1, albergue__nombre: `Refugio ${i + 1}`, total: 10 - i,
+  }));
+  const adopciones = Array.from({ length: 4 }, (_, i) => ({
+    id: i + 1, mascota: `Mascota ${i + 1}`, fecha: '2026-11-25', foto: null,
+  }));
+  const usuarios = Array.from({ length: 4 }, (_, i) => ({
+    id: i + 1, nombre: `Usuario ${i + 1}`, creadoEn: '2026-11-25T12:00:00',
+  }));
+  await page.route('**/api/acceso/administracion/inicio/**', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const masAdopciones = !params.has('pagina_adopciones');
+    const masAlbergues = !params.has('pagina_ranking');
+    return route.fulfill({ json: {
+      total_adopciones: 4, total_albergues: 6,
+      adopciones_recientes: masAdopciones ? adopciones.slice(0, 3) : adopciones.slice(3),
+      albergues: masAlbergues ? albergues.slice(0, 5) : albergues.slice(5),
+      mas_adopciones: masAdopciones, mas_albergues: masAlbergues,
+    } });
+  });
+  await page.route('**/api/admin/usuarios/resumen*', route => {
+    const segunda = new URL(route.request().url()).searchParams.has('pagina');
+    return route.fulfill({ json: { total: 4, recientes: segunda ? usuarios.slice(3) : usuarios.slice(0, 3) } });
+  });
+  await login(page, 'ADMIN');
+  const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
+  await expect(home.getByRole('link', { name: /Ver todas|Ver ranking/ })).toHaveCount(0);
+  for (const [nombre, iniciales, siguiente] of [
+    ['Ranking de albergues', 5, 'Refugio 6'],
+    ['Adopciones recientes', 3, 'Mascota 4'],
+    ['Usuarios recientes', 3, 'Usuario 4'],
+  ]) {
+    const lista = home.getByRole('group', { name: nombre });
+    await expect(lista).toHaveCSS('overflow-y', 'scroll');
+    if (width === 1440 && nombre === 'Ranking de albergues') {
+      await expect(lista.locator('li')).toHaveCount(iniciales + 1);
+      continue;
+    }
+    await expect(lista.locator('li')).toHaveCount(iniciales);
+    await lista.focus();
+    await lista.press('End');
+    await expect(lista.locator('li')).toHaveCount(iniciales + 1);
+    await lista.press('End');
+    await expect(lista.getByText(siguiente, { exact: true })).toBeInViewport();
+    await lista.press('Home');
+    await expect.poll(() => lista.evaluate(element => element.scrollTop)).toBe(0);
+  }
+});
 const adminDestinations = [
+  ['Inicio', '/administracion', 'Bienvenido al Panel de Control'],
   ['Albergues y responsables', '/administracion/albergues', 'Albergues y responsables'],
   ['Roles y cuentas', '/administracion/usuarios', 'Roles y cuentas'],
   ['Registro de actividad', '/administracion/auditoria', 'Registro de actividad'],
@@ -325,11 +427,27 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await page.getByLabel('Título del evento').fill('Evento de interfaz');await page.getByLabel('Descripción del evento').fill('Prueba de publicación sin escribir datos reales.');await page.getByLabel('Inicio del evento').fill('2040-11-01T10:00');await page.getByLabel('Fin del evento').fill('2040-11-01T12:00');await page.getByLabel('Ubicación del evento').fill('Lima');await page.getByLabel('Contacto público del evento').fill('refugio@example.test');await page.getByRole('button',{name:'Publicar evento',exact:true}).click();
       const eventCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Evento de interfaz',exact:true})});await expect(eventCard).toBeVisible();page.on('dialog',dialog=>dialog.accept());await eventCard.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(eventCard.getByText('CANCELADO',{exact:true})).toBeVisible();await fits(page);
     } else {
+      const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
+      await expect(home.locator('.admin-home__metric dd:first-of-type')).toHaveText(['2', '1', '20']);
+      await expect(home.getByRole('region', { name: 'Ranking de albergues' })).toContainText('Refugio Esperanza');
+      await expect(home.getByRole('region', { name: 'Adopciones recientes' })).toContainText('Copito');
+      for (const nombre of ['Ranking de albergues', 'Adopciones recientes']) {
+        await expect(home.getByRole('group', { name: nombre })).toHaveCSS('overflow-y', 'scroll');
+      }
+      if (size.width >= 1024) {
+        const ranking = home.getByRole('region', { name: 'Ranking de albergues' });
+        const [card, scroll] = await Promise.all([
+          ranking.boundingBox(), ranking.getByRole('group').boundingBox(),
+        ]);
+        expect(card.y + card.height - (scroll.y + scroll.height)).toBeLessThan(25);
+      }
+      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
+      const mobile = size.width < 1180;
+      if (mobile) await toggle.click();
+      await adminNav(page).getByRole('link', { name: 'Albergues y responsables', exact: true }).click();
       await page.getByRole('button', { name: '+ Registrar albergue', exact: true }).click(); await expect(page.getByRole('region', { name: 'Formulario de albergue' })).toBeVisible(); await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await page.locator('.shelter-card').first().getByRole('button', { name: 'Ver', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Refugio Esperanza', exact: true })).toBeVisible(); await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
       const nav = adminNav(page);
-      const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
-      const mobile = size.width < 1180;
       await expect(page.locator('.workspace-header .workspace-nav')).toHaveCount(0);
       await expect(page.locator('#herramientas-admin nav')).toHaveCount(0);
       await expect(nav.locator('a')).toHaveCount(adminDestinations.length);
@@ -1038,26 +1156,40 @@ for (const size of [sizes[0], sizes[2]]) {
     await expect(nav.getByRole('group', { name: 'Mi adopción' }).getByRole('link')).toHaveCount(7);
     await expect(nav.getByRole('group', { name: 'Mi perfil' }).getByRole('link')).toHaveCount(1);
     const menuSurface = mobile ? nav : header;
-    await expect(menuSurface).toHaveCSS('background-color', 'rgb(15, 81, 50)');
-    await expect(active).toHaveCSS('background-color', 'rgb(223, 240, 229)');
-    await expect(active).toHaveCSS('color', 'rgb(15, 81, 50)');
-    await expect(active.locator('svg')).toHaveCSS('stroke', 'rgb(15, 81, 50)');
-    await expect(active).toHaveCSS('font-weight', '600');
-    await expect(active).toHaveCSS('border-top-right-radius', '0px');
-    await expect(active).toHaveCSS('border-bottom-right-radius', '0px');
-    await expect(active).toHaveCSS('border-top-left-radius', '9999px');
-    const idle = nav.getByRole('link', { name: 'Mis solicitudes', exact: true });
-    await expect(idle).toHaveCSS('color', 'rgb(244, 250, 246)');
-    await expect(idle.locator('svg')).toHaveCSS('stroke', 'rgb(244, 250, 246)');
-    for (const [pseudo, origin] of [['before', '0% 0%'], ['after', '0% 100%']]) {
-      await expect(active).toHaveCSS('width', '20px', { pseudo });
-      await expect(active).toHaveCSS('height', '20px', { pseudo });
-      await expect(active).toHaveCSS('right', '0px', { pseudo });
-      await expect(active).toHaveCSS('background-image', new RegExp(`^radial-gradient\\(circle at ${origin}.*rgb\\(223, 240, 229\\)`), { pseudo });
+    const focusColor = mobile ? 'rgb(15, 81, 50)' : 'rgb(22, 102, 83)';
+    if (mobile) {
+      await expect(menuSurface).toHaveCSS('background-color', 'rgb(15, 81, 50)');
+      await expect(active).toHaveCSS('background-color', 'rgb(223, 240, 229)');
+      await expect(active).toHaveCSS('color', 'rgb(15, 81, 50)');
+      await expect(active.locator('svg')).toHaveCSS('stroke', 'rgb(15, 81, 50)');
+      await expect(active).toHaveCSS('font-weight', '600');
+      await expect(active).toHaveCSS('border-top-right-radius', '0px');
+      await expect(active).toHaveCSS('border-bottom-right-radius', '0px');
+      await expect(active).toHaveCSS('border-top-left-radius', '9999px');
+      const idle = nav.getByRole('link', { name: 'Mis solicitudes', exact: true });
+      await expect(idle).toHaveCSS('color', 'rgb(244, 250, 246)');
+      await expect(idle.locator('svg')).toHaveCSS('stroke', 'rgb(244, 250, 246)');
+      for (const [pseudo, origin] of [['before', '0% 0%'], ['after', '0% 100%']]) {
+        await expect(active).toHaveCSS('width', '20px', { pseudo });
+        await expect(active).toHaveCSS('height', '20px', { pseudo });
+        await expect(active).toHaveCSS('right', '0px', { pseudo });
+        await expect(active).toHaveCSS('background-image', new RegExp(`^radial-gradient\\(circle at ${origin}.*rgb\\(223, 240, 229\\)`), { pseudo });
+      }
+      const rowHeight = await active.evaluate(row => getComputedStyle(row).height);
+      await expect(active).toHaveCSS('bottom', rowHeight, { pseudo: 'before' });
+      await expect(active).toHaveCSS('top', rowHeight, { pseudo: 'after' });
+    } else {
+      await expect(menuSurface).toHaveCSS('background-color', 'rgb(247, 251, 249)');
+      await expect(active).toHaveCSS('background-color', 'rgb(201, 238, 223)');
+      await expect(active).toHaveCSS('color', focusColor);
+      await expect(active.locator('svg')).toHaveCSS('stroke', focusColor);
+      await expect(active).toHaveCSS('font-weight', '800');
+      await expect(active).toHaveCSS('border-top-right-radius', '999px');
+      await expect(active).toHaveCSS('content', 'none', { pseudo: 'before' });
+      const idle = nav.getByRole('link', { name: 'Mis solicitudes', exact: true });
+      await expect(idle).toHaveCSS('color', 'rgb(24, 58, 48)');
+      await expect(idle.locator('svg')).toHaveCSS('stroke', focusColor);
     }
-    const rowHeight = await active.evaluate(row => getComputedStyle(row).height);
-    await expect(active).toHaveCSS('bottom', rowHeight, { pseudo: 'before' });
-    await expect(active).toHaveCSS('top', rowHeight, { pseudo: 'after' });
     const drawerRadius = mobile
       ? parseFloat(await nav.evaluate(menu => getComputedStyle(menu).borderTopRightRadius))
       : 0;
@@ -1079,10 +1211,13 @@ for (const size of [sizes[0], sizes[2]]) {
       await expect(active).toHaveCount(1);
       await expect(active).toHaveAccessibleName(label);
       const [activeBox, menuBox] = await Promise.all([active.boundingBox(), menuSurface.boundingBox()]);
-      expect(Math.abs(activeBox.x + activeBox.width - menuBox.x - menuBox.width)).toBeLessThan(0.5);
       if (mobile) {
+        expect(Math.abs(activeBox.x + activeBox.width - menuBox.x - menuBox.width)).toBeLessThan(0.5);
         expect(activeBox.y - 20).toBeGreaterThanOrEqual(menuBox.y + drawerRadius - 0.5);
         expect(activeBox.y + activeBox.height + 20).toBeLessThanOrEqual(menuBox.y + menuBox.height - drawerRadius + 0.5);
+      } else {
+        expect(activeBox.x).toBeGreaterThanOrEqual(menuBox.x);
+        expect(activeBox.x + activeBox.width).toBeLessThanOrEqual(menuBox.x + menuBox.width);
       }
       await fits(page);
       await closeMenu();
@@ -1110,7 +1245,7 @@ for (const size of [sizes[0], sizes[2]]) {
     }
     await expect(active).toBeFocused();
     await expect(active).toHaveCSS('outline-style', 'solid');
-    await expect(active).toHaveCSS('outline-color', 'rgb(15, 81, 50)');
+    await expect(active).toHaveCSS('outline-color', focusColor);
     await closeMenu();
     await avisos.click();
     await expect(header.getByText('Avisos de adopción', { exact: true })).toBeVisible();

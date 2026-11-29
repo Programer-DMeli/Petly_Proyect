@@ -121,8 +121,7 @@
   object-position: center bottom;
 }
 
-.adoptante-hero__boton,
-.adoptante-hero__bajar {
+.adoptante-hero__boton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -144,7 +143,7 @@
 
 .adoptante-hero__boton:hover { background: #084c3b; color: #fff; }
 .adoptante-hero__boton:active { box-shadow: none; }
-.adoptante-hero__boton svg, .adoptante-hero__bajar svg { width: 24px; height: 24px; flex: none; }
+.adoptante-hero__boton svg { width: 24px; height: 24px; flex: none; }
 
 .adoptante-hero__mascota {
   min-width: 0;
@@ -233,19 +232,8 @@
   pointer-events: none;
 }
 
-.adoptante-hero__bajar {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border: 1px solid #174c3d1a;
-  border-radius: 50%;
-  background: var(--hero-blanco);
-  color: var(--hero-verde);
-  box-shadow: 0 3px 10px #174c3d15;
-}
-
-.adoptante-hero__bajar svg { transform: rotate(90deg); }
 .adoptante-hero__cierre h2 {
+  grid-row: 2;
   position: relative;
   display: flex;
   align-items: center;
@@ -279,30 +267,10 @@
 .adoptante-hero__decoracion { display: none; pointer-events: none; }
 .adoptante-hero a:focus-visible { outline: 2px solid var(--hero-verde); outline-offset: 4px; }
 
-.adoptante-hero__movimiento {
-  display: none;
-  position: absolute;
-  inset: 2px auto auto calc(50% + 34px);
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  place-items: center;
-  border: 1px solid #174c3d1a;
-  border-radius: 50%;
-  background: var(--hero-blanco);
-  color: var(--hero-verde);
-  cursor: pointer;
-}
-
-.adoptante-hero__movimiento:hover { background: var(--hero-fondo); color: var(--hero-verde); }
-.adoptante-hero__movimiento:focus-visible { outline: 2px solid var(--hero-verde); outline-offset: 4px; }
-.adoptante-hero__movimiento svg { width: 18px; height: 18px; fill: currentColor; }
-
 @media (prefers-reduced-motion: no-preference) {
   .adoptante-hero { --hero-estado-movimiento: paused; }
   .adoptante-hero[data-movimiento='activo'] { --hero-estado-movimiento: running; }
 
-  .adoptante-hero__movimiento { display: grid; }
   .adoptante-hero__gatito img {
     transform-origin: 50% 96%;
     animation:

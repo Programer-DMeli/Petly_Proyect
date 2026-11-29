@@ -233,7 +233,7 @@ test('el formulario integrado conserva validación, carga, bloqueo y navegación
   await email.fill('otro@example.test');
   await expect(submit).toBeEnabled();
   await submit.click();
-  await expect(page).toHaveURL('/administracion/albergues');
+  await expect(page).toHaveURL('/administracion');
 });
 
 for (const viewport of [{ width: 1440, height: 900 }]) {

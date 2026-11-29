@@ -8,6 +8,7 @@ import App from '../App';
 import AdoptanteLayout from '../layouts/AdoptanteLayout';
 import AlbergueLayout from '../layouts/AlbergueLayout';
 import AdminLayout from '../layouts/AdminLayout';
+import InicioAdminPage from '../features/administracion/inicio/InicioAdminPage';
 import ProtectedRoute from './ProtectedRoute';
 import HomePage from '../features/auth/pages/HomePage';
 import LoginPage from '../features/auth/pages/LoginPage';
@@ -141,6 +142,7 @@ export const router = createBrowserRouter([
         ),
         children: [
           { path: 'configuracion-global', element: <ConfiguracionGlobalPage /> },
+          { index: true, element: <InicioAdminPage /> },
           { path: 'analitica/adopciones', element: <AnaliticaAdopcionesPage /> },
           { path: 'usuarios', element: <RolesUsuariosPage /> },
           { path: 'auditoria', element: <AuditoriaPage /> },

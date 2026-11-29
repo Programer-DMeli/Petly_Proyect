@@ -116,6 +116,7 @@ const groups: Record<Role, Group[]> = {
     {
       label: 'Gestión',
       items: [
+        { label: 'Albergues y responsables', to: '/administracion/albergues' },
         {
           label: 'Roles y cuentas',
           to: '/administracion/usuarios',
@@ -190,6 +191,7 @@ const adopterIcons: Record<string, PetlyIconName> = {
 };
 
 const adminIcons: Record<string, PetlyIconName> = {
+  '/administracion/albergues': 'building',
   '/administracion/usuarios': 'shield',
   '/administracion/auditoria': 'clipboard',
   '/administracion/analitica/adopciones': 'pulse',
@@ -228,10 +230,11 @@ export default function WorkspaceHeader({
   const home = role ? roleHome(role) : '/';
   const sidebarHomeCurrent = shelterWorkspace
     ? isShelterHome(location.pathname, location.search)
-    : matchesPath(home) || (adopterWorkspace && currentPath === '/adoptante');
-  const homeLabel = adminWorkspace ? 'Albergues y responsables'
+    : adminWorkspace ? currentPath === home
+      : matchesPath(home) || (adopterWorkspace && currentPath === '/adoptante');
+  const homeLabel = adminWorkspace ? 'Inicio'
     : adopterWorkspace ? 'Explorar mascotas' : 'Inicio';
-  const homeIcon = adminWorkspace ? 'building' : adopterWorkspace ? 'paw' : 'home';
+  const homeIcon = adopterWorkspace ? 'paw' : 'home';
 
   useLayoutEffect(() => {
     setOpen(null);

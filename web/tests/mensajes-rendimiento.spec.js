@@ -43,7 +43,9 @@ test('Mensajes recupera el hilo sin volver a cargar la lista en cada sondeo', as
     }
   });
 
-  await page.clock.install();
+  const initialTime = new Date('2026-11-28T15:00:00Z');
+  await page.clock.install({ time: initialTime });
+  await page.clock.pauseAt(new Date(initialTime.getTime() + 1000));
   await page.goto('/adoptante/mensajes');
   await expect(page.getByText('Volviendo a intentar cargar la conversación…')).toBeVisible();
   const initialLists = lists;
