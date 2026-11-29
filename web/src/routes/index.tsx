@@ -1,4 +1,5 @@
 import PesosCompatibilidad from '../components/PesosCompatibilidad';
+import GaleriaPage from '../features/albergue/perfil/pages/GaleriaPage';
 import PublicacionesPage from '../features/albergue/perfil/pages/PublicacionesPage';
 import EventosPage from '../features/albergue/perfil/pages/EventosPage';
 import EventosAdoptantePage from '../features/adoptante/solicitudes/pages/EventosAdoptantePage';
@@ -130,6 +131,7 @@ export const router = createBrowserRouter([
           { path: 'mensajes/:id?', element: <ChatDirectoPage role="ALBERGUE" /> },
           { path: 'eventos', element: <EventosPage /> },
           { path: 'publicaciones', element: <PublicacionesPage /> },
+          { path: 'galeria', element: <GaleriaPage /> },
           { path: 'necesidades', element: <NecesidadesPage gestionar /> },
         ],
       },

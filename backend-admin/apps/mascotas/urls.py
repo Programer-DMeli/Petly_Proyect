@@ -7,6 +7,7 @@ from .afiches import (
     RegenerarPublicacion, TomarPedidoAfiche,
 )
 from .views import DatosCompatibilidadView, MascotaViewSet
+from .galeria import GaleriaView, GuardarImagenGaleria, PngGaleria, QuitarImagenGaleria
 from .marketing import IdeasPublicacion, AprobarIdeaPublicacion
 
 router = DefaultRouter()
@@ -18,6 +19,10 @@ urlpatterns = [
     path("afiches/<int:pedido_id>/", ConsultarPedidoAfiche.as_view(), name="afiche-consultar"),
     path("afiches/<int:pedido_id>/fondo/", FondoPedidoAfiche.as_view(), name="afiche-fondo"),
     path("afiches/<int:pedido_id>/png/", FondoPedidoAfiche.as_view(publicacion=True), name="afiche-png"),
+    path("afiches/<int:pedido_id>/galeria/", GuardarImagenGaleria.as_view(), name="galeria-guardar"),
+    path("galeria/", GaleriaView.as_view(), name="galeria-listar"),
+    path("galeria/<int:imagen_id>/", QuitarImagenGaleria.as_view(), name="galeria-quitar"),
+    path("galeria/<int:imagen_id>/png/", PngGaleria.as_view(), name="galeria-png"),
     path("afiches/<int:pedido_id>/regenerar/", RegenerarPublicacion.as_view(), name="afiche-regenerar"),
     path("afiches/<int:pedido_id>/programar/", ProgramarPublicacion.as_view(), name="afiche-programar"),
     path("afiches/eventos/<int:pedido_id>/png/", PngEventoPublicado.as_view(), name="afiche-evento-png"),

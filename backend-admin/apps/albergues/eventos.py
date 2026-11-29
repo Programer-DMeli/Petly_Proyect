@@ -25,7 +25,7 @@ class EventoSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         if self.instance and "afiche_necesario_para" in attrs:
-            raise serializers.ValidationError({"afiche_necesario_para": "Programa la nueva versión desde Mis publicaciones."})
+            raise serializers.ValidationError({"afiche_necesario_para": "Programa la nueva versión desde Preparar Publicaciones."})
         inicio = attrs.get("inicio", getattr(self.instance, "inicio", None))
         fin = attrs.get("fin", getattr(self.instance, "fin", None))
         if inicio and fin and inicio >= fin:

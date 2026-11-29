@@ -51,6 +51,8 @@ const groups: Record<Role, Group[]> = {
       label: 'Mi albergue',
       items: [
         { label: 'Perfil del albergue', to: shelterProfilePath },
+        { label: 'Preparar Publicaciones', to: '/albergue/publicaciones' },
+        { label: 'Mi galería', to: '/albergue/galeria' },
         {
           label: 'Respuestas del chatbot',
           to: '/albergue/respuestas-chatbot',
@@ -90,7 +92,6 @@ const groups: Record<Role, Group[]> = {
     {
       label: 'Comunidad',
       items: [
-        { label: 'Mis publicaciones', to: '/albergue/publicaciones' },
         {
           label: 'Testimonios destacados',
           to: '/albergue/testimonios',
@@ -166,6 +167,7 @@ const shelterIcons: Record<string, PetlyIconName> = {
   '/albergue/testimonios': 'heart',
   '/albergue/eventos': 'calendar',
   '/albergue/publicaciones': 'file',
+  '/albergue/galeria': 'camera',
   '/albergue/necesidades': 'gift',
 };
 const shelterLabels: Record<string, string> = {
@@ -409,7 +411,7 @@ export default function WorkspaceHeader({
                       document.getElementById('contenido-principal')?.focus({ preventScroll: true });
                     }}
                   >
-                    <PetlyIcon name="building" /> Datos del albergue
+                    <PetlyIcon name="building" /> Perfil del albergue
                   </Link>}
                   <button
                     type="button"

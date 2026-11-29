@@ -42,7 +42,8 @@ export type Publicacion = Omit<PedidoAfiche, 'mascota' | 'foto_url'> & {
     campana?: { titulo: string; categoria: CategoriaPublicacion };
   };
   png_url: string | null;
-  texto_publicacion: Partial<{ titulo: string; texto_redes: string; llamada_accion: string }>;
+  galeria_id?: number | null;
+  texto_publicacion: Partial<{ titulo: string; texto_redes: string; llamada_accion: string; resumen_afiche: string }>;
   creado_en: string;
   completado_en: string | null;
   desactualizada: boolean;
@@ -60,7 +61,7 @@ type AficheAnterior = Pick<PedidoAfiche, 'id' | 'mascota'> & { publicacion: fals
 
 function normalizarPublicacion(pedido: RespuestaPublicacion): Publicacion {
   if (pedido?.publicacion !== true) {
-    throw new Error('El servidor devolvió un afiche del flujo anterior. Actualiza Django para usar Mis publicaciones.');
+    throw new Error('El servidor devolvió un afiche del flujo anterior. Actualiza Django para usar Preparar Publicaciones.');
   }
   return { ...pedido, texto_publicacion: pedido.texto_publicacion ?? {} };
 }

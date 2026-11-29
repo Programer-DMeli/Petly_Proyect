@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const sizes = [{ name: 'escritorio', width: 1440, height: 1000, columns: 4 }, { name: 'tableta', width: 834, height: 1112, columns: 2 }, { name: 'movil', width: 390, height: 844, columns: 1 }];
 const roleHome = { ADOPTANTE: '/adoptante/catalogo', ALBERGUE: '/albergue', ADMIN: '/administracion' };
@@ -94,6 +95,7 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
       desde: url.searchParams.get('desde'), hasta: url.searchParams.get('hasta'), total_consultas: 0, preguntas: [],
     });
     if (path === '/api/contratos/casos-exito/destacados/') return send(paged([]));
+    if (path === '/api/mascotas/publicaciones/' || path === '/api/mascotas/galeria/') return send(paged([]));
     if (path === '/api/necesidades/' || path === '/api/donaciones/') {
       const rows = path === '/api/necesidades/' ? needs : donations;
       if (method === 'POST') {
@@ -707,6 +709,8 @@ const shelterDestinations = [
   ['Respuestas del chatbot', '/albergue/respuestas-chatbot', 'Respuestas automáticas del chatbot'],
   ['Mascotas registradas', '/albergue/mascotas', 'Mascotas registradas'],
   ['Registrar mascota', '/albergue/registrar-mascota', 'Registrar mascota'],
+  ['Preparar Publicaciones', '/albergue/publicaciones', 'Preparar Publicaciones'],
+  ['Mi galería', '/albergue/galeria', 'Mi galería'],
   ['Solicitudes', '/albergue/solicitudes', 'Solicitudes de adopción'],
   ['Mensajes', '/albergue/mensajes', 'Mensajes'],
   ['Perfiles autorizados', '/albergue?seccion=perfiles', 'Perfiles autorizados'],
@@ -846,7 +850,8 @@ for (const size of [sizes[0], sizes[2]]) {
       await expect(page).toHaveURL(path);
       const title = main.getByRole('heading', { name: heading, exact: true });
       await expect(title).toBeVisible();
-      await expect(title).toHaveCSS('color', 'rgb(7, 92, 71)');
+      const portadaOscura = path === '/albergue/publicaciones' || path === '/albergue/galeria';
+      await expect(title).toHaveCSS('color', portadaOscura ? 'rgb(255, 255, 255)' : 'rgb(7, 92, 71)');
       await expect(title).toHaveCSS('font-family', /^["']?Nunito["']?,/);
       await expect(main.getByRole('heading', { name: /^(Permanencia promedio|Conversión de solicitudes)$/i })).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Navegación principal' })).toHaveCount(0);
@@ -1619,7 +1624,7 @@ test('el albergue publica y gestiona tarjetas y el adoptante abre el aviso del e
   await adoptante.close();
 });
 
-test('Mis publicaciones aprueba una idea con horario de Lima y abre el aviso del resultado', async ({ page }) => {
+test('Preparar Publicaciones aprueba una idea con horario de Lima y abre el aviso del resultado', async ({ page }) => {
   await page.setViewportSize(sizes[0]);
   await mockApis(page, 'ALBERGUE', false, true);
   const idea = {
@@ -1674,7 +1679,8 @@ test('Mis publicaciones aprueba una idea con horario de Lima y abre el aviso del
     return route.fulfill({ json: { results: lista ? [aviso] : [], no_leidas: lista && !leida ? 1 : 0 } });
   });
   await login(page, 'ALBERGUE');
-  await shelterNav(page).getByRole('link', { name: 'Mis publicaciones' }).click();
+  await shelterNav(page).getByRole('link', { name: 'Preparar Publicaciones' }).click();
+  await expect(page.getByRole('heading', { name: 'Preparar Publicaciones', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Asistente de marketing' }).click();
   await page.getByLabel('Tema (opcional)').fill('Tres cosas que debes saber antes de adoptar un gato');
   await page.getByRole('button', { name: 'Sugerir idea' }).click();
@@ -1696,7 +1702,7 @@ test('Mis publicaciones aprueba una idea con horario de Lima y abre el aviso del
   await expect.poll(() => leida).toBe(true);
 });
 
-test('Mis publicaciones reconoce un afiche anterior y admite un encargo nuevo sin texto', async ({ page }) => {
+test('Preparar Publicaciones reconoce un afiche anterior y admite un encargo nuevo sin texto', async ({ page }) => {
   await page.setViewportSize(sizes[0]);
   await mockApis(page, 'ALBERGUE', false, true);
   await page.route('**/api/mascotas/afiches/5/', route => route.fulfill({
@@ -1761,4 +1767,338 @@ test('Revisión de historias muestra el estado ilustrado solo al recibir una lis
   await expect(page.getByRole('heading', { name: 'Milo de prueba' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Aprobar y publicar' })).toBeVisible();
   await expect(titulo).toHaveCount(0);
+});
+
+test('Mi galería guarda una versión, la abre con teclado y permite retirarla sin borrar el post', async ({ page }, testInfo) => {
+  await page.setViewportSize(sizes[0]);
+  await mockApis(page, 'ALBERGUE', false, true);
+  const origen = {
+    id: 70, publicacion: true, estado: 'COMPLETADO', creado_en: '2026-11-28T16:00:00Z',
+    completado_en: '2026-11-28T17:00:00Z', texto_publicacion: { titulo: 'Una familia para Luna', texto_redes: 'Conoce a Luna.' },
+    datos_afiche: { mascota: { nombre: 'Luna' } }, png_url: '/api/mascotas/afiches/70/png/', intentos: 1,
+  };
+  const imagen = {
+    id: 19, pedido_id: 70, titulo: origen.texto_publicacion.titulo, categoria: 'ADOPCION',
+    mascota_nombre: 'Luna', evento_titulo: '', lista_en: origen.completado_en,
+    guardada_en: '2026-11-29T18:00:00Z', png_url: '/api/mascotas/galeria/19/png/', desactualizada: false,
+  };
+  const segundaImagen = {
+    ...imagen, id: 20, pedido_id: null, titulo: 'Jornada de adopción en Lima',
+    categoria: 'EVENTOS', mascota_nombre: '', evento_titulo: 'Jornada de adopción en Lima',
+    png_url: '/api/mascotas/galeria/20/png/', desactualizada: true,
+  };
+  let guardada = false, envios = 0, descargasGaleria = 0, regeneraciones = 0;
+  const png = await readFile(process.env.PETLY_QA_GALERIA_PNG ?? 'public/images/carruseles/imagen_4.png');
+  const segundoPng = process.env.PETLY_QA_GALERIA_EVENTO
+    ? await readFile(process.env.PETLY_QA_GALERIA_EVENTO)
+    : png;
+  let resolverEducacion;
+  const esperarEducacion = new Promise(resolve => { resolverEducacion = resolve; });
+  let falloEducacion = false;
+  await page.route('**/api/mascotas/afiches/70/', route => route.fulfill({
+    json: { ...origen, galeria_id: guardada ? imagen.id : null },
+  }));
+  await page.route('**/api/mascotas/afiches/71/', route => route.fulfill({
+    json: { ...origen, id: 71, estado: 'PENDIENTE', png_url: null, galeria_id: null },
+  }));
+  await page.route('**/api/mascotas/publicaciones/?*', route => route.fulfill({
+    json: { results: [], count: 0, next: null, previous: null },
+  }));
+  await page.route('**/api/mascotas/afiches/70/png/', route => route.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/mascotas/afiches/70/regenerar/', route => {
+    regeneraciones++;
+    return route.fulfill({ status: 201, json: { ...origen, id: 71, estado: 'PENDIENTE', png_url: null } });
+  });
+  await page.route('**/api/mascotas/afiches/70/galeria/', async route => {
+    envios++;
+    await new Promise(resolve => setTimeout(resolve, 250));
+    guardada = true;
+    return route.fulfill({ status: 201, json: imagen });
+  });
+  await page.route('**/api/mascotas/galeria/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/mascotas/galeria/19/png/') {
+      descargasGaleria++;
+      return route.fulfill({ body: png, contentType: 'image/png' });
+    }
+    if (url.pathname === '/api/mascotas/galeria/20/png/') {
+      return route.fulfill({ body: segundoPng, contentType: 'image/png' });
+    }
+    if (route.request().method() === 'DELETE') {
+      guardada = false;
+      return route.fulfill({ status: 204 });
+    }
+    const categoria = url.searchParams.get('categoria');
+    const consulta = url.searchParams.get('q');
+    const seleccion = url.searchParams.get('imagen');
+    if (categoria === 'EDUCACION' && !falloEducacion) {
+      falloEducacion = true;
+      await esperarEducacion;
+      return route.fulfill({ status: 503, json: { detail: 'No se pudo cargar la galería.' } });
+    }
+    const resultados = [];
+    if (guardada && (!categoria || categoria === 'ADOPCION') && (!consulta || consulta === 'Luna')) {
+      resultados.push(imagen);
+    }
+    if (!seleccion && !consulta && (!categoria || categoria === 'EVENTOS')) {
+      resultados.push(segundaImagen);
+    }
+    return route.fulfill({ json: { results: resultados, count: resultados.length, next: null, previous: null } });
+  });
+  await login(page, 'ALBERGUE');
+  await page.goto('/albergue/publicaciones?pedido=70', { waitUntil: 'domcontentloaded' });
+  const publicaciones = shelterNav(page).getByRole('link', { name: 'Preparar Publicaciones' });
+  await expect(publicaciones).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('img', { name: 'Vista previa de Una familia para Luna' })).toBeVisible();
+  const guardar = page.getByRole('button', { name: 'Guardar imagen' });
+  const descarga = page.getByRole('button', { name: 'Descargar PNG' });
+  const [primero, segundo] = await Promise.all([descarga.boundingBox(), guardar.boundingBox()]);
+  expect(segundo.x).toBeGreaterThan(primero.x);
+  await guardar.dblclick();
+  await expect(page.getByRole('button', { name: 'Imagen guardada' })).toBeDisabled();
+  expect(envios).toBe(1);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: 'Imagen guardada' })).toBeDisabled();
+  await page.getByRole('link', { name: 'Ver en Mi galería' }).click();
+  await expect(page).toHaveURL('/albergue/galeria?imagen=19');
+  await expect(page.getByRole('article', { name: imagen.titulo })).toHaveCount(1);
+  await page.goBack();
+  await page.getByRole('button', { name: 'Regenerar', exact: true }).click();
+  await expect(page).toHaveURL('/albergue/publicaciones?pedido=71');
+  expect(regeneraciones).toBe(1);
+  await shelterNav(page).getByRole('link', { name: 'Mi galería' }).click();
+  await expect(shelterNav(page).getByRole('link', { name: 'Mi galería' })).toHaveAttribute('aria-current', 'page');
+  const tarjeta = page.getByRole('article', { name: imagen.titulo });
+  const tarjetaEvento = page.getByRole('article', { name: segundaImagen.titulo });
+  await expect(tarjeta).toHaveCount(1);
+  await expect(tarjeta.getByRole('img', { name: /Afiche de/ })).toBeVisible();
+  await expect(tarjetaEvento.getByRole('img', { name: /Afiche de/ })).toBeVisible();
+  await expect(page.getByText('2 afiches', { exact: true })).toBeVisible();
+  const [primeraTarjeta, segundaTarjeta, frente] = await Promise.all([
+    tarjeta.boundingBox(), tarjetaEvento.boundingBox(), tarjeta.locator('.galeria-tarjeta__frente').boundingBox(),
+  ]);
+  expect(segundaTarjeta.x).toBeGreaterThan(primeraTarjeta.x);
+  expect(primeraTarjeta.y + primeraTarjeta.height - frente.y - frente.height).toBeLessThan(24);
+  await page.screenshot({ path: testInfo.outputPath('galeria-escritorio.png'), fullPage: true });
+  await page.setViewportSize(sizes[1]);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(sizes[1].width);
+  await page.screenshot({ path: testInfo.outputPath('galeria-tableta.png'), fullPage: true });
+  await page.setViewportSize(sizes[0]);
+  await tarjetaEvento.getByRole('button', { name: 'Ver detalles' }).click();
+  await expect(tarjetaEvento.getByText('Afiche desactualizado')).toBeVisible();
+  await page.getByRole('button', { name: 'Educación' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Cargando tu galería' })).toBeVisible();
+  resolverEducacion();
+  await expect(page.getByText('No se pudo cargar la galería.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reintentar carga' }).click();
+  await expect(page.getByText('No encontramos imágenes con esos filtros.')).toBeVisible();
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Buscar en mi galería' })).toBeFocused();
+  await page.getByRole('button', { name: 'Adopción', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Adopción', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tarjeta).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Buscar en mi galería' }).fill('Luna');
+  const resultadosBusqueda = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/mascotas/galeria/' && url.searchParams.get('q') === 'Luna';
+  });
+  await page.getByRole('searchbox', { name: 'Buscar en mi galería' }).press('Enter');
+  await resultadosBusqueda;
+  await expect(page).toHaveURL(/q=Luna/);
+  await expect(tarjeta.getByRole('img', { name: /Afiche de/ })).toBeVisible();
+  const detalles = tarjeta.getByRole('button', { name: 'Ver detalles' });
+  await detalles.focus();
+  await page.keyboard.press('Enter');
+  await expect(tarjeta.getByRole('heading', { name: imagen.titulo })).toBeVisible();
+  await expect(tarjeta.getByRole('button', { name: 'Ver imagen' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(detalles).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(sizes[2]);
+  await openShelterMenu(page);
+  const galeria = shelterNav(page).getByRole('link', { name: 'Mi galería' });
+  await expect(galeria).toHaveAttribute('aria-current', 'page');
+  expect(await galeria.evaluate(link => link.previousElementSibling?.textContent?.trim())).toBe('Preparar Publicaciones');
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: testInfo.outputPath('galeria-movil.png'), fullPage: true });
+  await detalles.press('Enter');
+  await expect(tarjeta.locator('.galeria-tarjeta__reverso')).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(sizes[2].width);
+  await page.screenshot({ path: testInfo.outputPath('galeria-movil-detalles.png'), fullPage: true });
+  const bajado = page.waitForEvent('download');
+  await tarjeta.getByRole('button', { name: 'Descargar PNG' }).click();
+  const archivo = await bajado;
+  expect(await readFile(await archivo.path())).toEqual(png);
+  expect(descargasGaleria).toBeGreaterThanOrEqual(2);
+  await expect(tarjeta.getByRole('link', { name: 'Ver publicación' })).toHaveAttribute('href', '/albergue/publicaciones?pedido=70');
+  await tarjeta.getByRole('button', { name: 'Quitar de mi galería' }).click();
+  await expect(tarjeta.getByRole('button', { name: 'Quitar imagen', exact: true })).toBeFocused();
+  await tarjeta.getByRole('button', { name: 'Quitar imagen', exact: true }).press('Enter');
+  await expect(tarjeta).toHaveCount(0);
+  await expect(page.getByText('Imagen retirada de tu galería.')).toBeVisible();
+  await page.goto('/albergue/publicaciones?pedido=70', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: 'Guardar imagen' })).toBeEnabled();
+  await expect(page.getByRole('img', { name: 'Vista previa de Una familia para Luna' })).toBeVisible();
+});
+
+test('Mi galería conserva el ancho de Todos cuando un filtro devuelve un solo afiche', async ({ page }, testInfo) => {
+  const categorias = [
+    { codigo: 'ADOPCION', nombre: 'Adopción', titulo: 'Una familia para Luna' },
+    { codigo: 'EVENTOS', nombre: 'Eventos', titulo: 'Jornada de adopción' },
+    { codigo: 'MOTIVACION', nombre: 'Motivación', titulo: 'Adopta un amigo en Refugio MisCorazones' },
+    { codigo: 'EDUCACION', nombre: 'Educación', titulo: 'Cómo preparar la llegada de tu mascota' },
+  ];
+  const afiches = categorias.map(({ codigo, titulo }, index) => ({
+    id: index + 1, pedido_id: null, titulo, categoria: codigo,
+    lista_en: '2026-11-28T17:00:00Z', guardada_en: '2026-11-29T18:00:00Z',
+    png_url: `/api/mascotas/galeria/${index + 1}/png/`, desactualizada: false,
+  }));
+  await page.setViewportSize({ width: 1650, height: 960 });
+  await mockApis(page, 'ALBERGUE', false, true);
+  await page.route(/\/api\/mascotas\/galeria\/(?:\?.*)?$/, route => {
+    const categoria = new URL(route.request().url()).searchParams.get('categoria');
+    const results = categoria ? afiches.filter(afiche => afiche.categoria === categoria) : afiches;
+    return route.fulfill({ json: { results, count: results.length, next: null, previous: null } });
+  });
+  await page.route('**/api/mascotas/galeria/*/png/', route => route.fulfill({
+    path: process.env.PETLY_QA_GALERIA_PNG ?? 'public/images/carruseles/imagen_4.png',
+    contentType: 'image/png',
+  }));
+  await login(page, 'ALBERGUE');
+  await page.goto('/albergue/galeria');
+
+  const todos = page.getByRole('button', { name: 'Todos', exact: true });
+  const tarjetas = page.locator('.galeria__cuadricula > article');
+  for (const size of [{ name: 'escritorio', width: 1650, height: 960 }, ...sizes]) {
+    await page.setViewportSize(size);
+    await todos.click();
+    await expect(tarjetas).toHaveCount(4);
+    const anchoEnTodos = (await tarjetas.first().boundingBox()).width;
+    for (const { nombre, titulo } of categorias) {
+      const filtro = page.getByRole('button', { name: nombre, exact: true });
+      await filtro.press('Enter');
+      await expect(filtro).toHaveAttribute('aria-pressed', 'true');
+      await expect(tarjetas).toHaveCount(1);
+      const tarjeta = page.getByRole('article', { name: titulo, exact: true });
+      await expect(tarjeta.getByRole('img', { name: `Afiche de ${titulo}` })).toBeVisible();
+      const ancho = (await tarjeta.boundingBox()).width;
+      expect(Math.abs(ancho - anchoEnTodos)).toBeLessThan(1);
+      expect(ancho).toBeGreaterThan(220);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width);
+      if (nombre === 'Motivación' && (size.width === 1650 || size.name === 'movil')) {
+        await page.screenshot({ path: testInfo.outputPath(`filtro-motivacion-${size.name}.png`), fullPage: true });
+      }
+    }
+  }
+});
+
+test('Preparar Publicaciones distribuye el editor y conserva los datos al recuperar un error', async ({ page }, testInfo) => {
+  await page.setViewportSize(sizes[0]);
+  await mockApis(page, 'ALBERGUE', false, true);
+  const original = 'El pequeño Polo está listo para conocer a su familia.';
+  const pedido = {
+    id: 79, publicacion: true, estado: 'COMPLETADO', creado_en: '2026-11-28T16:00:00Z',
+    completado_en: '2026-11-28T17:00:00Z', texto_publicacion: { titulo: 'Conoce a Polo', texto_redes: original },
+    datos_afiche: { mascota: { nombre: 'Polo' } }, png_url: '/api/mascotas/afiches/79/png/', intentos: 1,
+  };
+  const respond = route => route.fulfill({ json: pedido });
+  let textoGuardado = original;
+  let vistaPrevia = 0;
+  let guardados = 0;
+  let programaciones = 0;
+  const png = await readFile(process.env.PETLY_QA_AFICHE || 'public/images/carruseles/imagen_4.png');
+  await page.route('**/api/mascotas/publicaciones/?*', route => {
+    const preparados = new URL(route.request().url()).searchParams.get('preparados') === '1';
+    const items = preparados ? [pedido, ...[80, 81, 82].map(id => ({
+      ...pedido, id, texto_publicacion: { titulo: `Publicación de adopción de prueba ${id}` },
+    }))] : [];
+    return route.fulfill({ json: { results: items, count: items.length, previous: null, next: null } });
+  });
+  await page.route('**/api/mascotas/afiches/79/', async route => {
+    if (route.request().method() === 'PATCH') {
+      guardados++;
+      if (guardados === 1) {
+        return route.fulfill({ status: 503, json: { detail: 'No se pudo guardar el texto. Inténtalo de nuevo.' } });
+      }
+      textoGuardado = route.request().postDataJSON().texto_redes;
+      pedido.texto_publicacion.texto_redes = textoGuardado;
+    }
+    return respond(route);
+  });
+  await page.route('**/api/mascotas/afiches/79/png/', route => {
+    vistaPrevia++;
+    if (vistaPrevia === 1) return route.fulfill({ status: 503, json: { detail: 'Vista previa temporalmente no disponible.' } });
+    return route.fulfill({ body: png, contentType: 'image/png' });
+  });
+  await page.route('**/api/mascotas/afiches/79/regenerar/', route => {
+    programaciones++;
+    expect(route.request().postDataJSON()).toEqual({ necesario_para: '2099-04-01T14:15:00-05:00' });
+    return route.fulfill({ status: 201, json: { ...pedido, id: 80, estado: 'PENDIENTE' } });
+  });
+  await page.route('**/api/mascotas/afiches/80/', route => route.fulfill({
+    json: { ...pedido, id: 80, estado: 'PENDIENTE', necesario_para: '2099-04-01T14:15:00-05:00' },
+  }));
+
+  await login(page, 'ALBERGUE');
+  await shelterNav(page).getByRole('link', { name: 'Preparar Publicaciones' }).click();
+  await expect(page.getByText('No hay posts pendientes.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Preparar Publicaciones', exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await page.getByRole('button', { name: 'Posts preparados' }).click();
+  await page.getByRole('button', { name: /Conoce a Polo/ }).press('Enter');
+  const detalle = page.getByRole('region', { name: 'Publicación', exact: true });
+  await expect(detalle).toBeFocused();
+  await expect(detalle.getByRole('alert')).toContainText('Vista previa temporalmente no disponible.');
+  await detalle.getByRole('button', { name: 'Reintentar vista previa' }).press('Enter');
+  const arte = detalle.getByRole('img', { name: 'Vista previa de Conoce a Polo' });
+  await expect(arte).toBeVisible();
+  const campo = detalle.getByRole('textbox', { name: 'Texto para redes sociales' });
+  const guardar = detalle.getByRole('button', { name: 'Guardar texto' });
+  await expect(campo).toHaveValue(original);
+  await expect(campo).toHaveCSS('border-top-color', 'rgb(105, 140, 125)');
+  const [foto, editor] = await Promise.all([arte.boundingBox(), campo.boundingBox()]);
+  expect(editor.x).toBeGreaterThan(foto.x + foto.width);
+  await expect(guardar).toBeDisabled();
+  await campo.fill('   ');
+  await guardar.press('Enter');
+  await expect(campo).toHaveAccessibleDescription(/Escribe el texto del post/);
+  expect(guardados).toBe(0);
+  const editado = 'Polo espera una familia. Escribe al albergue para conocerlo.';
+  await campo.fill(editado);
+  await guardar.press('Enter');
+  await expect(detalle.getByRole('alert')).toContainText('No se pudo guardar el texto.');
+  await expect(campo).toHaveValue(editado);
+  await guardar.dblclick();
+  await expect(detalle.getByText('Texto guardado.')).toBeVisible();
+  expect(guardados).toBe(2);
+  expect(textoGuardado).toBe(editado);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(campo).toHaveValue(editado);
+  await expect(arte).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('preparar-publicaciones-escritorio.png'), fullPage: true });
+
+  for (const size of sizes.slice(1)) {
+    await page.setViewportSize(size);
+    if (size.name === 'movil') {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width);
+    await campo.focus();
+    await page.keyboard.press('Tab');
+    await expect(detalle.getByRole('button', { name: 'Copiar texto' })).toBeFocused();
+    await expect(campo).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath(`preparar-publicaciones-${size.name}.png`), fullPage: true });
+  }
+  await detalle.locator('summary').getByText('Programar nueva versión').press('Enter');
+  const fecha = detalle.getByLabel('¿Cuándo lo necesitas listo?');
+  await fecha.fill('2000-04-01T14:15');
+  await detalle.getByRole('button', { name: 'Guardar programación' }).press('Enter');
+  await expect(fecha).toHaveAccessibleDescription(/Elige una fecha y hora futuras/);
+  await fecha.fill('2099-04-01T14:15');
+  await detalle.getByRole('button', { name: 'Guardar programación' }).press('Enter');
+  await expect(page).toHaveURL('/albergue/publicaciones?pedido=80');
+  expect(programaciones).toBe(1);
+  await expect(detalle.getByText('En cola')).toBeVisible();
 });

@@ -222,6 +222,7 @@ class PedidoAficheSerializer(serializers.ModelSerializer):
     png_url = serializers.SerializerMethodField()
     desactualizada = serializers.SerializerMethodField()
     atrasada = serializers.SerializerMethodField()
+    galeria_id = serializers.SerializerMethodField()
 
     class Meta:
         model = PedidoAfiche
@@ -230,7 +231,7 @@ class PedidoAficheSerializer(serializers.ModelSerializer):
             "estado", "intentos", "reserva_vence_en", "ruta_resultado",
             "fondo_url", "png_url", "publicacion", "texto_publicacion", "error_codigo",
             "creado_en", "completado_en", "desactualizada", "necesario_para",
-            "generar_desde", "generacion_iniciada_en", "atrasada",
+            "generar_desde", "generacion_iniciada_en", "atrasada", "galeria_id",
         )
 
     def get_foto_url(self, pedido):
@@ -247,6 +248,9 @@ class PedidoAficheSerializer(serializers.ModelSerializer):
 
     def get_atrasada(self, pedido):
         return bool(pedido.necesario_para and (pedido.completado_en or timezone.now()) > pedido.necesario_para)
+
+    def get_galeria_id(self, pedido):
+        return getattr(getattr(pedido, "imagen_galeria", None), "pk", None)
 
 
 def datos_pedido(pedido, request):
@@ -307,7 +311,8 @@ class ConsultarPedidoAfiche(APIView):
 
     def get(self, request, pedido_id):
         pedido = get_object_or_404(
-            PedidoAfiche.objects.select_related("evento"), pk=pedido_id, albergue__usuario=request.user,
+            PedidoAfiche.objects.select_related("evento", "imagen_galeria"),
+            pk=pedido_id, albergue__usuario=request.user,
         )
         return Response(datos_pedido(pedido, request))
 
@@ -342,7 +347,7 @@ class PublicacionesView(APIView):
         return Response(datos_pedido(pedido, request), status=201 if creado else 200)
 
     def get(self, request):
-        pedidos = PedidoAfiche.objects.select_related("evento").filter(
+        pedidos = PedidoAfiche.objects.select_related("evento", "imagen_galeria").filter(
             albergue__usuario=request.user, publicacion=True,
         ).order_by("-creado_en", "-id")
         if request.query_params.get("preparados") == "1":

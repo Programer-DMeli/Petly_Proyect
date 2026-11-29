@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,7 +16,9 @@ import {
   type Publicacion,
 } from '../../../../services/afichesApi';
 import { downloadDjango, errorMessage } from '../../../../services/http';
+import { guardarImagenGaleria } from '../../../../services/galeriaApi';
 import type { Page } from '../../../../services/types';
+import ShelterFormCard from '../ShelterFormCard';
 import MarketingPublicaciones from './MarketingPublicaciones';
 import { campoHorario, horaLima, limaLocal } from './publicacionesHorario';
 import './publicaciones.css';
@@ -60,6 +62,9 @@ function HorarioPublicacion({
 }) {
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
+  const enviando = useRef(false);
+  const ayudaId = useId();
+  const errorId = useId();
   const resolver = zodResolver(z.object({ horario: campoHorario }));
   const {
     register,
@@ -72,6 +77,8 @@ function HorarioPublicacion({
     },
   });
   const enviar = handleSubmit(async ({ horario }) => {
+    if (enviando.current) return;
+    enviando.current = true;
     setError('');
     setExito('');
     try {
@@ -83,6 +90,8 @@ function HorarioPublicacion({
       );
     } catch (cause) {
       setError(errorMessage(cause));
+    } finally {
+      enviando.current = false;
     }
   });
   return (
@@ -94,16 +103,12 @@ function HorarioPublicacion({
           required={obligatorio}
           {...register('horario')}
           aria-invalid={Boolean(errors.horario)}
-          aria-describedby={
-            errors.horario ? 'publicacion-horario-error' : 'publicacion-horario-ayuda'
-          }
+          aria-describedby={errors.horario ? `${ayudaId} ${errorId}` : ayudaId}
         />
       </label>
-      <small id="publicacion-horario-ayuda">
-        Hora de Lima. Petly empezará antes de la hora indicada.
-      </small>
+      <small id={ayudaId}>Hora de Lima. Petly empezará antes de la hora indicada.</small>
       {errors.horario && (
-        <p role="alert" id="publicacion-horario-error">
+        <p role="alert" id={errorId} className="publicaciones__error-campo">
           {errors.horario.message}
         </p>
       )}
@@ -127,18 +132,28 @@ function nombre(pedido: Publicacion) {
 function Etiqueta({ pedido }: { pedido: Publicacion }) {
   const pendienteTarde = pedido.atrasada && pedido.estado !== 'COMPLETADO';
   return (
-    <span className="publicaciones__estado" data-estado={pendienteTarde ? 'ATRASADA' : pedido.estado}>
-      {estado[pedido.estado]}{pendienteTarde && ' · Fuera de plazo'}
+    <span
+      className="publicaciones__estado"
+      data-estado={pendienteTarde ? 'ATRASADA' : pedido.estado}
+    >
+      {estado[pedido.estado]}
+      {pendienteTarde && ' · Fuera de plazo'}
     </span>
   );
 }
 
-function Resultado({ pedido }: { pedido: Publicacion }) {
+function Resultado({ pedido, acciones }: { pedido: Publicacion; acciones: ReactNode }) {
   const [imagen, setImagen] = useState('');
+  const [errorVista, setErrorVista] = useState('');
+  const [intentoVista, setIntentoVista] = useState(0);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
   const [descargando, setDescargando] = useState(false);
-  const [guardado, setGuardado] = useState(pedido.texto_publicacion.texto_redes || '');
+  const [guardandoImagen, setGuardandoImagen] = useState(false);
+  const [imagenGuardada, setImagenGuardada] = useState<number | null>(null);
+  const guardandoEnGaleria = useRef(false);
+  const galeriaId = imagenGuardada ?? pedido.galeria_id;
+  const guardandoTexto = useRef(false);
   const {
     register,
     handleSubmit,
@@ -147,11 +162,13 @@ function Resultado({ pedido }: { pedido: Publicacion }) {
     formState: { errors: campos, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(esquema),
-    defaultValues: { texto_redes: guardado },
+    defaultValues: { texto_redes: pedido.texto_publicacion.texto_redes || '' },
   });
 
   useEffect(() => {
     if (!pedido.png_url) return;
+    setImagen('');
+    setErrorVista('');
     const controller = new AbortController();
     let url = '';
     void cargarFondo(pedido.png_url, controller.signal)
@@ -161,25 +178,28 @@ function Resultado({ pedido }: { pedido: Publicacion }) {
         setImagen(url);
       })
       .catch(cause => {
-        if (!controller.signal.aborted) setError(errorMessage(cause));
+        if (!controller.signal.aborted) setErrorVista(errorMessage(cause));
       });
     return () => {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [pedido.png_url]);
+  }, [pedido.png_url, intentoVista]);
 
   const guardar = handleSubmit(async ({ texto_redes }) => {
+    if (guardandoTexto.current) return;
+    guardandoTexto.current = true;
     setError('');
     setExito('');
     try {
       const publicado = await guardarTextoPublicacion(pedido.id, texto_redes);
       const valor = publicado.texto_publicacion.texto_redes ?? texto_redes;
-      setGuardado(valor);
       reset({ texto_redes: valor });
       setExito('Texto guardado.');
     } catch (cause) {
       setError(errorMessage(cause));
+    } finally {
+      guardandoTexto.current = false;
     }
   });
 
@@ -207,56 +227,122 @@ function Resultado({ pedido }: { pedido: Publicacion }) {
     }
   }
 
+  async function guardarImagen() {
+    if (guardandoEnGaleria.current || galeriaId || !pedido.png_url) return;
+    guardandoEnGaleria.current = true;
+    setGuardandoImagen(true);
+    setError('');
+    setExito('');
+    try {
+      const guardada = await guardarImagenGaleria(pedido.id);
+      setImagenGuardada(guardada.id);
+      setExito('Imagen guardada en tu galería.');
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      guardandoEnGaleria.current = false;
+      setGuardandoImagen(false);
+    }
+  }
+
   return (
     <>
       <div className="publicaciones__resultado">
-        <figure>
-          {imagen ? (
-            <img
-              src={imagen}
-              alt={`Vista previa de ${nombre(pedido)}`}
-              width="1080"
-              height="1350"
-            />
-          ) : (
-            <div className="publicaciones__preview" role="status">
-              Cargando vista previa…
+        <ShelterFormCard
+          title="Vista previa del afiche"
+          icon="camera"
+          heading="h3"
+          className="publicaciones__archivo"
+        >
+          <figure>
+            <div className="publicaciones__marco">
+              {imagen ? (
+                <img
+                  src={imagen}
+                  alt={`Vista previa de ${nombre(pedido)}`}
+                  width="1080"
+                  height="1350"
+                />
+              ) : errorVista ? (
+                <div className="publicaciones__preview">
+                  <Feedback error={errorVista} />
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={() => setIntentoVista(valor => valor + 1)}
+                  >
+                    Reintentar vista previa
+                  </button>
+                </div>
+              ) : (
+                <p className="publicaciones__preview" role="status">
+                  {pedido.png_url ? 'Cargando vista previa…' : 'El PNG no está disponible.'}
+                </p>
+              )}
             </div>
-          )}
-          <figcaption>PNG · 1080 × 1350</figcaption>
-          <button
-            type="button"
-            onClick={() => void descargar()}
-            disabled={descargando || !pedido.png_url}
-          >
-            <PetlyIcon name="upload" /> {descargando ? 'Descargando…' : 'Descargar PNG'}
-          </button>
-        </figure>
-        <form onSubmit={event => void guardar(event)} className="publicaciones__texto">
-          <label htmlFor="texto-publicacion">Texto para redes sociales</label>
-          <textarea
-            id="texto-publicacion"
-            rows={9}
-            maxLength={1000}
-            required
-            aria-invalid={Boolean(campos.texto_redes)}
-            aria-describedby={campos.texto_redes ? 'texto-publicacion-error' : undefined}
-            {...register('texto_redes')}
-          />
-          {campos.texto_redes && (
-            <p id="texto-publicacion-error" role="alert">
-              {campos.texto_redes.message}
-            </p>
-          )}
-          <div className="publicaciones__acciones">
-            <button type="button" className="secondary" onClick={() => void copiar()}>
-              <PetlyIcon name="clipboard" /> Copiar texto
+            <figcaption>PNG · 1080 × 1350</figcaption>
+          </figure>
+          <div className="publicaciones__acciones publicaciones__acciones-imagen">
+            <button
+              type="button"
+              onClick={() => void descargar()}
+              disabled={descargando || !pedido.png_url}
+            >
+              <PetlyIcon name="upload" /> {descargando ? 'Descargando…' : 'Descargar PNG'}
             </button>
-            <button type="submit" disabled={!isDirty || isSubmitting}>
-              {isSubmitting ? 'Guardando…' : 'Guardar texto'}
+            <button
+              className="secondary"
+              type="button"
+              onClick={() => void guardarImagen()}
+              disabled={guardandoImagen || Boolean(galeriaId) || !pedido.png_url}
+            >
+              <PetlyIcon name={galeriaId ? 'check' : 'camera'} />
+              {galeriaId ? 'Imagen guardada' : guardandoImagen ? 'Guardando…' : 'Guardar imagen'}
             </button>
           </div>
-        </form>
+          {galeriaId && (
+            <Link className="button publicaciones__galeria" to={`/albergue/galeria?imagen=${galeriaId}`}>
+              <span className="publicaciones__galeria-emoji" aria-hidden="true">🖼️</span>
+              <span>Ver en Mi galería</span>
+              <PetlyIcon name="right" />
+            </Link>
+          )}
+        </ShelterFormCard>
+        <div className="publicaciones__editor">
+          <ShelterFormCard title="Texto de la publicación" icon="file" heading="h3">
+            <form onSubmit={event => void guardar(event)} className="publicaciones__texto">
+              <label htmlFor="texto-publicacion">Texto para redes sociales</label>
+              <textarea
+                id="texto-publicacion"
+                rows={6}
+                maxLength={1000}
+                required
+                aria-invalid={Boolean(campos.texto_redes)}
+                aria-describedby={
+                  campos.texto_redes
+                    ? 'texto-publicacion-ayuda texto-publicacion-error'
+                    : 'texto-publicacion-ayuda'
+                }
+                {...register('texto_redes')}
+              />
+              <small id="texto-publicacion-ayuda">Hasta 1000 caracteres.</small>
+              {campos.texto_redes && (
+                <p id="texto-publicacion-error" role="alert" className="publicaciones__error-campo">
+                  {campos.texto_redes.message}
+                </p>
+              )}
+              <div className="publicaciones__acciones">
+                <button type="button" className="secondary" onClick={() => void copiar()}>
+                  <PetlyIcon name="clipboard" /> Copiar texto
+                </button>
+                <button type="submit" disabled={!isDirty || isSubmitting}>
+                  {isSubmitting ? 'Guardando…' : 'Guardar texto'}
+                </button>
+              </div>
+            </form>
+          </ShelterFormCard>
+          {acciones}
+        </div>
       </div>
       <Feedback error={error} success={exito} />
     </>
@@ -269,10 +355,14 @@ export default function PublicacionesPage() {
   const mascotaProgramada = Number(search.get('mascota'));
   const pagina = Math.max(1, Number(search.get('pagina')) || 1);
   const [lista, setLista] = useState<Page<Publicacion> | null>(null);
-  const [pedido, setPedido] = useState<Awaited<ReturnType<typeof consultarPublicacion>> | null>(null);
+  const [pedido, setPedido] = useState<Awaited<ReturnType<typeof consultarPublicacion>> | null>(
+    null
+  );
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const ocupado = useRef(false);
+  const panelDetalle = useRef<HTMLElement>(null);
+  const enfocarPedido = useRef<number | null>(null);
   const detalle = pedido?.id === id ? pedido : null;
   const seleccionado = detalle?.publicacion ? detalle : null;
   const anterior = detalle?.publicacion === false ? detalle : null;
@@ -280,6 +370,14 @@ export default function PublicacionesPage() {
   const marketing = vista === 'marketing';
   const preparados =
     vista === 'preparados' || (vista === null && seleccionado?.estado === 'COMPLETADO');
+  const detalleId = detalle?.id;
+
+  useEffect(() => {
+    if (detalleId && enfocarPedido.current === detalleId) {
+      enfocarPedido.current = null;
+      panelDetalle.current?.focus();
+    }
+  }, [detalleId]);
 
   useEffect(() => {
     if (marketing) return;
@@ -308,7 +406,16 @@ export default function PublicacionesPage() {
   }, [id, preparados, pagina, marketing]);
 
   function abrir(nuevo: number) {
-    setSearch({ pedido: String(nuevo), ...(preparados ? { vista: 'preparados' } : {}) });
+    if (nuevo === detalleId) {
+      panelDetalle.current?.focus();
+      return;
+    }
+    enfocarPedido.current = nuevo;
+    const params = new URLSearchParams(search);
+    params.set('pedido', String(nuevo));
+    if (preparados) params.set('vista', 'preparados');
+    else params.delete('vista');
+    setSearch(params);
   }
 
   async function regenerar(actual: Publicacion) {
@@ -333,6 +440,53 @@ export default function PublicacionesPage() {
     setSearch(params);
   }
 
+  const acciones = seleccionado && seleccionado.estado !== 'RESERVADO' && (
+    <ShelterFormCard title="Preparación y programación" icon="calendar" heading="h3">
+      <div className="publicaciones__gestion">
+        {['COMPLETADO', 'FALLIDO'].includes(seleccionado.estado) && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={guardando}
+            onClick={() => void regenerar(seleccionado)}
+          >
+            <PetlyIcon name="sparkle" />{' '}
+            {seleccionado.estado === 'FALLIDO' ? 'Reintentar' : 'Regenerar'}
+          </button>
+        )}
+        {seleccionado.estado === 'PENDIENTE' && (
+          <details className="publicaciones__programacion">
+            <summary>
+              <PetlyIcon name="calendar" />
+              {seleccionado.necesario_para ? 'Cambiar programación' : 'Programar entrega'}
+            </summary>
+            <HorarioPublicacion
+              key={seleccionado.id}
+              valor={seleccionado.necesario_para}
+              guardar={async horario => {
+                setPedido(await programarPublicacion(seleccionado.id, horario));
+              }}
+            />
+          </details>
+        )}
+        {['COMPLETADO', 'FALLIDO'].includes(seleccionado.estado) && (
+          <details className="publicaciones__programacion">
+            <summary>
+              <PetlyIcon name="calendar" /> Programar nueva versión
+            </summary>
+            <HorarioPublicacion
+              obligatorio
+              guardar={async horario => {
+                const nuevo = await regenerarPublicacion(seleccionado.id, horario ?? undefined);
+                setSearch({ pedido: String(nuevo.id) });
+              }}
+            />
+          </details>
+        )}
+      </div>
+    </ShelterFormCard>
+  );
+
   return (
     <section className="card publicaciones" aria-labelledby="publicaciones-titulo">
       <header className="publicaciones__cabecera">
@@ -340,7 +494,7 @@ export default function PublicacionesPage() {
           <PetlyIcon name="file" />
         </span>
         <div>
-          <h1 id="publicaciones-titulo">Mis publicaciones</h1>
+          <h1 id="publicaciones-titulo">Preparar Publicaciones</h1>
           <p>Prepara el arte y el texto que vas a compartir.</p>
         </div>
       </header>
@@ -350,21 +504,21 @@ export default function PublicacionesPage() {
           aria-pressed={!marketing && !preparados}
           onClick={() => setSearch({})}
         >
-          Posts por preparar
+          <PetlyIcon name="calendar" /> Posts por preparar
         </button>
         <button
           type="button"
           aria-pressed={preparados}
           onClick={() => setSearch({ vista: 'preparados' })}
         >
-          Posts preparados
+          <PetlyIcon name="check" /> Posts preparados
         </button>
         <button
           type="button"
           aria-pressed={marketing}
           onClick={() => setSearch({ vista: 'marketing' })}
         >
-          Asistente de marketing
+          <PetlyIcon name="sparkle" /> Asistente de marketing
         </button>
       </div>
       {marketing ? (
@@ -374,8 +528,15 @@ export default function PublicacionesPage() {
           <Feedback error={error} />
           <div className="publicaciones__columnas">
             <section className="publicaciones__bandeja" aria-label="Bandeja de publicaciones">
+              <h2 className="publicaciones__titulo-seccion">
+                <PetlyIcon name="clipboard" /> Bandeja de publicaciones
+              </h2>
               {!lista ? (
-                <p role="status">Cargando publicaciones…</p>
+                error ? (
+                  <p>No se pudo cargar la bandeja.</p>
+                ) : (
+                  <p role="status">Cargando publicaciones…</p>
+                )
               ) : lista.results.length === 0 ? (
                 <p>{preparados ? 'Aún no tienes posts preparados.' : 'No hay posts pendientes.'}</p>
               ) : (
@@ -389,6 +550,7 @@ export default function PublicacionesPage() {
                       >
                         <strong>{nombre(item)}</strong>
                         <Etiqueta pedido={item} />
+                        <PetlyIcon name="right" />
                       </button>
                     </li>
                   ))}
@@ -414,9 +576,16 @@ export default function PublicacionesPage() {
                   </button>
                 </div>
               )}
-              <Link to="/albergue/mascotas">Ver mascotas registradas</Link>
+              <Link className="publicaciones__enlace" to="/albergue/mascotas">
+                <PetlyIcon name="paw" /> Ver mascotas registradas
+              </Link>
             </section>
-            <section className="publicaciones__detalle" aria-label="Publicación">
+            <section
+              ref={panelDetalle}
+              tabIndex={-1}
+              className="publicaciones__detalle"
+              aria-label="Publicación"
+            >
               {seleccionado ? (
                 <>
                   <header className="publicaciones__detalle-cabecera">
@@ -435,12 +604,14 @@ export default function PublicacionesPage() {
                     <Etiqueta pedido={seleccionado} />
                   </header>
                   {seleccionado.desactualizada && (
-                    <p role="status">
+                    <p className="publicaciones__aviso" role="status">
+                      <PetlyIcon name="alert" />
                       El afiche necesita actualizarse para reflejar los datos del evento.
                     </p>
                   )}
                   {seleccionado.necesario_para && (
-                    <p>
+                    <p className="publicaciones__hora">
+                      <PetlyIcon name="calendar" />
                       {seleccionado.atrasada ? <strong>Fuera de plazo · </strong> : null}
                       Necesario para{' '}
                       <time dateTime={seleccionado.necesario_para}>
@@ -450,83 +621,61 @@ export default function PublicacionesPage() {
                     </p>
                   )}
                   {seleccionado.generar_desde && seleccionado.estado === 'PENDIENTE' && (
-                    <p>Inicio previsto {fecha.format(new Date(seleccionado.generar_desde))}.</p>
-                  )}
-                  {seleccionado.estado === 'COMPLETADO' ? (
-                    <Resultado key={seleccionado.id} pedido={seleccionado} />
-                  ) : (
-                    <p role="status">
-                      {seleccionado.estado === 'FALLIDO'
-                        ? (errores[seleccionado.error_codigo] ??
-                          'No se pudo preparar la publicación.')
-                        : 'El trabajador seguirá preparando tu publicación aunque cierres este panel.'}
+                    <p className="publicaciones__hora">
+                      Inicio previsto {fecha.format(new Date(seleccionado.generar_desde))}.
                     </p>
                   )}
-                  {['COMPLETADO', 'FALLIDO'].includes(seleccionado.estado) && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={guardando}
-                      onClick={() => void regenerar(seleccionado)}
-                    >
-                      <PetlyIcon name="sparkle" />{' '}
-                      {seleccionado.estado === 'FALLIDO' ? 'Reintentar' : 'Regenerar'}
-                    </button>
-                  )}
                   {seleccionado.intentos > 1 && (
-                    <p>Intentos del trabajador · {seleccionado.intentos}</p>
+                    <p className="publicaciones__hora">
+                      Intentos del trabajador · {seleccionado.intentos}
+                    </p>
                   )}
-                  {seleccionado.estado === 'PENDIENTE' && (
-                    <details className="publicaciones__programacion">
-                      <summary>
-                        {seleccionado.necesario_para ? 'Cambiar programación' : 'Programar entrega'}
-                      </summary>
-                      <HorarioPublicacion
-                        key={seleccionado.id}
-                        valor={seleccionado.necesario_para}
-                        guardar={async horario => {
-                          setPedido(await programarPublicacion(seleccionado.id, horario));
-                        }}
-                      />
-                    </details>
-                  )}
-                  {['COMPLETADO', 'FALLIDO'].includes(seleccionado.estado) && (
-                    <details className="publicaciones__programacion">
-                      <summary>Programar nueva versión</summary>
-                      <HorarioPublicacion
-                        obligatorio
-                        guardar={async horario => {
-                          const nuevo = await regenerarPublicacion(
-                            seleccionado.id,
-                            horario ?? undefined
-                          );
-                          setSearch({ pedido: String(nuevo.id) });
-                        }}
-                      />
-                    </details>
+                  {seleccionado.estado === 'COMPLETADO' ? (
+                    <Resultado key={seleccionado.id} pedido={seleccionado} acciones={acciones} />
+                  ) : (
+                    <>
+                      <p className="publicaciones__estado-encargo" role="status">
+                        <PetlyIcon
+                          name={seleccionado.estado === 'FALLIDO' ? 'alert' : 'calendar'}
+                        />
+                        {seleccionado.estado === 'FALLIDO'
+                          ? (errores[seleccionado.error_codigo] ??
+                            'No se pudo preparar la publicación.')
+                          : 'El trabajador seguirá preparando tu publicación aunque cierres este panel.'}
+                      </p>
+                      {acciones}
+                    </>
                   )}
                 </>
               ) : anterior ? (
                 <>
                   <h2>Afiche de adopción anterior</h2>
-                  <p>Este encargo se creó en el generador de afiches. Puedes retomarlo desde la ficha de la mascota.</p>
+                  <p>
+                    Este encargo se creó en el generador de afiches. Puedes retomarlo desde la ficha
+                    de la mascota.
+                  </p>
                   <Link to={`/albergue/mascotas?afiche=${anterior.mascota}&pedido=${anterior.id}`}>
                     Abrir afiche original
                   </Link>
                 </>
               ) : mascotaProgramada ? (
                 <>
-                  <h2>Programar afiche de mascota</h2>
-                  <HorarioPublicacion
-                    obligatorio
-                    guardar={async horario => {
-                      const nuevo = await crearPublicacion(mascotaProgramada, horario ?? undefined);
-                      setSearch({ pedido: String(nuevo.id) });
-                    }}
-                  />
+                  <ShelterFormCard title="Programar afiche de mascota" icon="calendar" heading="h2">
+                    <HorarioPublicacion
+                      obligatorio
+                      guardar={async horario => {
+                        const nuevo = await crearPublicacion(
+                          mascotaProgramada,
+                          horario ?? undefined
+                        );
+                        setSearch({ pedido: String(nuevo.id) });
+                      }}
+                    />
+                  </ShelterFormCard>
                 </>
               ) : (
-                <p role="status">
+                <p className="publicaciones__estado-encargo" role="status">
+                  <PetlyIcon name="file" />
                   {id && !error
                     ? 'Cargando encargo…'
                     : 'Selecciona un post para ver su estado y su contenido.'}

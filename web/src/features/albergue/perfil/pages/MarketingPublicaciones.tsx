@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import {
 } from '../../../../services/afichesApi';
 import { errorMessage } from '../../../../services/http';
 import type { Page } from '../../../../services/types';
+import ShelterFormCard from '../ShelterFormCard';
 import { campoHorario, horaLima, limaLocal } from './publicacionesHorario';
 
 const categorias = { EDUCATIVA: 'Educativa', MOTIVADORA: 'Motivadora', ADOPCION: 'Adopción' };
@@ -35,6 +36,7 @@ function EditorIdea({
   abrir: (pedido: Publicacion) => void;
 }) {
   const [error, setError] = useState('');
+  const enviando = useRef(false);
   const {
     register,
     handleSubmit,
@@ -49,6 +51,8 @@ function EditorIdea({
     },
   });
   const aprobar = handleSubmit(async values => {
+    if (enviando.current) return;
+    enviando.current = true;
     setError('');
     try {
       abrir(
@@ -56,6 +60,8 @@ function EditorIdea({
       );
     } catch (cause) {
       setError(errorMessage(cause));
+    } finally {
+      enviando.current = false;
     }
   });
 
@@ -83,7 +89,7 @@ function EditorIdea({
           <input {...props} type={nombre === 'necesario_para' ? 'datetime-local' : 'text'} />
         )}
         {mensaje && (
-          <p id={`${id}-error`} role="alert">
+          <p id={`${id}-error`} role="alert" className="publicaciones__error-campo">
             {mensaje}
           </p>
         )}
@@ -93,10 +99,14 @@ function EditorIdea({
   return (
     <form onSubmit={event => void aprobar(event)} className="publicaciones__marketing-form">
       <h2>Revisar idea {categorias[idea.categoria].toLowerCase()}</h2>
-      {campo('titulo', 'Título del post', 75)}
-      {campo('texto_redes', 'Texto para redes sociales', 1000)}
-      {campo('llamada_accion', 'Llamada a la acción', 70)}
-      {campo('necesario_para', 'Necesario para (hora de Lima)')}
+      <ShelterFormCard title="Contenido de la idea" icon="file" heading="h3">
+        {campo('titulo', 'Título del post', 75)}
+        {campo('texto_redes', 'Texto para redes sociales', 1000)}
+        {campo('llamada_accion', 'Llamada a la acción', 70)}
+      </ShelterFormCard>
+      <ShelterFormCard title="Programación" icon="calendar" heading="h3">
+        {campo('necesario_para', 'Necesario para (hora de Lima)')}
+      </ShelterFormCard>
       <Feedback error={error} />
       <button type="submit" disabled={isSubmitting}>
         <PetlyIcon name="check" /> {isSubmitting ? 'Aprobando…' : 'Aprobar y programar'}
@@ -115,6 +125,7 @@ export default function MarketingPublicaciones({
   const [pagina, setPagina] = useState(1);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
+  const enviando = useRef(false);
   const {
     register,
     handleSubmit,
@@ -137,6 +148,8 @@ export default function MarketingPublicaciones({
   }, [pagina, revision]);
 
   const generar = handleSubmit(async ({ categoria, tema }) => {
+    if (enviando.current) return;
+    enviando.current = true;
     setError('');
     try {
       setIdea(await sugerirIdea(categoria, tema));
@@ -144,13 +157,17 @@ export default function MarketingPublicaciones({
       setRevision(numero => numero + 1);
     } catch (cause) {
       setError(errorMessage(cause));
+    } finally {
+      enviando.current = false;
     }
   });
 
   return (
     <div className="publicaciones__columnas publicaciones__marketing">
       <section className="publicaciones__bandeja" aria-labelledby="marketing-titulo">
-        <h2 id="marketing-titulo">Proponer una idea</h2>
+        <h2 id="marketing-titulo" className="publicaciones__titulo-seccion">
+          <PetlyIcon name="sparkle" /> Proponer una idea
+        </h2>
         <form onSubmit={event => void generar(event)} className="publicaciones__marketing-form">
           <label>
             Tipo de publicación
@@ -215,7 +232,10 @@ export default function MarketingPublicaciones({
         {idea ? (
           <EditorIdea key={idea.id} idea={idea} abrir={abrir} />
         ) : (
-          <p>Genera una idea o selecciona un borrador para editarlo y programarlo.</p>
+          <p className="publicaciones__estado-encargo">
+            <PetlyIcon name="file" /> Genera una idea o selecciona un borrador para editarlo y
+            programarlo.
+          </p>
         )}
       </section>
     </div>

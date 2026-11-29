@@ -317,9 +317,11 @@ Cada `EntregaExterna` registra canal, huella del destino, intentos y resultado. 
 
 Para aceptar la integración, prueba dos cuentas con preferencias distintas, registra sus dispositivos y genera transiciones nuevas. Verifica email, push, WhatsApp y el caso sin canales habilitados. Luego habilita email y push para la cuenta de prueba, envía Android a segundo plano, verifica recepción y abre el enlace autenticado. Confirma que la segunda cuenta no reciba el evento ni pueda acceder a él.
 
-## Mis publicaciones
+## Preparar Publicaciones
 
-Desde **Generar afiche con IA** en la ficha de una mascota se abre el encargo en **Mis publicaciones**. El albergue puede volver al encargo, editar y copiar el texto de redes y descargar el PNG final de 1080 × 1350. Al publicar un evento, Petly encola su afiche y enlaza el mismo archivo en la agenda y en el panel. Si cambian sus datos, el afiche se marca como desactualizado y deja de mostrarse públicamente hasta que se genere una versión actual. El asistente de marketing conserva las ideas sugeridas hasta que el albergue aprueba y programa una.
+Desde **Generar afiche con IA** en la ficha de una mascota se abre el encargo en **Preparar Publicaciones**. El albergue puede volver al encargo, editar y copiar el texto de redes y descargar el PNG final de 1080 × 1350. Al publicar un evento, Petly encola su afiche y enlaza el mismo archivo en la agenda y en el panel. Si cambian sus datos, el afiche se marca como desactualizado y deja de mostrarse públicamente hasta que se genere una versión actual. El asistente de marketing conserva las ideas sugeridas hasta que el albergue aprueba y programa una.
+
+Los nuevos afiches de mascota y sus regeneraciones usan la plantilla `adoptame-v1`. Petly conserva la versión y la ficha pública en el encargo, compone el retrato circular con la foto original y reutiliza el fondo decorativo incluido en el repositorio. Gemini elige una presentación y un texto de redes entre opciones verificadas. Si el proveedor falla o devuelve otra opción, Petly usa un texto neutro. Los afiches de eventos y campañas conservan su composición.
 
 Aplica las migraciones de Django con `manage.py migrate`. Configura `GEMINI_API_KEY`, `GEMINI_MODEL` y `AFICHE_WORKER_TOKEN` en Django. El trabajador usa el mismo token y ejecuta Codex desde su propia sesión. Comprueba `codex login status` con la cuenta que ejecutará el proceso. Para el render usa Node 22 o posterior, el Python de Django con Pillow y las fuentes DejaVu Sans regular y negrita. Desde la raíz, ejecuta `node trabajador.js` con el entorno configurado o usa `scripts/servicios-locales.py`, que arranca el trabajador y registra su actividad en `afiches.log`.
 

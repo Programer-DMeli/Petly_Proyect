@@ -240,6 +240,34 @@ class PedidoAfiche(models.Model):
         ]
 
 
+class ImagenGaleria(models.Model):
+    class Categoria(models.TextChoices):
+        ADOPCION = "ADOPCION", "Adopción"
+        EVENTOS = "EVENTOS", "Eventos"
+        MOTIVACION = "MOTIVACION", "Motivación"
+        EDUCACION = "EDUCACION", "Educación"
+
+    albergue = models.ForeignKey(Albergue, on_delete=models.CASCADE, related_name="galeria")
+    pedido = models.OneToOneField(PedidoAfiche, on_delete=models.SET_NULL, null=True, related_name="imagen_galeria")
+    version_id = models.PositiveBigIntegerField()
+    evento = models.ForeignKey("albergues.EventoAdopcion", on_delete=models.SET_NULL, null=True)
+    categoria = models.CharField(max_length=10, choices=Categoria.choices)
+    titulo = models.CharField(max_length=150)
+    mascota_nombre = models.CharField(max_length=100, blank=True)
+    evento_titulo = models.CharField(max_length=150, blank=True)
+    ficha_evento = models.JSONField(default=dict, blank=True)
+    ruta_png = models.CharField(max_length=255)
+    lista_en = models.DateTimeField()
+    guardada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-guardada_en", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["albergue", "version_id"], name="imagen_galeria_version_unica"),
+        ]
+        indexes = [models.Index(fields=["albergue", "-guardada_en", "-id"], name="galeria_albergue_fecha_idx")]
+
+
 class ReglaCompatibilidad(models.Model):
     """Pesos vigentes del motor compartido de compatibilidad (singleton id=1)."""
 
