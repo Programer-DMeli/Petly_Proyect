@@ -44,6 +44,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   const [visibleTranscript, setVisibleTranscript] = useState<HTMLDivElement | null>(null);
   const [pageVisible, setPageVisible] = useState(() => !document.hidden);
   const [draft, setDraft] = useState('');
+  const insertarSalto = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [welcome, setWelcome] = useState('');
   const [reason, setReason] = useState('ACOSO');
@@ -433,15 +434,36 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                 <label htmlFor="chat-directo-draft" className={shelter ? 'shelter-inline-title' : undefined}>
                   {shelter && <PetlyIcon name="message" />}Mensaje
                 </label>
-                <textarea id="chat-directo-draft" maxLength={4000} value={draft}
-                  onChange={e => setDraft(e.target.value)} disabled={!thread.conversacion.puede_enviar} />
+                <textarea id="chat-directo-draft" maxLength={4000} value={draft} enterKeyHint="send"
+                  onChange={event => {
+                    const input = event.nativeEvent as InputEvent;
+                    const esEnterDelTecladoVirtual = !insertarSalto.current && !input.isComposing
+                      && (input.inputType === 'insertLineBreak' || input.inputType === 'insertParagraph');
+                    insertarSalto.current = false;
+                    if (esEnterDelTecladoVirtual) {
+                      if (!busy && thread.conversacion.puede_enviar && (draft.trim() || file)) {
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                      return;
+                    }
+                    setDraft(event.target.value);
+                  }}
+                  onKeyDown={event => {
+                    insertarSalto.current = event.key === 'Enter' && (event.shiftKey || event.nativeEvent.isComposing);
+                    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                    event.preventDefault();
+                    if (!event.repeat && !busy && thread.conversacion.puede_enviar && (draft.trim() || file)) {
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  disabled={!thread.conversacion.puede_enviar} />
                 <label className="chat-directo-compose__attachment">
                   Adjunto (JPG, PNG o PDF; máximo 10 MB)
                   <input type="file" accept="image/jpeg,image/png,application/pdf"
                     onChange={e => setFile(e.target.files?.[0] ?? null)} disabled={!thread.conversacion.puede_enviar} />
                 </label>
                 {file && <p className="chat-directo-compose__filename">{file.name}</p>}
-                <button disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>
+                <button type="submit" disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>
                   {busy ? 'Enviando…' : 'Enviar'}
                 </button>
               </form>
