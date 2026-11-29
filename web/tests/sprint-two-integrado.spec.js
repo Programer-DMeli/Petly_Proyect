@@ -34,13 +34,15 @@ test('Sprint 2 real: favoritos, disponibilidad, fotos privadas, eventos y afiche
   expect(initialized.status()).toBe(200);
   await nav(a,'/adoptante/favoritos');
   await expect(a.getByRole('heading',{name:'Integración S2 0',exact:true})).toBeVisible();
-  await nav(a,'/adoptante/disponibilidad');
+  await nav(a,'/adoptante/mi-perfil');
+  await a.getByRole('list', { name: 'Pasos de la guía' }).getByRole('link', { name: /Disponibilidad/ }).click();
   await expect(a.getByText(/Lunes: 09:00–11:00/)).toBeVisible();
   await a.getByLabel('Día',{exact:true}).selectOption('Miércoles');
   await a.getByLabel('Hora de inicio').fill('14:00');await a.getByLabel('Hora de fin').fill('15:00');
   await a.getByRole('button',{name:'Guardar franja',exact:true}).click();
   await expect(a.getByText('Disponibilidad guardada.',{exact:true})).toBeVisible();
   await expect(a.getByText(/Miércoles: 14:00–15:00/)).toBeVisible();
+  await a.getByRole('button', { name: 'Volver a la guía' }).click();
   await nav(a,'/adoptante/solicitudes');
   // Entrar al seguimiento usando navegación del cliente conserva la sesión en memoria.
   await a.evaluate(id=>{history.pushState({},'',`/adoptante/solicitudes/${id}`);window.dispatchEvent(new PopStateEvent('popstate'));},fixtures.datos.solicitud);

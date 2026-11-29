@@ -193,6 +193,7 @@ export interface PreferenciasNotificacion {
   email: boolean;
   whatsapp: boolean;
   push: boolean;
+  configuradas?: boolean;
 }
 
 export interface AvisoAdoptante {

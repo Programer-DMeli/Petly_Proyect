@@ -19,7 +19,10 @@ export function useDialogFocus(active: boolean, onClose?: () => void) {
     dialog.tabIndex = -1;
     (controls()[0] ?? dialog).focus();
     function key(event: KeyboardEvent) {
-      if (event.key === 'Escape') close.current?.();
+      if (event.key === 'Escape' && close.current) {
+        event.preventDefault();
+        close.current();
+      }
       if (event.key !== 'Tab') return;
       const nodes = controls();
       const first = nodes[0],

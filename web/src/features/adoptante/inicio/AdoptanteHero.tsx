@@ -4,7 +4,7 @@ import './adoptante-hero.css';
 
 const accesos = [
   { titulo: 'Conoce la', detalle: 'adopción responsable', ruta: '#ayuda-adopcion-titulo', icono: 'hogar' },
-  { titulo: 'Encuentra tu', detalle: 'compatibilidad ideal', ruta: '/adoptante/cuestionario', icono: 'corazon' },
+  { titulo: 'Encuentra tu', detalle: 'compatibilidad ideal', ruta: '/adoptante/mi-perfil/cuestionario', icono: 'corazon' },
   { titulo: 'Participa en', detalle: 'próximos eventos', ruta: '/adoptante/eventos', icono: 'calendario' },
 ] as const;
 

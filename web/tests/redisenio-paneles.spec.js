@@ -35,6 +35,8 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
     events = [{ ...events[0], titulo: 'Jornada de adopción', inicio: `${today}T21:00:00Z` }];
   }
   let horarios = [], areas = [], consents = [{ albergueId: 1, estado: 'ACTIVA' }];
+  const guideConfirmations = new Set();
+  let notificationPreferences = { email: true, whatsapp: false, push: false, configuradas: false };
   const unknown = [], writes = [];
   let signedIn = false;
   const rules = [], needs = [], donations = [];
@@ -93,7 +95,14 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
       return send(paged(rows));
     }
     if (path === '/api/acceso/notificaciones/criterios/') return send({ activo: false, especie: '', tamanio: '', temperamento: '', edad_min_meses: null, edad_max_meses: null });
-    if (path === '/api/notificaciones/preferencias') return send({ email: true, whatsapp: false, push: false });
+    if (path === '/api/notificaciones/preferencias') {
+      if (method === 'PUT') notificationPreferences = { ...body(), configuradas: true };
+      return send(notificationPreferences);
+    }
+    if (path === '/api/acceso/guia-adopcion/') {
+      if (method === 'PUT') guideConfirmations.add(body().paso);
+      return send({ confirmados: Array.from(guideConfirmations) });
+    }
     if (path === '/api/configuracion/limite-imagen') return send({ maxImagenMb: 5 });
     if (path === '/api/asistente/cuestionario/guia') return send([]);
     if (path === '/api/asistente/preguntas-frecuentes') return send([]);
@@ -182,10 +191,21 @@ const adminDestinations = [
   ['Configuración global', '/administracion/configuracion-global', 'Configuración global'],
 ];
 const adopterNav = page => page.getByRole('navigation', { name: 'Navegación del adoptante', includeHidden: true });
+const guideCelebration = page => page.getByRole('dialog', { name: '¡Felicidades, completaste este paso!' });
 async function adopterLink(page, name) {
   const toggle = page.getByRole('button', { name: 'Abrir menú de navegación' });
   if (await toggle.isVisible()) await toggle.click();
   await adopterNav(page).getByRole('link', { name, exact: true }).click();
+}
+async function adoptionStep(page, label) {
+  const back = page.getByRole('button', { name: 'Volver a la guía' });
+  if (await back.isVisible()) await back.click();
+  const guide = page.getByRole('list', { name: 'Pasos de la guía' });
+  if (!new URL(page.url()).pathname.startsWith('/adoptante/mi-perfil')) {
+    if (page.viewportSize().width < 1180) await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
+    await adopterNav(page).getByRole('link', { name: 'Mi perfil', exact: true }).click();
+  }
+  await guide.getByRole('link', { name: new RegExp(label) }).click();
 }
 const shelterNav = page => page.getByRole('navigation', { name: 'Navegación del albergue', includeHidden: true });
 async function openShelterMenu(page) {
@@ -231,13 +251,16 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await expect(dogs.getByRole('button', { name: 'Quitar Luna de favoritos', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await adopterLink(page, 'Favoritos');
       await expect(page.getByRole('heading', { name: 'Luna', exact: true })).toBeVisible(); await page.getByRole('button', { name: 'Quitar Luna de favoritos', exact: true }).click(); await expect(page.getByText(/Aún no tienes favoritos/)).toBeVisible();
-      await adopterLink(page, 'Mi cuestionario');
+      await adoptionStep(page, 'Mi cuestionario');
       await page.getByRole('button', { name: 'Revisar mis respuestas' }).click();
       await page.getByRole('textbox', { name: 'Describe tu vivienda' }).fill('Departamento'); await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click(); await expect(page.getByText('Borrador guardado. Puedes continuar después.', { exact: true })).toBeVisible();
-      await adopterLink(page, 'Disponibilidad'); await expect(page.getByRole('heading', { name: 'Disponibilidad semanal', exact: true })).toBeVisible();
+      await adoptionStep(page, 'Disponibilidad'); await expect(page.getByRole('heading', { name: 'Disponibilidad semanal', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Agregar mi primer horario' }).click();
-      await page.getByRole('button', { name: 'Guardar franja', exact: true }).click(); await expect(page.getByText(/Franja del Lunes .* agregada correctamente./)).toBeVisible(); await fits(page);
-      await adopterLink(page, 'Autorizaciones');
+      await page.getByRole('button', { name: 'Guardar franja', exact: true }).click();
+      await expect(guideCelebration(page)).toBeVisible();
+      await guideCelebration(page).getByRole('button', { name: 'Volver al mapa' }).click();
+      await fits(page);
+      await adoptionStep(page, 'Autorizaciones');
       const revoke = page.getByRole('button', { name: 'Quitar acceso a Refugio Esperanza' });
       await revoke.click();
       const allow = page.getByRole('button', { name: 'Volver a dar acceso' });
@@ -255,6 +278,7 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await confirm.click();
       await page.getByRole('button', { name: /^Con acceso/ }).click();
       await expect(revoke).toBeVisible();
+      await page.getByRole('button', { name: 'Volver a la guía' }).click();
       await adopterLink(page, 'Mis solicitudes');
       page.on('dialog', d => d.accept()); await page.getByRole('button', { name: 'Cancelar solicitud', exact: true }).click(); await expect(page.getByText(/Estado: CANCELADA/)).toBeVisible();
     } else if (role === 'ALBERGUE') {
@@ -709,16 +733,266 @@ const adopterDestinations = [
   ['Favoritos', 'favoritos', 'Mis favoritos'],
   ['Eventos', 'eventos', 'Eventos de adopción'],
   ['Necesidades', 'necesidades', 'Necesidades de los albergues'],
-  ['Mi cuestionario', 'cuestionario', 'Cuestionario de estilo de vida'],
-  ['Disponibilidad', 'disponibilidad', 'Disponibilidad semanal'],
-  ['Autorizaciones', 'autorizaciones', 'Mis permisos de albergues'],
-  ['Verificación de identidad', 'verificacion-identidad', 'Verificación de identidad'],
-  ['Notificaciones', 'preferencias-notificacion', 'Preferencias de notificación'],
-  ['Privacidad y datos', 'privacidad', 'Privacidad y datos personales'],
+  ['Mi perfil', 'mi-perfil', 'Guía de adopción'],
 ];
 
 for (const size of [sizes[0], sizes[2]]) {
-  test(`menú del adoptante en ${size.name}: 14 destinos, enlaces directos y pestaña activa`, async ({ page }, testInfo) => {
+  test(`verificación de identidad en ${size.name}: guarda datos del DNI sin fotos`, async ({ page }, testInfo) => {
+    await page.setViewportSize(size);
+    await mockApis(page, 'ADOPTANTE', false, true);
+    let saved = null;
+    let saves = 0;
+    await page.route('**/api/acceso/verificaciones-kyc/', async route => {
+      if (route.request().method() === 'GET') {
+        return route.fulfill({ json: { results: saved ? [saved] : [] } });
+      }
+      saves += 1;
+      const submitted = route.request().postDataJSON();
+      expect(submitted).toEqual({
+        dni: '12345678', nombres: 'Ana', apellidos: 'Pérez',
+        fecha_emision: '2024-03-12', codigo_ubigeo: '010101001',
+      });
+      if (saves === 1) return route.fulfill({ status: 500, json: { detail: 'Error de prueba al guardar.' } });
+      saved = { ...submitted, id: 1, estado: 'PENDIENTE', coincide: null };
+      return route.fulfill({ status: 201, json: saved });
+    });
+    await page.route('**/api/kyc/dni', route => route.fulfill({
+      json: { dni: '12345678', nombres: 'Ana', apellidos: 'Pérez', proveedor: 'API Perú' },
+    }));
+    await page.route('**/api/kyc/verificaciones/1/consultar', route => route.fulfill({
+      json: { estado: 'VERIFICADO', coincide: true, fechaConsulta: '2026-11-28T15:00:00Z', referencia: 'prueba' },
+    }));
+    await login(page, 'ADOPTANTE');
+    await adoptionStep(page, 'Verificación de identidad');
+    const dni = page.getByLabel('Número de DNI');
+    const nombres = page.getByLabel('Nombres como aparecen en el DNI');
+    const apellidos = page.getByLabel('Apellidos como aparecen en el DNI');
+    const fecha = page.getByLabel('Fecha de emisión');
+    const ubigeo = page.getByLabel('Código de ubigeo');
+    const guardar = page.getByRole('button', { name: 'Guardar datos' });
+    await expect(page.locator('input[type=file]')).toHaveCount(0);
+    await expect(page.getByText('Fotos del DNI', { exact: true })).toHaveCount(0);
+    await dni.fill('12345678');
+    await expect(nombres).toHaveValue('Ana');
+    await expect(apellidos).toHaveValue('Pérez');
+    await expect(page.getByText(/Datos completados desde|API Perú contrasta/)).toHaveCount(0);
+    await dni.press('Tab');
+    await expect(nombres).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(apellidos).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(fecha).toBeFocused();
+    await guardar.click();
+    await expect(page.getByText('Ingresa una fecha de emisión válida.', { exact: true })).toBeVisible();
+    await expect(fecha).toBeFocused();
+    expect(saves).toBe(0);
+    await fecha.fill('2024-03-12');
+    await ubigeo.fill('010101001');
+    await fits(page);
+    await page.locator('.identity-verification').screenshot({ path: testInfo.outputPath('verificacion-identidad.png') });
+    await guardar.click();
+    await expect(page.getByText('Error de prueba al guardar.')).toBeVisible();
+    await expect(guideCelebration(page)).toHaveCount(0);
+    await expect(ubigeo).toHaveValue('010101001');
+    await guardar.click();
+    const celebration = guideCelebration(page);
+    await expect(celebration).toContainText('Guardaste tus datos del DNI.');
+    await expect(celebration.getByText('Autorizaciones', { exact: true })).toBeVisible();
+    await celebration.getByRole('link', { name: 'Ir al siguiente paso' }).click();
+    await expect(page.getByRole('dialog', { name: 'Autorizaciones' })).toBeVisible();
+    await adoptionStep(page, 'Verificación de identidad');
+    await page.reload();
+    await expect(fecha).toHaveValue('2024-03-12');
+    await expect(ubigeo).toHaveValue('010101001');
+    await expect(page.getByRole('dialog', { name: 'Verificación de identidad' })
+      .getByText('Datos guardados', { exact: true })).toBeVisible();
+    await expect(celebration).toHaveCount(0);
+    await page.getByRole('button', { name: 'Actualizar datos' }).click();
+    await expect(celebration).toContainText('Guardaste tus datos del DNI.');
+    await page.keyboard.press('Escape');
+    const comprobar = page.getByRole('button', { name: 'Comprobar nombres y DNI' });
+    await ubigeo.fill('010101');
+    await expect(comprobar).toBeDisabled();
+    await ubigeo.fill('010101001');
+    await comprobar.click();
+    await expect(page.getByText('Datos contrastados', { exact: true })).toBeVisible();
+    await expect(celebration).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Verificación de identidad' })
+      .getByText('Completado', { exact: true })).toBeVisible();
+  });
+}
+
+for (const size of [sizes[0], sizes[2]]) {
+  test(`guía de adopción en ${size.name}: mapa, progreso y salto`, async ({ page }, testInfo) => {
+    await page.setViewportSize(size);
+    await mockApis(page, 'ADOPTANTE', false, true);
+    let retry = false;
+    await page.route('**/api/acceso/guia-adopcion/', route => {
+      if (route.request().method() !== 'PUT' || retry) return route.fallback();
+      retry = true;
+      return route.fulfill({ status: 503, json: { detail: 'Error al guardar el paso.' } });
+    });
+    await login(page, 'ADOPTANTE');
+    if (size.width < 1180) await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
+    await adopterNav(page).getByRole('link', { name: 'Mi perfil', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Guía de adopción' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Pasos de la guía' }).getByRole('link')).toHaveCount(6);
+    await expect(page.getByText('1 de 6 pasos completados')).toBeVisible();
+    await expect(page.locator(size.width <= 760 ? '.adoption-guide__preview' : '.adoption-guide__map'))
+      .toHaveCSS('background-image', /sendero\.webp/);
+    await fits(page);
+    await page.screenshot({ path: testInfo.outputPath('guia-de-adopcion.png'), fullPage: true });
+
+    await adoptionStep(page, 'Autorizaciones');
+    const permissions = page.getByRole('dialog', { name: 'Autorizaciones' });
+    const confirm = permissions.getByRole('button', { name: 'Confirmar mis permisos' });
+    await expect(permissions.getByRole('button', { name: 'Volver a la guía' })).toBeFocused();
+    await confirm.click();
+    await expect(permissions.getByText('Error al guardar el paso.')).toBeVisible();
+    await expect(permissions.getByText('Pendiente', { exact: true })).toBeVisible();
+    await expect(guideCelebration(page)).toHaveCount(0);
+    await page.evaluate(() => {
+      document.body.dataset.guideJumps = '0';
+      document.addEventListener('animationstart', event => {
+        if (event.animationName === 'petly-guide-hop' && event.target.closest('.adoption-guide__celebration')) {
+          document.body.dataset.guideJumps = String(Number(document.body.dataset.guideJumps) + 1);
+        }
+      });
+    });
+    await confirm.click();
+    const completion = guideCelebration(page);
+    await expect(completion.getByRole('heading')).toBeFocused();
+    await expect(completion).toContainText('Terminaste el paso «Autorizaciones».');
+    await expect(completion.getByText('Disponibilidad', { exact: true })).toBeVisible();
+    await expect(page.locator('body')).toHaveAttribute('data-guide-jumps', '1');
+    await completion.screenshot({ path: testInfo.outputPath('celebracion.png'), animations: 'disabled' });
+    await completion.getByRole('link', { name: 'Ir al siguiente paso' }).click();
+    const availability = page.getByRole('dialog', { name: 'Disponibilidad' });
+    await expect(availability.getByRole('heading', { name: 'Disponibilidad semanal' })).toBeVisible();
+    await availability.getByRole('button', { name: 'Volver a la guía' }).click();
+    await expect(page.getByRole('link', { name: /Disponibilidad Pendiente/ })).toBeFocused();
+    await expect(page.getByText('2 de 6 pasos completados')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('2 de 6 pasos completados')).toBeVisible();
+    await expect(page.locator('.is-jumping')).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await adoptionStep(page, 'Notificaciones');
+    const notifications = page.getByRole('dialog', { name: 'Notificaciones' });
+    await notifications.getByLabel('Correo electrónico').uncheck();
+    await notifications.getByRole('button', { name: 'Guardar preferencias' }).click();
+    await expect(completion).toContainText('Terminaste el paso «Notificaciones».');
+    await expect(completion.getByText('Privacidad y datos', { exact: true })).toBeVisible();
+    await expect(page.locator('.is-jumping').first()).toHaveCSS('animation-name', 'none');
+    await completion.getByRole('button', { name: 'Volver al mapa' }).click();
+    await page.reload();
+    await expect(page.getByText('3 de 6 pasos completados')).toBeVisible();
+
+    await adoptionStep(page, 'Privacidad y datos');
+    const privacy = page.getByRole('dialog', { name: 'Privacidad y datos' });
+    await privacy.getByRole('button', { name: 'Confirmar que revisé mis opciones' }).click();
+    await expect(completion).toContainText('Terminaste el paso «Privacidad y datos».');
+    await completion.getByRole('button', { name: 'Volver al mapa' }).click();
+    await expect(page.getByText('4 de 6 pasos completados')).toBeVisible();
+
+    await page.goto('/adoptante/verificacion-identidad');
+    await expect(page).toHaveURL('/adoptante/mi-perfil/verificacion-identidad');
+    await expect(page.getByRole('dialog', { name: 'Verificación de identidad' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('panel-de-identidad.png'), fullPage: true });
+  });
+}
+
+for (const size of [sizes[0], sizes[2]]) {
+  test(`privacidad en ${size.name}: solo ofrece descargar PDF`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockApis(page, 'ADOPTANTE', false, true);
+    let intentos = 0;
+    await page.route('**/api/privacidad/exportacion/pdf', route => {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().headers().authorization).toBe('Bearer token-ui-test');
+      expect(route.request().postDataJSON().operacionId).toMatch(/^[0-9a-f-]{36}$/);
+      if (++intentos === 1) return route.fulfill({ status: 502, json: { message: 'No se pudo preparar el archivo.' } });
+      return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' });
+    });
+    await login(page, 'ADOPTANTE');
+    await adoptionStep(page, 'Privacidad y datos');
+    await fits(page);
+    const exportacion = page.getByRole('region', { name: 'Descargar mis datos' });
+    await expect(exportacion.getByRole('button')).toHaveText(['Descargar PDF']);
+    await expect(exportacion.getByText(/JSON/i)).toHaveCount(0);
+    const pdfButton = page.getByRole('button', { name: 'Descargar PDF' });
+    await pdfButton.press('Enter');
+    await expect(page.getByText('No se pudo preparar el archivo.')).toBeVisible();
+    const [pdf] = await Promise.all([page.waitForEvent('download'), pdfButton.click()]);
+    expect(pdf.suggestedFilename()).toMatch(/^petly-datos-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(await pdf.failure()).toBeNull();
+  });
+}
+
+test('guía de adopción: sigue el orden del mapa con pasos ya completados', async ({ page }) => {
+  await mockApis(page, 'ADOPTANTE', false, true);
+  let autorizacionesConfirmadas = true;
+  await page.route('**/api/acceso/guia-adopcion/', route => {
+    if (route.request().method() === 'PUT') autorizacionesConfirmadas = true;
+    return route.fulfill({ json: { confirmados: autorizacionesConfirmadas ? ['autorizaciones'] : [] } });
+  });
+  const identity = {
+    id: 1, dni: '12345678', nombres: 'Ana', apellidos: 'Pérez', estado: 'PENDIENTE',
+    fecha_emision: '2024-03-12', codigo_ubigeo: '010101',
+  };
+  await page.route('**/api/acceso/verificaciones-kyc/', route => route.request().method() === 'POST'
+    ? route.fulfill({ status: 201, json: identity })
+    : route.fulfill({ json: { results: [identity] } }));
+  await page.route('**/api/perfil/disponibilidad', route => route.fulfill({
+    json: [{ id: 1, diaSemana: 'Lunes', horaInicio: '09:00', horaFin: '10:00', descripcion: '' }],
+  }));
+
+  await login(page, 'ADOPTANTE');
+  await adoptionStep(page, 'Verificación de identidad');
+  await page.getByRole('button', { name: 'Actualizar datos' }).click();
+  const celebration = guideCelebration(page);
+  await expect(celebration.getByText('Autorizaciones', { exact: true })).toBeVisible();
+  await celebration.getByRole('link', { name: 'Ir al siguiente paso' }).click();
+  await page.getByRole('dialog', { name: 'Autorizaciones' })
+    .getByRole('link', { name: 'Continuar a Disponibilidad' }).click();
+  await page.getByRole('dialog', { name: 'Disponibilidad' })
+    .getByRole('link', { name: 'Continuar a Notificaciones' }).click();
+  await expect(page.getByRole('dialog', { name: 'Notificaciones' })).toBeVisible();
+
+  autorizacionesConfirmadas = false;
+  await page.goto('/adoptante/mi-perfil/autorizaciones');
+  await page.getByRole('button', { name: 'Confirmar mis permisos' }).click();
+  await expect(celebration.getByText('Disponibilidad', { exact: true })).toBeVisible();
+  await celebration.getByRole('link', { name: 'Ir al siguiente paso' }).click();
+  await expect(page.getByRole('dialog', { name: 'Disponibilidad' })).toBeVisible();
+});
+
+test('guía de adopción completa: la última estación invita a explorar mascotas', async ({ page }) => {
+  await mockApis(page, 'ADOPTANTE', false, true);
+  await page.route('**/api/acceso/verificaciones-kyc/', route => route.fulfill({
+    json: { results: [{ estado: 'VERIFICADO' }] },
+  }));
+  await page.route('**/api/perfil/disponibilidad', route => route.fulfill({ json: [{ diaSemana: 'Lunes' }] }));
+  await page.route('**/api/notificaciones/preferencias', route => route.fulfill({
+    json: { email: false, whatsapp: false, push: false, configuradas: true },
+  }));
+  await page.route('**/api/acceso/guia-adopcion/', route => {
+    const confirmados = ['autorizaciones'];
+    if (route.request().method() === 'PUT') confirmados.push('privacidad');
+    return route.fulfill({ json: { confirmados } });
+  });
+  await login(page, 'ADOPTANTE');
+  await adoptionStep(page, 'Privacidad y datos');
+  await expect(page.getByText('5 de 6 pasos completados', { exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Confirmar que revisé mis opciones' }).click();
+  const completion = page.getByRole('dialog', { name: '¡Completaste la guía!' });
+  await expect(completion).toContainText('6 de 6 pasos');
+  await expect(completion.getByRole('link', { name: 'Ir al siguiente paso' })).toHaveCount(0);
+  await completion.getByRole('link', { name: 'Explorar mascotas' }).click();
+  await expect(page).toHaveURL('/adoptante/catalogo');
+});
+
+for (const size of [sizes[0], sizes[2]]) {
+  test(`menú del adoptante en ${size.name}: Mi perfil unificado y pestaña activa`, async ({ page }, testInfo) => {
     await page.setViewportSize(size);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const { unknown } = await mockApis(page, 'ADOPTANTE', false, true);
@@ -762,7 +1036,7 @@ for (const size of [sizes[0], sizes[2]]) {
     await openMenu();
     await expect(nav.locator('a > span:first-of-type')).toHaveText(adopterDestinations.map(([label]) => label));
     await expect(nav.getByRole('group', { name: 'Mi adopción' }).getByRole('link')).toHaveCount(7);
-    await expect(nav.getByRole('group', { name: 'Mi perfil' }).getByRole('link')).toHaveCount(6);
+    await expect(nav.getByRole('group', { name: 'Mi perfil' }).getByRole('link')).toHaveCount(1);
     const menuSurface = mobile ? nav : header;
     await expect(menuSurface).toHaveCSS('background-color', 'rgb(15, 81, 50)');
     await expect(active).toHaveCSS('background-color', 'rgb(223, 240, 229)');

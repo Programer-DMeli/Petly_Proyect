@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -66,12 +67,40 @@ public class PrivacidadService {
     }
 
     public Map<String, Object> exportar(long usuarioId, UUID operacionId) {
+        return exportarComo(usuarioId, operacionId, usuario -> {
+            Map<String, Object> datosDjango = llamarDjango(
+                    RUTA_EXPORTACION, Map.of("usuario_spring_id", usuarioId), Map.class);
+            Map<String, Object> exportacion = new LinkedHashMap<>();
+            exportacion.put("formato", "petly-portabilidad-v1");
+            exportacion.put("operacion_id", operacionId);
+            exportacion.put("generado_en", LocalDateTime.now());
+            exportacion.put("spring_boot", exportarDatosSpring(usuario));
+            exportacion.put("django", datosDjango);
+            if (datosDjango == null) throw new RestClientException("Exportación vacía.");
+            return exportacion;
+        });
+    }
+
+    public byte[] exportarPdf(long usuarioId, UUID operacionId) {
+        return exportarComo(usuarioId, operacionId, usuario -> {
+            byte[] pdf = llamarDjango(RUTA_EXPORTACION + "pdf/", Map.of(
+                    "usuario_spring_id", usuarioId,
+                    "operacion_id", operacionId,
+                    "spring_boot", exportarDatosSpring(usuario)), byte[].class);
+            if (pdf == null || pdf.length < 5 || pdf[0] != '%' || pdf[1] != 'P'
+                    || pdf[2] != 'D' || pdf[3] != 'F' || pdf[4] != '-') {
+                throw new RestClientException("Exportación PDF inválida.");
+            }
+            return pdf;
+        });
+    }
+
+    private <T> T exportarComo(long usuarioId, UUID operacionId, Function<Usuario, T> elaborar) {
         Usuario usuario = adoptanteActivo(usuarioId);
         SolicitudPrivacidad operacion = obtenerOCrear(operacionId, usuarioId, SolicitudPrivacidad.Tipo.EXPORTACION);
-        Map<String, Object> datosDjango;
+        T exportacion;
         try {
-            Map<String, Object> solicitud = Map.of("usuario_spring_id", usuarioId);
-            datosDjango = llamarDjango(RUTA_EXPORTACION, solicitud, Map.class);
+            exportacion = elaborar.apply(usuario);
         } catch (HttpStatusCodeException ex) {
             operacion.marcarError("Django respondió HTTP " + ex.getStatusCode().value() + " al exportar.");
             operaciones.save(operacion);
@@ -85,16 +114,8 @@ public class PrivacidadService {
             operaciones.save(operacion);
             throw new ApiException(502, "Django devolvió una respuesta inválida para la exportación.");
         }
-        if (datosDjango == null) throw new ApiException(502, "Django devolvió una exportación vacía.");
-
         operacion.completar();
         operaciones.save(operacion);
-        Map<String, Object> exportacion = new LinkedHashMap<>();
-        exportacion.put("formato", "petly-portabilidad-v1");
-        exportacion.put("operacion_id", operacionId);
-        exportacion.put("generado_en", LocalDateTime.now());
-        exportacion.put("spring_boot", exportarDatosSpring(usuario));
-        exportacion.put("django", datosDjango);
         return exportacion;
     }
 

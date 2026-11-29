@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
@@ -29,10 +30,12 @@ from apps.contratos.models import (
 from apps.mensajeria.models import AdjuntoMensaje, Mensaje, ReporteConversacion
 from apps.mensajeria.models import ParticipanteConversacion
 from .kyc_storage import PrivateKycStorage
+from .privacidad_pdf import generar_pdf_privacidad
 from .models import (
     AdoptanteProfile,
     Autorizacion,
     CanalAvisos,
+    ConfirmacionGuiaAdopcion,
     CriteriosAviso,
     DispositivoPush,
     EventoAuditoria,
@@ -47,6 +50,11 @@ from .models import (
 
 class SolicitudPrivacidadSerializer(serializers.Serializer):
     usuario_spring_id = serializers.IntegerField(min_value=1)
+
+
+class ExportacionPdfSerializer(SolicitudPrivacidadSerializer):
+    operacion_id = serializers.UUIDField()
+    spring_boot = serializers.DictField()
 
 
 class BajaPrivacidadSerializer(SolicitudPrivacidadSerializer):
@@ -89,19 +97,20 @@ def _registro(instance, campos):
     return {campo: _iso(getattr(instance, campo)) for campo in campos}
 
 
-def _archivo_exportado(field_file, categoria):
+def _archivo_exportado(field_file, categoria, incluir_contenido):
     if not field_file or not field_file.name:
         return None
-    with field_file.storage.open(field_file.name, "rb") as contenido:
-        datos = base64.b64encode(contenido.read()).decode("ascii")
-    return {
+    archivo = {
         "categoria": categoria,
         "nombre": field_file.name.rsplit("/", 1)[-1],
-        "contenido_base64": datos,
     }
+    if incluir_contenido:
+        with field_file.storage.open(field_file.name, "rb") as contenido:
+            archivo["contenido_base64"] = base64.b64encode(contenido.read()).decode("ascii")
+    return archivo
 
 
-def _exportar_datos(usuario):
+def _exportar_datos(usuario, incluir_archivos=True):
     """Construye una lista explícita de datos; nunca serializa credenciales Django."""
     perfil = AdoptanteProfile.objects.filter(user=usuario).first()
     kyc = VerificacionKyc.objects.filter(adoptante=usuario).first()
@@ -149,13 +158,13 @@ def _exportar_datos(usuario):
             "generado_en", "enviado_en", "firmado_en", "expira_en",
         )) if contrato else None
         if contrato and contrato.documento_firmado:
-            archivo = _archivo_exportado(contrato.documento_firmado, "contrato_firmado")
+            archivo = _archivo_exportado(contrato.documento_firmado, "contrato_firmado", incluir_archivos)
             if archivo:
                 archivos.append(archivo)
                 item["contrato"]["documento_firmado"] = archivo["nombre"]
         item["fotos_hogar"] = []
         for foto in FotoHogar.objects.filter(solicitud=solicitud):
-            archivo = _archivo_exportado(foto.archivo, "foto_hogar")
+            archivo = _archivo_exportado(foto.archivo, "foto_hogar", incluir_archivos)
             if archivo:
                 archivos.append(archivo)
                 item["fotos_hogar"].append({"sha256": foto.sha256, "tipo": foto.tipo, "archivo": archivo["nombre"]})
@@ -167,7 +176,7 @@ def _exportar_datos(usuario):
         item["seguimiento_id"] = reporte.seguimiento_id
         item["fotos"] = []
         for foto in reporte.fotos.all():
-            archivo = _archivo_exportado(foto.archivo, "foto_reporte_bienestar")
+            archivo = _archivo_exportado(foto.archivo, "foto_reporte_bienestar", incluir_archivos)
             if archivo:
                 archivos.append(archivo)
                 item["fotos"].append({"mime_type": foto.mime_type, "tamaño_bytes": foto.tamaño_bytes, "archivo": archivo["nombre"]})
@@ -178,7 +187,7 @@ def _exportar_datos(usuario):
         item = _registro(caso, ("historia", "estado", "destacado", "motivo_revision", "publicado_en", "creado_en"))
         item["fotos"] = []
         for foto in caso.fotos.all():
-            archivo = _archivo_exportado(foto.archivo, "foto_caso_exito")
+            archivo = _archivo_exportado(foto.archivo, "foto_caso_exito", incluir_archivos)
             if archivo:
                 archivos.append(archivo)
                 item["fotos"].append({"mime_type": foto.mime_type, "tamaño_bytes": foto.tamaño_bytes, "archivo": archivo["nombre"]})
@@ -192,7 +201,7 @@ def _exportar_datos(usuario):
             mensaje_data["remitente"] = "adoptante" if mensaje.remitente_id == usuario.pk else "albergue"
             mensaje_data["adjuntos"] = []
             for adjunto in mensaje.adjuntos.all():
-                archivo = _archivo_exportado(adjunto.archivo, "adjunto_mensaje")
+                archivo = _archivo_exportado(adjunto.archivo, "adjunto_mensaje", incluir_archivos)
                 if archivo:
                     archivos.append(archivo)
                     mensaje_data["adjuntos"].append({
@@ -222,8 +231,13 @@ def _exportar_datos(usuario):
             "cuestionario_completado", "fecha_cuestionario",
         )) if perfil else None,
         "verificacion_identidad": _registro(kyc, (
-            "dni", "nombres", "apellidos", "estado", "coincide", "proveedor", "fecha_consulta", "creado_en",
+            "dni", "nombres", "apellidos", "fecha_emision", "codigo_ubigeo",
+            "estado", "coincide", "proveedor", "fecha_consulta", "creado_en",
         )) if kyc else None,
+        "guia_adopcion": [
+            _registro(paso, ("paso", "confirmada_en"))
+            for paso in ConfirmacionGuiaAdopcion.objects.filter(adoptante=usuario).order_by("confirmada_en")
+        ],
         "autorizaciones": [
             {**_registro(a, ("estado", "campos_permitidos", "fecha_autorizacion", "fecha_revocacion", "fecha_expiracion")),
              "albergue": a.albergue.nombre}
@@ -416,6 +430,7 @@ def _procesar_baja(usuario, operacion_id):
             SolicitudEvento.objects.filter(destinatario=usuario).delete()
 
             VerificacionKyc.objects.filter(adoptante=usuario).delete()
+            ConfirmacionGuiaAdopcion.objects.filter(adoptante=usuario).delete()
             AdoptanteProfile.objects.filter(user=usuario).delete()
             Autorizacion.objects.filter(adoptante=usuario).delete()
             CriteriosAviso.objects.filter(adoptante=usuario).delete()
@@ -458,17 +473,33 @@ class ExportarDatosAdoptanteInternoView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
-    def post(self, request):
+    def post(self, request, formato="json"):
         no_autorizado = _autorizar_servicio(request)
         if no_autorizado:
             return no_autorizado
-        serializer = SolicitudPrivacidadSerializer(data=request.data)
+        en_pdf = formato == "pdf"
+        serializer_class = ExportacionPdfSerializer if en_pdf else SolicitudPrivacidadSerializer
+        serializer = serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         User = get_user_model()
-        usuario = User.objects.filter(usuario_spring_id=serializer.validated_data["usuario_spring_id"]).first()
+        usuario = User.objects.filter(
+            usuario_spring_id=serializer.validated_data["usuario_spring_id"], is_active=True,
+        ).first()
         if not usuario or usuario.rol != User.Rol.ADOPTANTE:
             return Response({"detail": "No se encontró una cuenta adoptante activa."}, status=status.HTTP_404_NOT_FOUND)
-        return Response(_exportar_datos(usuario), status=status.HTTP_200_OK)
+        datos = _exportar_datos(usuario, incluir_archivos=not en_pdf)
+        if en_pdf:
+            archivo = generar_pdf_privacidad({
+                "operacion_id": serializer.validated_data["operacion_id"],
+                "generado_en": timezone.localtime(),
+                "spring_boot": serializer.validated_data["spring_boot"],
+                "django": datos,
+            })
+            response = FileResponse(archivo, as_attachment=True, filename="petly-mis-datos.pdf")
+        else:
+            response = Response(datos, status=status.HTTP_200_OK)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class BajaDatosAdoptanteInternoView(APIView):

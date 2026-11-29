@@ -40,7 +40,7 @@ test('React muestra la misma foto y porcentajes que el recorrido Android real', 
 
   // Changes go through the real profile form; no mocked routes or API responses.
   for (const [home, hours, score] of [['Casa', '3', fixture.antes], ['Departamento', '10', fixture.despues]]) {
-    await navigate('/adoptante/cuestionario');
+    await navigate('/adoptante/mi-perfil/cuestionario');
     await page.getByLabel('Vivienda', { exact: true }).fill(home);
     await page.getByLabel('Horas fuera de casa por día', { exact: true }).fill(hours);
     await page.getByRole('button', { name: 'Finalizar cuestionario', exact: true }).click();

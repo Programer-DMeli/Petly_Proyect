@@ -101,7 +101,7 @@ export default function FichaCompletaMascota({
             <Link className="button secondary" to={`/adoptante/mensajes?albergue=${mascota.albergueId}`}>
               Escribir al albergue
             </Link>
-            <Link className="button secondary" to="/adoptante/autorizaciones">
+            <Link className="button secondary" to="/adoptante/mi-perfil/autorizaciones">
               Administrar autorizaciones de mi perfil
             </Link>
           </div>

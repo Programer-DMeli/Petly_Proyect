@@ -52,10 +52,15 @@ test('Simulada: desglose, reintento IA sin cambiar puntaje y recálculo tras gua
  await nav(page,'/adoptante/cuestionario');
  await page.getByRole('button',{name:'Revisar mis respuestas',exact:true}).click();
  await page.getByRole('textbox',{name:'Describe tu vivienda',exact:true}).fill('Departamento');
+ await page.getByRole('button',{name:'Guardar borrador',exact:true}).click();
+ await expect(page.getByText('Borrador guardado. Puedes continuar después.', { exact: true })).toBeVisible();
  for (let step = 1; step < 5; step++) {
   await page.getByRole('button',{name:'Siguiente',exact:true}).click();
  }
  await page.getByRole('button',{name:'Finalizar cuestionario',exact:true}).click();
+ const celebration = page.getByRole('dialog', { name: '¡Felicidades, completaste este paso!' });
+ await expect(celebration).toContainText('Terminaste el paso «Mi cuestionario».');
+ await page.keyboard.press('Escape');
  await expect(page.getByRole('heading',{name:'¡Cuestionario completado!',exact:true})).toBeVisible();
  await nav(page,'/adoptante/catalogo?especie=Perro&vista=todos');
  await expect(page.getByText('88% compatible',{exact:true})).toBeVisible();

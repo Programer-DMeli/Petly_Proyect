@@ -17,6 +17,7 @@ from .views import (
     UserRegistrationView,
 )
 from .kyc_views import VerificacionKycViewSet
+from .guia_adopcion import GuiaAdopcionView
 from .dispositivos import GestionarPushView, VincularPushView
 from .eventos_avisos import eventos_avisos
 from .analitica import AnaliticaAdopcionesView
@@ -41,6 +42,7 @@ router.register("verificaciones-kyc", VerificacionKycViewSet, basename="verifica
 from .fotos_hogar import FotosHogarView, FotoHogarView
 
 urlpatterns = [
+    path("guia-adopcion/", GuiaAdopcionView.as_view(), name="guia_adopcion"),
     path("notificaciones/eventos/", eventos_avisos, name="eventos_avisos"),
     path("analitica/adopciones/", AnaliticaAdopcionesView.as_view(), name="analitica_adopciones"),
     path("analitica/adopciones/exportar/", ExportarAnaliticaAdopcionesView.as_view(), name="analitica_adopciones_exportar"),
@@ -52,6 +54,7 @@ urlpatterns = [
     path("interno/roles/", SincronizarRolInternoView.as_view(), name="sincronizar_rol_interno"),
     path("interno/auditoria/eventos/", FeedEventosAuditoriaInternoView.as_view(), name="feed_eventos_auditoria_interno"),
     path("interno/privacidad/exportacion/", ExportarDatosAdoptanteInternoView.as_view(), name="exportacion_privacidad_interna"),
+    path("interno/privacidad/exportacion/pdf/", ExportarDatosAdoptanteInternoView.as_view(), {"formato": "pdf"}),
     path("interno/privacidad/baja/", BajaDatosAdoptanteInternoView.as_view(), name="baja_privacidad_interna"),
     path("solicitudes/<int:pk>/fotos-hogar/", FotosHogarView.as_view()),
     path("solicitudes/<int:pk>/fotos-hogar/<int:foto_id>/", FotoHogarView.as_view()),

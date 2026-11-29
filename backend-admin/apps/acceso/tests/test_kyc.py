@@ -1,8 +1,10 @@
 import base64
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.acceso.models import VerificacionKyc
@@ -23,6 +25,48 @@ class VerificacionKycProteccionTest(TestCase):
             "lV8AAAAASUVORK5CYII="
         )
         return SimpleUploadedFile(nombre, png, content_type="image/png")
+
+    def test_adoptante_guarda_y_actualiza_datos_del_dni_sin_fotos(self):
+        url = "/api/acceso/verificaciones-kyc/"
+        datos = {
+            "dni": "12345678", "nombres": "Ana", "apellidos": "Perez",
+            "fecha_emision": "2024-03-12", "codigo_ubigeo": "010101",
+        }
+        response = self.client.post(url, datos, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertFalse(response.data["tiene_anverso"])
+        self.assertFalse(response.data["tiene_reverso"])
+        record_id = response.data["id"]
+
+        datos["codigo_ubigeo"] = "010101001"
+        response = self.client.post(url, datos, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["id"], record_id)
+        response = self.client.get(f"{url}{record_id}/")
+        self.assertEqual(response.data["fecha_emision"], "2024-03-12")
+        self.assertEqual(response.data["codigo_ubigeo"], "010101001")
+        self.assertEqual(self.client.get(f"{url}{record_id}/documentos/anverso/").status_code, 404)
+
+        albergue = get_user_model().objects.create_user(username="kyc-albergue", rol="ALBERGUE")
+        self.client.force_authenticate(user=albergue)
+        self.assertEqual(self.client.get(f"{url}{record_id}/").status_code, 404)
+        self.assertEqual(self.client.post(url, datos, format="json").status_code, 403)
+
+    def test_rechaza_datos_incompletos_o_invalidos_del_dni(self):
+        url = "/api/acceso/verificaciones-kyc/"
+        datos = {"dni": "12345678", "nombres": "Ana", "apellidos": "Perez"}
+        response = self.client.post(url, datos, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.data), {"fecha_emision", "codigo_ubigeo"})
+
+        datos.update(
+            fecha_emision=(timezone.localdate() + timedelta(days=1)).isoformat(),
+            codigo_ubigeo="01010A",
+        )
+        response = self.client.post(url, datos, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.data), {"fecha_emision", "codigo_ubigeo"})
+        self.assertFalse(VerificacionKyc.objects.filter(adoptante=self.adoptante).exists())
 
     def test_no_se_pueden_reemplazar_documentos_tras_aprobacion_manual(self):
         record = VerificacionKyc.objects.create(

@@ -4,6 +4,7 @@ import Feedback from '../../../../components/Feedback';
 import { spring, json, errorMessage } from '../../../../services/http';
 import { invalidateCatalogResults } from '../../catalogo/catalogCache';
 import type { Profile } from '../../../../services/types';
+import { useGuide } from '../guia/guiaAdopcion';
 
 type QuestionnaireGuide = { campo: string; pregunta: string; orientacion: string; orden: number };
 const GUIDE_FIELDS = ['vivienda', 'horas_fuera', 'presupuesto', 'ninos', 'otras_mascotas'] as const;
@@ -60,6 +61,7 @@ const FALLBACK_GUIDES: Record<GuideField, Pick<QuestionnaireGuide, 'pregunta' | 
 };
 
 export default function CuestionarioPage() {
+  const { updateStep } = useGuide();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -114,6 +116,7 @@ export default function CuestionarioPage() {
         body: json({ ...profile, finalizado }),
       });
       setProfile(updated);
+      updateStep('cuestionario', updated.finalizado ? 'complete' : 'pending');
       setDirty(false);
       if (finalizado) setEditingFinalized(false);
       invalidateCatalogResults();

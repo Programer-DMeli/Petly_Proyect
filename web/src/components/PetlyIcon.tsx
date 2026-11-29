@@ -23,6 +23,8 @@ const paths = {
   left: 'm15 18-6-6 6-6',
   right: 'm9 6 6 6-6 6',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0',
+  identity: 'M3 5h18v14H3zM11 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-5 6a3 3 0 0 1 6 0m3-6h3m-3 4h3',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 5v2',
 } as const;
 
 export type PetlyIconName = keyof typeof paths;

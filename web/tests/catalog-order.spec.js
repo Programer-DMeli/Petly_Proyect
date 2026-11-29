@@ -277,7 +277,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await conversacion.scrollIntoViewIfNeeded();
     await expect.poll(() => ficha.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
     await expect(acciones.getByRole('link', { name: 'Administrar autorizaciones de mi perfil' }))
-      .toHaveAttribute('href', '/adoptante/autorizaciones');
+      .toHaveAttribute('href', '/adoptante/mi-perfil/autorizaciones');
     await elegir.click();
     await expect(acciones.getByRole('link')).toHaveCount(0);
     await expect(hero.getByRole('link', { name: 'Ver ficha completa' })).toHaveCount(0);

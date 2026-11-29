@@ -1,8 +1,10 @@
+from io import BytesIO
 from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from pypdf import PdfReader
 from rest_framework.test import APIClient
 
 
@@ -16,6 +18,28 @@ class PrivacidadInternaTest(TestCase):
             rol="ADOPTANTE",
         )
         self.credencial = {"HTTP_X_INTERNAL_SECRET": settings.INTERNAL_API_SECRET}
+
+    def test_pdf_combina_las_fuentes_y_se_entrega_como_descarga_privada(self):
+        ruta = "/api/acceso/interno/privacidad/exportacion/pdf/"
+        datos = {
+            "usuario_spring_id": 821,
+            "operacion_id": str(uuid4()),
+            "spring_boot": {
+                "cuenta": {"nombres": "Ana", "apellidos": "García", "acepto_terminos": True},
+                "disponibilidad": [{"dia_semana": "MIERCOLES", "descripcion": "Disponible para coordinar."}],
+            },
+        }
+        self.assertEqual(self.client.post(ruta, datos, format="json").status_code, 401)
+        respuesta = self.client.post(ruta, datos, format="json", **self.credencial)
+        self.addCleanup(respuesta.close)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta["Content-Type"], "application/pdf")
+        self.assertEqual(respuesta["Cache-Control"], "no-store")
+        self.assertIn("attachment", respuesta["Content-Disposition"])
+        lector = PdfReader(BytesIO(b"".join(respuesta.streaming_content)))
+        texto = " ".join(pagina.extract_text() for pagina in lector.pages)
+        for valor in ("Mis datos en Petly", "García", "adoptante@example.test", "Disponible para coordinar.", "Conservación de datos"):
+            self.assertIn(valor, texto)
 
     def test_portabilidad_y_baja_confirmada_del_adoptante(self):
         ruta_exportar = "/api/acceso/interno/privacidad/exportacion/"

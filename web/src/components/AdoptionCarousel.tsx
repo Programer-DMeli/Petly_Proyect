@@ -19,7 +19,7 @@ const messages = {
       highlight: 'con una decisión responsable.',
       text: 'Tu rutina, tu hogar y tus cuidados cuentan. Completa tu perfil para dar el primer paso con confianza.',
       label: 'Completar mi perfil',
-      to: '/adoptante/cuestionario',
+      to: '/adoptante/mi-perfil/cuestionario',
       tag: 'Adoptar es un compromiso',
       image: 'imagen_2.png',
       imageAlt: 'Una familia disfruta al aire libre junto a su perro',

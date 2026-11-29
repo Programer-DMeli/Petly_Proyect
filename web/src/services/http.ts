@@ -37,13 +37,7 @@ async function send(base: string, path: string, init: RequestInit, authenticated
   headers.set('Authorization', `Bearer ${renewed.token}`);
   return fetchOnce();
 }
-export async function request<T>(
-  base: string,
-  path: string,
-  init: RequestInit = {},
-  authenticated = true
-): Promise<T> {
-  const response = await send(base, path, init, authenticated);
+async function ensureOk(response: Response) {
   if (!response.ok) {
     let message = `No se pudo completar la operación (${response.status}).`;
     let retryAfter = Number(response.headers.get('Retry-After')) || 0;
@@ -80,11 +74,23 @@ export async function request<T>(
       message = 'Demasiados intentos. Espera un minuto y vuelve a intentar.';
     throw new ApiError(response.status, message, Math.max(0, Math.min(86400, retryAfter)));
   }
+  return response;
+}
+export async function request<T>(
+  base: string,
+  path: string,
+  init: RequestInit = {},
+  authenticated = true
+): Promise<T> {
+  const response = await ensureOk(await send(base, path, init, authenticated));
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 export const spring = <T>(path: string, init?: RequestInit, auth = true) =>
   request<T>(springBase, path, init, auth);
+export async function fetchSpringFile(path: string, init: RequestInit) {
+  return ensureOk(await send(springBase, path, init, true));
+}
 export const django = <T>(path: string, init?: RequestInit) => request<T>(djangoBase, path, init);
 export async function fetchDjangoFile(path: string, init?: RequestInit) {
   const response = await send(djangoBase, path, init ?? {}, true);

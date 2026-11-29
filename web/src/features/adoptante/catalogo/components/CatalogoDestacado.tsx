@@ -103,7 +103,7 @@ function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
               </strong>
               <span>Compatibilidad</span>
               {porcentaje == null && (requierePerfil
-                ? <Link to="/adoptante/cuestionario">Completar perfil</Link>
+                ? <Link to="/adoptante/mi-perfil/cuestionario">Completar perfil</Link>
                 : <span className="catalog-featured__compat-note" title={compatibilidad?.mensaje}>Sin calcular</span>)}
             </div>
           </header>

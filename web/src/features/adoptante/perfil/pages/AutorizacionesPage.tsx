@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Feedback from '../../../../components/Feedback';
 import { spring, json, errorMessage } from '../../../../services/http';
 import { useDialogFocus } from '../../../../services/useDialogFocus';
+import ConfirmarPasoGuia from '../guia/ConfirmarPasoGuia';
 import './autorizaciones.css';
 
 interface Shelter {
@@ -256,6 +257,8 @@ export default function AutorizacionesPage() {
           </ul>
         )}
       </div>
+
+      {status === 'ready' && <ConfirmarPasoGuia step="autorizaciones" label="Confirmar mis permisos" />}
 
       {selected && (
         <div className="consent-backdrop">

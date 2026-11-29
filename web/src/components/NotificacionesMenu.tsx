@@ -139,7 +139,7 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
         <div id="workspace-notifications-menu" className="workspace-menu workspace-menu--notifications">
           <p>Avisos de adopción</p>
           {role === 'ADOPTANTE' && (
-            <Link to="/adoptante/preferencias-notificacion#aviso-mascotas">Configurar avisos de nuevas mascotas</Link>
+            <Link to="/adoptante/mi-perfil/preferencias-notificacion#aviso-mascotas">Configurar avisos de nuevas mascotas</Link>
           )}
           {noLeidas > 0 && <button
             type="button"

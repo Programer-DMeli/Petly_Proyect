@@ -7,6 +7,7 @@ import {
 } from '../../../../services/notificacionesApi';
 import type { PreferenciasNotificacion } from '../../../../services/types';
 import CriteriosAvisoMascotas from './CriteriosAvisoMascotas';
+import { useGuide } from '../guia/guiaAdopcion';
 
 const canales = [
   { clave: 'email', etiqueta: 'Correo electrónico' },
@@ -15,6 +16,7 @@ const canales = [
 ] as const;
 
 export default function PreferenciasNotificacionPage() {
+  const { updateStep } = useGuide();
   const [preferencias, setPreferencias] = useState<PreferenciasNotificacion | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -42,6 +44,7 @@ export default function PreferenciasNotificacionPage() {
     setSuccess('');
     try {
       setPreferencias(await guardarPreferenciasNotificacion(preferencias));
+      updateStep('preferencias-notificacion', 'complete');
       setSuccess('Preferencias guardadas.');
     } catch (e) {
       setError(errorMessage(e));

@@ -40,6 +40,6 @@ public class PreferenciasNotificacionService {
         if (actualizadas == 0)
             db.update("INSERT INTO preferencias_notificacion(usuario_id, email, whatsapp, push) VALUES (?,?,?,?)",
                     usuarioId, preferencia.email(), preferencia.whatsapp(), preferencia.push());
-        return preferencia;
+        return new PreferenciaNotificacion(preferencia.email(), preferencia.whatsapp(), preferencia.push());
     }
 }

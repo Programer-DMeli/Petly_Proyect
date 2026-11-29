@@ -6,6 +6,9 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,6 +42,17 @@ public class PrivacidadController {
             Authentication authentication) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(privacidad.exportar(usuarioId(authentication), request.operacionId()));
+    }
+
+    @PostMapping("/exportacion/pdf")
+    public ResponseEntity<byte[]> exportarPdf(
+            @Valid @RequestBody SolicitarExportacionRequest request, Authentication authentication) {
+        byte[] pdf = privacidad.exportarPdf(usuarioId(authentication), request.operacionId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("petly-mis-datos.pdf").build().toString())
+                .body(pdf);
     }
 
     @PostMapping("/baja")

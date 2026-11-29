@@ -6,6 +6,7 @@ interface Kyc {
   id: number; dni: string; nombres: string; apellidos: string; estado: string;
   coincide: boolean | null; proveedor: string; referencia_reniec: string;
   fecha_consulta: string | null; error_servicio: string; motivo_revision: string;
+  tiene_anverso: boolean; tiene_reverso: boolean;
 }
 interface Page<T> { results: T[] }
 
@@ -56,10 +57,10 @@ export default function VerificacionesKycAdminPage() {
         <p>RENIEC: {item.coincide === null ? 'Sin resultado' : item.coincide ? 'Coincide' : 'No coincide'}{item.proveedor ? ` · ${item.proveedor}` : ''}</p>
         {item.fecha_consulta && <p>Consulta: {new Date(item.fecha_consulta).toLocaleString('es-PE')} · Ref.: {item.referencia_reniec}</p>}
         {item.error_servicio && <p role="alert">Error de servicio: {item.error_servicio}</p>}
-        <div className="actions">
-          <button type="button" className="secondary" onClick={() => void download(item, 'anverso')}>Descargar anverso</button>
-          <button type="button" className="secondary" onClick={() => void download(item, 'reverso')}>Descargar reverso</button>
-        </div>
+        {(item.tiene_anverso || item.tiene_reverso) && <div className="actions">
+          {item.tiene_anverso && <button type="button" className="secondary" onClick={() => void download(item, 'anverso')}>Descargar anverso</button>}
+          {item.tiene_reverso && <button type="button" className="secondary" onClick={() => void download(item, 'reverso')}>Descargar reverso</button>}
+        </div>}
         {item.estado === 'PENDIENTE_REVISION' && <>
           <label>Motivo de la decisión<textarea maxLength={500} required value={reasons[item.id] ?? ''} onChange={e => setReasons(current => ({ ...current, [item.id]: e.target.value }))} /></label>
           <div className="actions">

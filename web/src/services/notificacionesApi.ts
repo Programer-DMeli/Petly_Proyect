@@ -58,13 +58,13 @@ export function marcarTodasLasAlertasCompatibilidadComoLeidas() {
   return spring<AvisosLeidosResponse>('/api/albergue/alertas-compatibilidad/leer-todas', { method: 'POST' });
 }
 
-export function getPreferenciasNotificacion() {
-  return spring<PreferenciasNotificacion>('/api/notificaciones/preferencias');
+export function getPreferenciasNotificacion(signal?: AbortSignal) {
+  return spring<PreferenciasNotificacion>('/api/notificaciones/preferencias', { signal });
 }
 
-export function guardarPreferenciasNotificacion(preferencias: PreferenciasNotificacion) {
+export function guardarPreferenciasNotificacion({ email, whatsapp, push }: PreferenciasNotificacion) {
   return spring<PreferenciasNotificacion>('/api/notificaciones/preferencias', {
     method: 'PUT',
-    body: JSON.stringify(preferencias),
+    body: JSON.stringify({ email, whatsapp, push }),
   });
 }

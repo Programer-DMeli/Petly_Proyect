@@ -55,7 +55,7 @@ for (const role of ['ADOPTANTE', 'ALBERGUE']) {
     await expect(page.getByRole('log')).toContainText('¿Qué necesitas saber?');
     await expect(suggestions).toHaveCount(0);
     await page.getByRole('button', { name: 'Cerrar asistente' }).click();
-    await navegar(page, role === 'ALBERGUE' ? '/albergue/solicitudes' : '/adoptante/disponibilidad');
+    await navegar(page, role === 'ALBERGUE' ? '/albergue/solicitudes' : '/adoptante/mi-perfil');
     await launcher.click();
     await expect(page.getByRole('log')).toContainText('¿Qué necesitas saber?');
     await page.getByLabel('Tu consulta', { exact: true }).fill('¿Y el siguiente paso?');
@@ -187,6 +187,6 @@ test('el catálogo reúne preguntas y cuidados de la ficha y el asistente enlaza
   await expect(panel.getByText('Preguntas frecuentes', { exact: true })).toHaveCount(0);
   await expect(panel.getByText('Cuidados por mascota', { exact: true })).toHaveCount(0);
   await panel.getByRole('link', { name: 'Guía del cuestionario' }).click();
-  await expect(page).toHaveURL(/\/adoptante\/cuestionario$/);
+  await expect(page).toHaveURL(/\/adoptante\/mi-perfil\/cuestionario$/);
   await expect(ayuda).toHaveCount(0);
 });

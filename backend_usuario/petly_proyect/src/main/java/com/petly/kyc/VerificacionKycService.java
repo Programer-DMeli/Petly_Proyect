@@ -2,6 +2,7 @@ package com.petly.kyc;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Set;
 import java.util.Map;
 
@@ -30,7 +31,7 @@ public class VerificacionKycService {
     public Map<String, Object> verificar(long verificacionId, long adoptanteSpringId) {
         Candidato candidato = jdbc.query(
                 "SELECT k.dni,k.nombres,k.apellidos,k.estado,k.coincide,k.referencia_reniec,k.fecha_consulta,"
-                        + "k.documento_anverso,k.documento_reverso "
+                        + "k.documento_anverso,k.documento_reverso,k.fecha_emision,k.codigo_ubigeo "
                         + "FROM acceso_verificacionkyc k JOIN acceso_user u ON u.id=k.adoptante_id "
                         + "WHERE k.id=? AND u.usuario_spring_id=?",
                 (rs, row) -> candidato(rs), verificacionId, adoptanteSpringId)
@@ -43,8 +44,10 @@ public class VerificacionKycService {
         if (estadoPendienteRevision(candidato.estado())) {
             throw new ApiException(409, "La verificación está pendiente de revisión administrativa.");
         }
-        if (!StringUtils.hasText(candidato.anverso()) || !StringUtils.hasText(candidato.reverso())) {
-            throw new ApiException(409, "Debes cargar el anverso y reverso del DNI antes de verificarlo.");
+        boolean datosCompletos = candidato.fechaEmision() != null && StringUtils.hasText(candidato.ubigeo());
+        boolean documentosPrevios = StringUtils.hasText(candidato.anverso()) && StringUtils.hasText(candidato.reverso());
+        if (!datosCompletos && !documentosPrevios) {
+            throw new ApiException(409, "Guarda la fecha de emisión y el código de ubigeo antes de verificar el DNI.");
         }
 
         final ReniecResponse resultado;
@@ -64,9 +67,10 @@ public class VerificacionKycService {
                         + "k.fecha_consulta=CURRENT_TIMESTAMP,k.ultimo_intento_en=CURRENT_TIMESTAMP,"
                         + "k.error_servicio='',k.actualizado_en=CURRENT_TIMESTAMP "
                         + "WHERE k.id=? AND u.usuario_spring_id=? AND k.estado NOT IN (" + ESTADOS_BLOQUEADOS_SQL + ") "
-                        + "AND k.dni=? AND k.nombres=? AND k.apellidos=?",
+                        + "AND k.dni=? AND k.nombres=? AND k.apellidos=? AND k.fecha_emision <=> ? AND k.codigo_ubigeo <=> ?",
                 estado, resultado.coincide(), reniec.getProvider(), resultado.referencia(),
-                verificacionId, adoptanteSpringId, candidato.dni(), candidato.nombres(), candidato.apellidos());
+                verificacionId, adoptanteSpringId, candidato.dni(), candidato.nombres(), candidato.apellidos(),
+                candidato.fechaEmision(), candidato.ubigeo());
         if (actualizados != 1) {
             throw new ApiException(409, "La verificación cambió mientras se consultaba RENIEC. Actualiza el estado.");
         }
@@ -90,8 +94,9 @@ public class VerificacionKycService {
                         + "SET k.ultimo_intento_en=CURRENT_TIMESTAMP,k.error_servicio=?,"
                         + "k.actualizado_en=CURRENT_TIMESTAMP "
                         + "WHERE k.id=? AND u.usuario_spring_id=? AND k.estado NOT IN (" + ESTADOS_BLOQUEADOS_SQL + ") "
-                        + "AND k.dni=? AND k.nombres=? AND k.apellidos=?",
-                detalle, id, springId, candidato.dni(), candidato.nombres(), candidato.apellidos());
+                        + "AND k.dni=? AND k.nombres=? AND k.apellidos=? AND k.fecha_emision <=> ? AND k.codigo_ubigeo <=> ?",
+                detalle, id, springId, candidato.dni(), candidato.nombres(), candidato.apellidos(),
+                candidato.fechaEmision(), candidato.ubigeo());
     }
 
     private Candidato candidato(ResultSet rs) throws SQLException {
@@ -100,7 +105,8 @@ public class VerificacionKycService {
                 rs.getString("dni"), rs.getString("nombres"), rs.getString("apellidos"),
                 rs.getString("estado"), (Boolean) rs.getObject("coincide"),
                 rs.getString("referencia_reniec"), consultadoEn == null ? null : consultadoEn.toLocalDateTime(),
-                rs.getString("documento_anverso"), rs.getString("documento_reverso"));
+                rs.getString("documento_anverso"), rs.getString("documento_reverso"),
+                rs.getObject("fecha_emision", LocalDate.class), rs.getString("codigo_ubigeo"));
     }
 
     private Map<String, Object> respuesta(long id, String estado, Boolean coincide, String referencia, Object consultadoEn) {
@@ -115,5 +121,6 @@ public class VerificacionKycService {
 
     private record Candidato(
             String dni, String nombres, String apellidos, String estado, Boolean coincide,
-            String referencia, java.time.LocalDateTime fechaConsulta, String anverso, String reverso) {}
+            String referencia, java.time.LocalDateTime fechaConsulta, String anverso, String reverso,
+            LocalDate fechaEmision, String ubigeo) {}
 }

@@ -42,6 +42,8 @@ import AuditoriaPage from '../features/administracion/auditoria/pages/AuditoriaP
 import ConfiguracionGlobalPage from '../features/administracion/configuracion/pages/ConfiguracionGlobalPage';
 import PrivacidadPage from '../features/adoptante/perfil/pages/PrivacidadPage';
 import CuentaEliminadaPage from '../features/adoptante/perfil/pages/CuentaEliminadaPage';
+import GuiaAdopcionPage from '../features/adoptante/perfil/guia/GuiaAdopcionPage';
+import { guidePath, steps } from '../features/adoptante/perfil/guia/guiaAdopcion';
 
 /**
  * Rutas de Petly web. Estructura prevista según PLANNING v2 §9.2:
@@ -77,15 +79,22 @@ export const router = createBrowserRouter([
           { path: 'eventos', element: <EventosPage /> },
           { path: 'necesidades', element: <NecesidadesPage /> },
           { path: 'favoritos', element: <FavoritosPage /> },
-          { path: 'disponibilidad', element: <DisponibilidadPage /> },
           { path: 'catalogo', element: <CatalogoPage /> },
           { path: 'catalogo/:id', element: <DetallePage /> },
           { path: 'catalogo/:id/solicitud', element: <FormularioAdopcionPage /> },
-          { path: 'autorizaciones', element: <AutorizacionesPage /> },
-          { path: 'cuestionario', element: <CuestionarioPage /> },
-          { path: 'verificacion-identidad', element: <VerificacionKycPage /> },
-          { path: 'preferencias-notificacion', element: <PreferenciasNotificacionPage /> },
-          { path: 'privacidad', element: <PrivacidadPage /> },
+          {
+            path: 'mi-perfil',
+            element: <GuiaAdopcionPage />,
+            children: [
+              { path: 'cuestionario', element: <CuestionarioPage /> },
+              { path: 'verificacion-identidad', element: <VerificacionKycPage /> },
+              { path: 'autorizaciones', element: <AutorizacionesPage /> },
+              { path: 'disponibilidad', element: <DisponibilidadPage /> },
+              { path: 'preferencias-notificacion', element: <PreferenciasNotificacionPage /> },
+              { path: 'privacidad', element: <PrivacidadPage /> },
+            ],
+          },
+          ...steps.map(({ id }) => ({ path: id, loader: () => replace(`${guidePath}/${id}`) })),
           { path: 'solicitudes', element: <SolicitudesAdoptantePage /> },
           { path: 'solicitudes/:solicitudId', element: <SeguimientoSolicitudPage /> },
           { path: 'seguimientos-postadopcion', element: <ReportesPostAdopcionPage /> },

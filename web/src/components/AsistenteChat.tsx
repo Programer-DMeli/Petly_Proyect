@@ -238,7 +238,7 @@ function Conversation({ shelter, inline }: { shelter: boolean; inline: boolean }
               {(!shelter || hasConversation) && (
                 <div className="petly-chat-actions">
                   {!shelter && (
-                    <Link to="/adoptante/cuestionario" onClick={() => setOpen(false)}>
+                    <Link to="/adoptante/mi-perfil/cuestionario" onClick={() => setOpen(false)}>
                       Guía del cuestionario
                     </Link>
                   )}

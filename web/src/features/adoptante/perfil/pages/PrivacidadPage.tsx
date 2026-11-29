@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { clearSessionLocally } from '../../../../services/session';
 import { errorMessage } from '../../../../services/http';
 import {
   consultarOperacion,
   crearIdOperacion,
-  descargarJson,
-  exportarDatos,
+  descargarPdf,
   solicitarBaja,
   type OperacionPrivacidad,
 } from '../../../../services/privacidadApi';
 import './privacidad.css';
+import ConfirmarPasoGuia from '../guia/ConfirmarPasoGuia';
+import { useDialogFocus } from '../../../../services/useDialogFocus';
 
 const OPERACION_PENDIENTE = 'petly.privacidad.baja';
 
@@ -22,8 +24,13 @@ export default function PrivacidadPage() {
   const [confirmarBaja, setConfirmarBaja] = useState(false);
   const [entendido, setEntendido] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [descargando, setDescargando] = useState(false);
+  const descargaEnCurso = useRef(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  useDialogFocus(confirmarBaja, () => {
+    if (!busy) setConfirmarBaja(false);
+  });
 
   useEffect(() => {
     if (!operacionId) return;
@@ -54,17 +61,19 @@ export default function PrivacidadPage() {
   }
 
   async function descargar() {
-    setBusy(true);
+    if (busy || descargaEnCurso.current) return;
+    descargaEnCurso.current = true;
+    setDescargando(true);
     setError('');
     setSuccess('');
     try {
-      const datos = await exportarDatos(crearIdOperacion());
-      descargarJson(datos);
-      setSuccess('Tu archivo JSON se descargó. Guárdalo en un lugar seguro: contiene datos personales.');
+      await descargarPdf(crearIdOperacion());
+      setSuccess('La descarga del PDF comenzó. Guarda el archivo en un lugar seguro.');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setBusy(false);
+      descargaEnCurso.current = false;
+      setDescargando(false);
     }
   }
 
@@ -112,22 +121,22 @@ export default function PrivacidadPage() {
   }
 
   return (
-    <main className="privacy-page">
+    <section className="privacy-page" aria-labelledby="privacy-title">
       <header className="privacy-page__header">
         <p className="eyebrow">Tu cuenta</p>
-        <h1>Privacidad y datos personales</h1>
+        <h1 id="privacy-title">Privacidad y datos personales</h1>
         <p>Descarga una copia de tu información o solicita la baja de tu cuenta.</p>
       </header>
 
       <Feedback error={error} success={success} />
 
-      <section className="card privacy-page__section" aria-labelledby="privacy-export-title">
+      <section className="card privacy-page__section privacy-page__export" aria-labelledby="privacy-export-title">
         <div>
-          <h2 id="privacy-export-title">Descargar mis datos</h2>
-          <p>Recibirás un archivo JSON con la información de tu cuenta en Spring Boot y tus datos asociados en Django.</p>
+          <h2 id="privacy-export-title"><PetlyIcon name="file" /> Descargar mis datos</h2>
+          <p>Obtén una copia de tus datos organizada por secciones.</p>
         </div>
-        <button type="button" disabled={busy} onClick={() => void descargar()}>
-          {busy ? 'Procesando…' : 'Descargar archivo JSON'}
+        <button type="button" aria-busy={descargando} disabled={busy || descargando} onClick={() => void descargar()}>
+          {descargando ? 'Preparando PDF…' : 'Descargar PDF'}
         </button>
       </section>
 
@@ -150,12 +159,14 @@ export default function PrivacidadPage() {
             </div>
           </div>
         ) : (
-          <button type="button" className="danger" disabled={busy} onClick={() => setConfirmarBaja(true)}>
+          <button type="button" className="danger" disabled={busy || descargando} onClick={() => setConfirmarBaja(true)}>
             Solicitar baja permanente
           </button>
         )}
         {operacion?.mensaje && <p className="privacy-page__status">{operacion.mensaje}</p>}
       </section>
+
+      <ConfirmarPasoGuia step="privacidad" label="Confirmar que revisé mis opciones" />
 
       {confirmarBaja && (
         <div className="privacy-page__backdrop">
@@ -181,6 +192,6 @@ export default function PrivacidadPage() {
           </section>
         </div>
       )}
-    </main>
+    </section>
   );
 }

@@ -165,6 +165,8 @@ class VerificacionKyc(models.Model):
     )
     nombres = models.CharField(max_length=100)
     apellidos = models.CharField(max_length=100)
+    fecha_emision = models.DateField(null=True, blank=True)
+    codigo_ubigeo = models.CharField(max_length=9, null=True, blank=True)
     estado = models.CharField(
         max_length=24,
         choices=Estado.choices,
@@ -209,6 +211,21 @@ class VerificacionKyc(models.Model):
 
     def __str__(self):
         return f"KYC {self.adoptante_id} ({self.get_estado_display()})"
+
+
+class ConfirmacionGuiaAdopcion(models.Model):
+    class Paso(models.TextChoices):
+        AUTORIZACIONES = "autorizaciones", "Autorizaciones"
+        PRIVACIDAD = "privacidad", "Privacidad y datos"
+
+    adoptante = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    paso = models.CharField(max_length=16, choices=Paso.choices)
+    confirmada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["adoptante", "paso"], name="guia_adopcion_paso_unico"),
+        ]
 
 
 class Autorizacion(models.Model):

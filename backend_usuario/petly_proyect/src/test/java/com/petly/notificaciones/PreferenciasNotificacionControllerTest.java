@@ -72,6 +72,7 @@ class PreferenciasNotificacionControllerTest {
         mvc.perform(get("/api/notificaciones/preferencias")
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configuradas").value(false))
                 .andExpect(jsonPath("$.email").value(true))
                 .andExpect(jsonPath("$.whatsapp").value(true))
                 .andExpect(jsonPath("$.push").value(true));
@@ -86,6 +87,7 @@ class PreferenciasNotificacionControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(canales(false, true, false)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configuradas").value(true))
                 .andExpect(jsonPath("$.email").value(false))
                 .andExpect(jsonPath("$.whatsapp").value(true))
                 .andExpect(jsonPath("$.push").value(false));
@@ -93,6 +95,7 @@ class PreferenciasNotificacionControllerTest {
         mvc.perform(get("/api/notificaciones/preferencias")
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configuradas").value(true))
                 .andExpect(jsonPath("$.email").value(false))
                 .andExpect(jsonPath("$.whatsapp").value(true))
                 .andExpect(jsonPath("$.push").value(false));

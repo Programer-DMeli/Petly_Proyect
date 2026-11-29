@@ -32,7 +32,7 @@ class VerificacionKycViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         if request.user.rol != User.Rol.ADOPTANTE:
-            raise PermissionDenied("Solo el adoptante titular puede presentar sus documentos KYC.")
+            raise PermissionDenied("Solo el adoptante titular puede registrar sus datos de identidad.")
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         instance = serializer.save(adoptante=request.user)

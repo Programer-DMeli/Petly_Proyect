@@ -46,7 +46,7 @@ export default function PetCard({ pet }: { pet: Pet }) {
                 <strong>{needsProfile ? 'Completa tu perfil' : 'Aún no disponible'}</strong>
                 <span>{compatibility.mensaje}</span>
                 {needsProfile && (
-                  <Link to="/adoptante/cuestionario">Completar perfil <span aria-hidden="true">↗</span></Link>
+                  <Link to="/adoptante/mi-perfil/cuestionario">Completar perfil <span aria-hidden="true">↗</span></Link>
                 )}
               </>
             ) : (

@@ -131,13 +131,13 @@ function SolicitudParaMascota({ id }: { id: number }) {
           {acceso.disponible && !acceso.perfilFinalizado && (
             <p>
               Finaliza tu cuestionario de perfil antes de enviar la solicitud.{' '}
-              <Link to="/adoptante/cuestionario">Completar perfil</Link>
+              <Link to="/adoptante/mi-perfil/cuestionario">Completar perfil</Link>
             </p>
           )}
           {acceso.disponible && !acceso.autorizacionActiva && (
             <p>
               Para compartir tus respuestas, autoriza a este albergue.{' '}
-              <Link to="/adoptante/autorizaciones">Gestionar autorización</Link>
+              <Link to="/adoptante/mi-perfil/autorizaciones">Gestionar autorización</Link>
             </p>
           )}
           {puedeEnviar && (

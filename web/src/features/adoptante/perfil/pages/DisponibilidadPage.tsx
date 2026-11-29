@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { spring, json, errorMessage } from '../../../../services/http';
 import Feedback from '../../../../components/Feedback';
+import { useGuide } from '../guia/guiaAdopcion';
 type Franja = {
   id?: number;
   diaSemana: string;
@@ -10,6 +11,7 @@ type Franja = {
 };
 const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export default function DisponibilidadPage() {
+  const { updateStep } = useGuide();
   const [rows, setRows] = useState<Franja[]>([]),
     [error, setError] = useState(''),
     [formError, setFormError] = useState(''),
@@ -42,9 +44,9 @@ export default function DisponibilidadPage() {
     setError('');
     setSuccess('');
     try {
-      setRows(
-        await spring<Franja[]>('/api/perfil/disponibilidad', { method: 'POST', body: json(next) })
-      );
+      const saved = await spring<Franja[]>('/api/perfil/disponibilidad', { method: 'POST', body: json(next) });
+      setRows(saved);
+      updateStep('disponibilidad', saved.length ? 'complete' : 'pending');
       setSuccess(successMessage);
       if (closeForm) {
         setEditing(null);

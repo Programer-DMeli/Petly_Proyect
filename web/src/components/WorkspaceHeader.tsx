@@ -5,6 +5,7 @@ import NotificacionesMenu from './NotificacionesMenu';
 import PetlyIcon, { type PetlyIconName } from './PetlyIcon';
 import { getShelterSection, isShelterHome } from '../features/albergue/perfil/shelterHomeRoute';
 import { MensajesNoLeidosContext } from '../services/mensajesNoLeidos';
+import { guidePath } from '../features/adoptante/perfil/guia/guiaAdopcion';
 
 type Item = { label: string; to: string };
 type Group = { label: string; items: Item[] };
@@ -42,32 +43,7 @@ const groups: Record<Role, Group[]> = {
     },
     {
       label: 'Mi perfil',
-      items: [
-        {
-          label: 'Mi cuestionario',
-          to: '/adoptante/cuestionario',
-        },
-        {
-          label: 'Disponibilidad',
-          to: '/adoptante/disponibilidad',
-        },
-        {
-          label: 'Autorizaciones',
-          to: '/adoptante/autorizaciones',
-        },
-        {
-          label: 'Verificación de identidad',
-          to: '/adoptante/verificacion-identidad',
-        },
-        {
-          label: 'Notificaciones',
-          to: '/adoptante/preferencias-notificacion',
-        },
-        {
-          label: 'Privacidad y datos',
-          to: '/adoptante/privacidad',
-        },
-      ],
+      items: [{ label: 'Mi perfil', to: guidePath }],
     },
   ],
   ALBERGUE: [
@@ -210,12 +186,7 @@ const adopterIcons: Record<string, PetlyIconName> = {
   '/adoptante/favoritos': 'heart',
   '/adoptante/eventos': 'calendar',
   '/adoptante/necesidades': 'gift',
-  '/adoptante/cuestionario': 'clipboard',
-  '/adoptante/disponibilidad': 'calendar',
-  '/adoptante/autorizaciones': 'shield',
-  '/adoptante/verificacion-identidad': 'check',
-  '/adoptante/preferencias-notificacion': 'bell',
-  '/adoptante/privacidad': 'shield',
+  [guidePath]: 'paw',
 };
 
 const adminIcons: Record<string, PetlyIconName> = {

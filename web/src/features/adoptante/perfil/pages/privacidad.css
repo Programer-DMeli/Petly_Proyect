@@ -39,6 +39,26 @@
   margin-bottom: 0;
 }
 
+.privacy-page .privacy-page__export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem 1.5rem;
+  border-color: #bad9ca;
+  background: #f2faf5;
+}
+
+.privacy-page__export h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.45rem;
+}
+
+.privacy-page__export h2 svg { flex: none; }
+.privacy-page__export p { margin-top: 0; }
+
+.privacy-page__export > button { min-height: 44px; }
+
 .privacy-page__section--danger {
   border-color: #e8b9b4;
 }
@@ -119,6 +139,7 @@
 }
 
 @media (max-width: 680px) {
+  .privacy-page .privacy-page__export { grid-template-columns: minmax(0, 1fr); }
   .privacy-page__section {
     align-items: stretch;
     flex-direction: column;
