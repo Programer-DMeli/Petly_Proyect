@@ -1,6 +1,9 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import AdminSectionHeader from '../../components/AdminSectionHeader';
 import PetlyIcon from '../../components/PetlyIcon';
-import { useCallback, useContext, useEffect, useState } from 'react';
 import { HistoriasPendientesContext, historiasPendientesApi } from '../../services/historiasPendientes';
 import Feedback from '../../components/Feedback';
 import { django, errorMessage, json } from '../../services/http';
@@ -8,6 +11,7 @@ import FotoCasoExitoPrivada, { type FotoCasoExito } from './FotoCasoExitoPrivada
 import './revision-historias.css';
 
 type Role = 'ALBERGUE' | 'ADMIN';
+type Decision = 'APROBAR' | 'RECHAZAR';
 export type CasoPublicado = {
   id: number;
   mascota_nombre: string;
@@ -24,6 +28,47 @@ type CasoPendiente = Pick<CasoPublicado, 'id' | 'mascota_nombre' | 'historia' | 
 type Page = { results: CasoPendiente[]; next: string | null };
 
 const API = '/api/contratos/casos-exito/';
+const fecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'America/Lima' });
+const rechazo = z.object({
+  motivo: z.string().trim().min(1, 'Escribe el motivo del rechazo antes de continuar.')
+    .max(500, 'El motivo debe tener como máximo 500 caracteres.'),
+});
+
+function DecisionHistoria({ id, role, ocupada, guardando, onDecision }: {
+  id: number;
+  role: Role;
+  ocupada: boolean;
+  guardando: boolean;
+  onDecision: (decision: Decision, motivo: string) => Promise<void>;
+}) {
+  const { register, getValues, handleSubmit, formState: { errors } } =
+    useForm<z.infer<typeof rechazo>>({ resolver: zodResolver(rechazo), defaultValues: { motivo: '' } });
+  const campo = `motivo-caso-${id}`;
+  return <form
+    className={role === 'ALBERGUE' ? 'shelter-form-panel historia-decision' : undefined}
+    onSubmit={event => { void handleSubmit(({ motivo }) => onDecision('RECHAZAR', motivo))(event); }}
+    noValidate
+  >
+    {role === 'ALBERGUE' && <p className="shelter-inline-title"><PetlyIcon name="clipboard" /> Decisión sobre la historia</p>}
+    <label htmlFor={campo}>Motivo del rechazo (obligatorio para rechazar)</label>
+    <textarea
+      id={campo}
+      rows={3}
+      maxLength={500}
+      aria-invalid={!!errors.motivo}
+      aria-describedby={errors.motivo ? `${campo}-error` : undefined}
+      disabled={ocupada}
+      {...register('motivo')}
+    />
+    {errors.motivo && <small id={`${campo}-error`} role="alert" className="shelter-field-error">{errors.motivo.message}</small>}
+    <div className="actions historia-decision__acciones">
+      <button type="button" disabled={ocupada} onClick={() => void onDecision('APROBAR', getValues('motivo').trim())}>
+        {guardando ? 'Guardando…' : 'Aprobar y publicar'}
+      </button>
+      <button type="submit" className="danger" disabled={ocupada}>Rechazar historia</button>
+    </div>
+  </form>;
+}
 
 export default function RevisionCasosExitoPage({ role, onAprobada }: {
   role: Role;
@@ -33,43 +78,48 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
   const encabezadoAdmin = role === 'ADMIN' && !onAprobada;
   const Titulo = onAprobada ? 'h2' : 'h1';
   const NombreMascota = onAprobada ? 'h3' : 'h2';
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const operacion = useRef(false);
   const [casos, setCasos] = useState<CasoPendiente[]>([]);
-  const [motivos, setMotivos] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [errorCarga, setErrorCarga] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
-    setError('');
+    setErrorCarga('');
     try {
       const resultados: CasoPendiente[] = [];
       let page = 1;
       let next: string | null;
       do {
-        const respuesta = await django<Page>(`${historiasPendientesApi}?page=${page}&page_size=100`);
+        const respuesta = await django<Page>(`${historiasPendientesApi}?page=${page}&page_size=100`, { signal });
         resultados.push(...respuesta.results);
         next = respuesta.next;
         page += 1;
       } while (next);
+      if (signal?.aborted) return;
       setCasos(resultados);
       if (role === 'ALBERGUE') actualizarContador(resultados.length);
     } catch (cause) {
-      setError(errorMessage(cause));
+      if (!signal?.aborted) setErrorCarga(errorMessage(cause));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [actualizarContador, role]);
 
-  useEffect(() => { void cargar(); }, [cargar]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void cargar(controller.signal);
+    return () => controller.abort();
+  }, [cargar]);
 
-  async function revisar(caso: CasoPendiente, decision: 'APROBAR' | 'RECHAZAR') {
-    const motivo = motivos[caso.id]?.trim() ?? '';
-    if (decision === 'RECHAZAR' && !motivo) {
-      setError('Escribe el motivo del rechazo antes de continuar.');
-      return;
-    }
+  async function revisar(caso: CasoPendiente, decision: Decision, motivo: string) {
+    if (operacion.current) return;
+    operacion.current = true;
     setBusyId(caso.id);
     setError('');
     setSuccess('');
@@ -78,7 +128,7 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
         method: 'POST',
         body: json({ decision, motivo }),
       });
-      if (role === 'ALBERGUE') actualizarContador(casos.filter(item => item.id !== caso.id).length);
+      if (role === 'ALBERGUE') actualizarContador(casos.length - 1);
       setCasos(actuales => actuales.filter(item => item.id !== caso.id));
       if (decision === 'APROBAR' && revisada.publicado_en) {
         onAprobada?.({ ...revisada, publicado_en: revisada.publicado_en });
@@ -86,70 +136,76 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
       setSuccess(decision === 'APROBAR'
         ? `La historia de ${caso.mascota_nombre} fue aprobada y publicada.`
         : `La historia de ${caso.mascota_nombre} fue rechazada.`);
-      setMotivos(actuales => {
-        const copia = { ...actuales };
-        delete copia[caso.id];
-        return copia;
-      });
+      (titulo.current ?? panel.current)?.focus();
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
+      operacion.current = false;
       setBusyId(null);
     }
   }
 
-  const contenido = <section className={encabezadoAdmin ? 'admin-stories' : 'card'}>
-    {!encabezadoAdmin && <header>
-      {!onAprobada && <p className="eyebrow">Comunidad Petly</p>}
-      <Titulo>{onAprobada ? 'Historias pendientes de revisión' : 'Revisión de historias de adopción'}</Titulo>
-      <p className="muted">Revisa el relato y las fotos antes de publicar. Las historias rechazadas no aparecen en la sección pública.</p>
-    </header>}
-    <Feedback error={error} success={success} />
-    <div className={encabezadoAdmin ? 'admin-stories__toolbar' : 'actions'}>
-      <button type="button" className={encabezadoAdmin ? undefined : 'secondary'}
+  const contenido = <section
+    ref={panel}
+    className={encabezadoAdmin ? 'admin-stories' : onAprobada ? 'testimonios__panel testimonios__pendientes' : 'card'}
+    aria-labelledby={encabezadoAdmin ? undefined : 'revision-historias-titulo'}
+    aria-label={encabezadoAdmin ? 'Historias pendientes de revisión' : undefined}
+    tabIndex={encabezadoAdmin ? -1 : undefined}
+  >
+    <header className={encabezadoAdmin ? 'admin-stories__toolbar' : onAprobada ? 'testimonios__section-header' : undefined}>
+      {!encabezadoAdmin && <div>
+        {!onAprobada && <p className="eyebrow">Comunidad Petly</p>}
+        <Titulo ref={titulo} id="revision-historias-titulo" tabIndex={-1}>
+          {onAprobada && <PetlyIcon name="clipboard" />}
+          {onAprobada ? 'Historias pendientes de revisión' : 'Revisión de historias de adopción'}
+        </Titulo>
+        <p className="testimonios__ayuda">Revisa el relato y las fotos antes de publicar.</p>
+      </div>}
+      <button type="button" className={encabezadoAdmin ? undefined : "secondary"}
         onClick={() => void cargar()} disabled={loading || busyId !== null}>
-        {encabezadoAdmin && <PetlyIcon name="refresh" />} Actualizar pendientes
+        {(encabezadoAdmin || onAprobada) && <PetlyIcon name="refresh" />}
+        Actualizar pendientes
       </button>
-    </div>
-    {loading ? <p role="status">Cargando historias pendientes…</p>
-      : casos.length === 0 ? (
-        encabezadoAdmin ? !error && <div className="admin-stories__empty" role="status">
-          <img src="/images/historia-adopcion-mascotas.png" width="1677" height="938" alt="" />
-          <span className="admin-stories__paw admin-stories__paw--left" aria-hidden="true"><PetlyIcon name="paw" /></span>
-          <span className="admin-stories__paw admin-stories__paw--right" aria-hidden="true"><PetlyIcon name="paw" /></span>
-          <h2>No hay historias pendientes de revisión.</h2>
-          <p>¡Gracias por ser parte de la comunidad Petly!</p>
-          <span className="admin-stories__heart" aria-hidden="true"><PetlyIcon name="heart" /></span>
-        </div> : <p>No hay historias pendientes de revisión.</p>
-      ) : <div className="list-stack">
-          {casos.map(caso => <article className="card" key={caso.id}>
-            <NombreMascota>{caso.mascota_nombre}</NombreMascota>
-            <p className="muted">Albergue: {caso.albergue_nombre} · Solicitud #{caso.solicitud_id} · Enviada {new Date(caso.creado_en).toLocaleDateString('es-PE')}</p>
+    </header>
+    <Feedback error={errorCarga || error} success={success} />
+    {loading && <p className="testimonios__estado" role="status">Cargando historias pendientes…</p>}
+    {!loading && !errorCarga && casos.length === 0 && (encabezadoAdmin
+      ? <div className="admin-stories__empty" role="status">
+        <img src="/images/historia-adopcion-mascotas.png" width="1677" height="938" alt="" />
+        <span className="admin-stories__paw admin-stories__paw--left" aria-hidden="true"><PetlyIcon name="paw" /></span>
+        <span className="admin-stories__paw admin-stories__paw--right" aria-hidden="true"><PetlyIcon name="paw" /></span>
+        <h2>No hay historias pendientes de revisión.</h2>
+        <p>¡Gracias por ser parte de la comunidad Petly!</p>
+        <span className="admin-stories__heart" aria-hidden="true"><PetlyIcon name="heart" /></span>
+      </div>
+      : <p className="testimonios__estado" role="status">
+        {onAprobada && <PetlyIcon name="check" />} No hay historias pendientes de revisión.
+      </p>)}
+    {casos.length > 0 && <div className={onAprobada ? 'testimonios__tarjetas' : 'list-stack'}>
+          {casos.map(caso => <article className={onAprobada ? 'testimonios__tarjeta' : 'card'} key={caso.id}
+            aria-labelledby={`historia-pendiente-${caso.id}`}>
+            <div className="testimonios__tarjeta-header">
+              <div>
+                <NombreMascota id={`historia-pendiente-${caso.id}`}>{caso.mascota_nombre}</NombreMascota>
+                <div className="testimonios__meta testimonios__meta-pendiente">
+                  {!onAprobada && <span>Albergue: {caso.albergue_nombre}</span>}
+                  {caso.solicitud_id && <span>Solicitud #{caso.solicitud_id}</span>}
+                  {caso.creado_en && <span>Enviada <time dateTime={caso.creado_en}>
+                    {fecha.format(new Date(caso.creado_en))}
+                  </time></span>}
+                </div>
+              </div>
+            </div>
             <p className="case-story">{caso.historia}</p>
-            <h3>Fotos adjuntas ({caso.fotos.length})</h3>
-            <div className="case-story-photos">
-              {caso.fotos.map(foto => <FotoCasoExitoPrivada key={foto.id} foto={foto}
-                alt={`Foto de la historia de ${caso.mascota_nombre}`} />)}
-            </div>
-            {role === 'ALBERGUE' && <p className="muted">Como albergue, solo puedes revisar historias de tus adopciones.</p>}
-            <div className={role === 'ALBERGUE' ? 'shelter-form-panel' : undefined}>
-              {role === 'ALBERGUE' && <h3 className="shelter-inline-title"><PetlyIcon name="clipboard" /> Decisión sobre la historia</h3>}
-            <label htmlFor={`motivo-caso-${caso.id}`}>Motivo del rechazo (obligatorio para rechazar)
-              <textarea id={`motivo-caso-${caso.id}`} maxLength={500} value={motivos[caso.id] ?? ''}
-                onChange={event => setMotivos(actuales => ({ ...actuales, [caso.id]: event.target.value }))}
-                disabled={busyId !== null} />
-            </label>
-            <div className="actions">
-              <button type="button" disabled={busyId !== null}
-                onClick={() => void revisar(caso, 'APROBAR')}>
-                {busyId === caso.id ? 'Guardando…' : 'Aprobar y publicar'}
-              </button>
-              <button type="button" className="danger" disabled={busyId !== null}
-                onClick={() => void revisar(caso, 'RECHAZAR')}>
-                Rechazar historia
-              </button>
-            </div>
-            </div>
+            {caso.fotos.length > 0 && <>
+              <p className="testimonios__meta">Fotos adjuntas ({caso.fotos.length})</p>
+              <div className="case-story-photos">
+                {caso.fotos.map((foto, index) => <FotoCasoExitoPrivada key={foto.id} foto={foto}
+                  alt={`Foto ${index + 1} de la historia de ${caso.mascota_nombre}`} />)}
+              </div>
+            </>}
+            <DecisionHistoria id={caso.id} role={role} ocupada={loading || busyId !== null}
+              guardando={busyId === caso.id} onDecision={(decision, motivo) => revisar(caso, decision, motivo)} />
           </article>)}
         </div>}
   </section>;
