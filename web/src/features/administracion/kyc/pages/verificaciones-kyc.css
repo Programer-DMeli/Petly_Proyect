@@ -1,0 +1,162 @@
+.workspace .admin-kyc {
+  --kyc-ink: #103641;
+  --kyc-green: #075b43;
+  --kyc-line: #dbe9e4;
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(.75rem, 1.5vw, 1.15rem);
+  border-radius: 1.3rem;
+  container-type: inline-size;
+}
+.admin-kyc__toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.75rem;
+  padding: .55rem .95rem;
+  border-radius: 999px;
+  background: var(--kyc-green);
+  font-weight: 800;
+}
+.admin-kyc__list { display: grid; gap: .6rem; }
+.admin-kyc__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8.5rem, .44fr) auto;
+  align-items: center;
+  gap: .7rem clamp(.65rem, 2vw, 1.35rem);
+  min-width: 0;
+  padding: .65rem .8rem;
+  border: 1px solid var(--kyc-line);
+  border-radius: 1rem;
+  background: #f9fcfb;
+  color: var(--kyc-ink);
+}
+.admin-kyc__person {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-width: 0;
+}
+.admin-kyc__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.1rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #c7f4e3;
+  color: var(--kyc-green);
+}
+.admin-kyc__avatar svg { width: 1.7rem; height: 1.7rem; }
+.admin-kyc__person > div { min-width: 0; }
+.admin-kyc__person h2 {
+  margin: 0;
+  color: var(--kyc-ink);
+  font-size: clamp(.95rem, 1.35vw, 1.12rem);
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.admin-kyc__identity {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .2rem .65rem;
+  margin: .2rem 0 0;
+  color: var(--petly-text-secondary);
+  font-size: .88rem;
+  font-weight: 700;
+}
+.admin-kyc__status {
+  display: inline-block;
+  padding: .08rem .48rem;
+  border-radius: 999px;
+  color: #614103;
+  background: #ffe1a3;
+  font-size: .79rem;
+  font-weight: 800;
+}
+.admin-kyc__status:is([data-estado='VERIFICADO'], [data-estado='APROBADO_MANUAL']) {
+  color: var(--kyc-green);
+  background: #d3f4e5;
+}
+.admin-kyc__status[data-estado='RECHAZADO_MANUAL'] {
+  color: #8e2729;
+  background: #fbe4e3;
+}
+.admin-kyc__reniec {
+  display: grid;
+  align-content: center;
+  gap: .12rem;
+  min-width: 0;
+  padding: .05rem 0 .05rem clamp(.6rem, 1.7vw, 1.4rem);
+  border-left: 1px solid #93c4b3;
+  overflow-wrap: anywhere;
+}
+.admin-kyc__logo {
+  position: relative;
+  display: block;
+  width: min(7rem, 100%);
+  aspect-ratio: 2.25;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+}
+.admin-kyc__logo img {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 135%;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+.admin-kyc__reniec p { margin: 0; font-size: .83rem; line-height: 1.35; }
+.admin-kyc__reniec strong { color: var(--kyc-green); }
+.admin-kyc__reniec strong[data-coincide='false'] { color: #972f32; }
+.admin-kyc__reniec strong[data-coincide='sin-resultado'] { color: #906001; }
+.admin-kyc__reniec .admin-kyc__reference { color: var(--petly-text-secondary); font-size: .76rem; }
+.admin-kyc__documents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .45rem;
+  min-width: 0;
+  color: var(--petly-text-secondary);
+  font-size: .83rem;
+}
+.admin-kyc__documents button {
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  min-height: 2.75rem;
+  padding: .42rem .66rem;
+  border-color: #a4d1bf;
+  border-radius: 999px;
+  background: #f5fcf9;
+  color: var(--kyc-green);
+  font-size: .82rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.admin-kyc svg { flex-shrink: 0; }
+.admin-kyc__documents svg { width: .95rem; height: .95rem; }
+.admin-kyc__review {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-top: .7rem;
+  border-top: 1px solid var(--kyc-line);
+  overflow-wrap: anywhere;
+}
+.admin-kyc__review p { margin: .35rem 0; }
+.admin-kyc__summary { margin: 0; color: var(--petly-text-secondary); }
+@container (width < 51rem) {
+  .admin-kyc__row { grid-template-columns: minmax(0, 1fr) minmax(0, .55fr); }
+  .admin-kyc__documents { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@container (width < 29rem) {
+  .admin-kyc__row { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .admin-kyc__reniec { padding: .55rem 0 0; border: 0; border-top: 1px solid var(--kyc-line); }
+  .admin-kyc__avatar { width: 2.65rem; }
+}
