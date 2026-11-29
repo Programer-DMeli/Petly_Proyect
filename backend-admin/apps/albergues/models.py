@@ -57,6 +57,7 @@ class SolicitudAltaAlbergue(models.Model):
 
     solicitante = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     datos = models.JSONField()
+    foto_perfil = models.ImageField("Foto del albergue", storage=AlmacenamientoFotoAlbergue, blank=True)
     estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PENDIENTE)
     motivo = models.CharField(max_length=500, blank=True)
     albergue = models.OneToOneField(Albergue, null=True, blank=True, on_delete=models.SET_NULL)

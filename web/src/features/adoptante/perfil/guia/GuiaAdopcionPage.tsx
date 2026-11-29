@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import PetlyIcon from '../../../../components/PetlyIcon';
+import { rutaAltaAlbergue } from '../../../albergue/perfil/altaAlbergue';
+import Mascot from './GuideMascot';
 import { guidePath, isStepComplete, steps, type Step, type StepStatus } from './guiaAdopcion';
 import { useGuideProgress } from './useGuideProgress';
 import './guia-adopcion.css';
@@ -12,12 +14,6 @@ const statusLabels: Record<StepStatus, string> = {
   saved: 'Datos guardados',
   complete: 'Completado',
 };
-
-function Mascot({ jumping = false }: { jumping?: boolean }) {
-  return <span aria-hidden="true" className={`adoption-guide__mascot${jumping ? ' is-jumping' : ''}`}>
-    <span className="adoption-guide__sprite" />
-  </span>;
-}
 
 export default function GuiaAdopcionPage() {
   const { statuses, updateStep, celebration, dismissCelebration, loading, loadError, load } = useGuideProgress();
@@ -181,7 +177,7 @@ export default function GuiaAdopcionPage() {
           {openedCount === steps.length && <Link className="button" to="/adoptante/catalogo">
             Explorar mascotas <PetlyIcon name="forward" />
           </Link>}
-          <Link className="button secondary" to="/adoptante/registro-albergue">
+          <Link className="button secondary" to={rutaAltaAlbergue}>
             <PetlyIcon name="home" /> Registrar un albergue
           </Link>
         </div>

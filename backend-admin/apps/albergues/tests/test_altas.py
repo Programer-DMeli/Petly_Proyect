@@ -1,6 +1,11 @@
+from io import BytesIO
+from tempfile import TemporaryDirectory
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
+from PIL import Image
 from rest_framework.test import APITestCase
 
 from apps.acceso.models import AdoptanteProfile, EventoAuditoria, SolicitudAdopcion, User
@@ -62,6 +67,10 @@ class AltasAlbergueTest(APITestCase):
         }, HTTP_X_INTERNAL_SECRET="secreto-interno-de-pruebas-solo", format="json")
         self.assertEqual(autoalta.status_code, 409)
         self.client.force_authenticate(self.admin)
+        bandeja = self.client.get(reverse("altas-albergues-admin"))
+        self.assertEqual(bandeja.status_code, 200)
+        self.assertEqual(bandeja.data["results"][0]["id"], solicitud["id"])
+        self.assertEqual(bandeja.data["results"][0]["estado"], "PENDIENTE")
         aprobada = self.decidir(solicitud, "APROBADA")
         self.assertEqual(aprobada.status_code, 200, aprobada.data)
         repetida = self.decidir(solicitud, "APROBADA")
@@ -96,6 +105,83 @@ class AltasAlbergueTest(APITestCase):
         self.assertEqual(SolicitudAltaAlbergue.objects.count(), 1)
         self.client.force_authenticate(self.admin)
         self.assertEqual(self.decidir(solicitud, "APROBADA").status_code, 409)
+
+    def test_foto_privada_se_conserva_al_reenviar_y_pasa_al_perfil_al_aprobar(self):
+        contenido = BytesIO()
+        Image.new("RGB", (24, 16), "green").save(contenido, "PNG")
+        with TemporaryDirectory() as carpeta, self.settings(PRIVATE_FILES_ROOT=carpeta):
+            self.client.force_authenticate(self.adoptante)
+            endpoint = reverse("mi-alta-albergue")
+            invalida = self.client.post(endpoint, {
+                **self.datos, "foto_perfil": SimpleUploadedFile("foto.png", b"invalida", "image/png"),
+            }, format="multipart")
+            self.assertEqual(invalida.status_code, 400)
+            self.assertIn("foto_perfil", invalida.data)
+            self.assertFalse(SolicitudAltaAlbergue.objects.exists())
+
+            respuesta = self.client.post(endpoint, {
+                **self.datos, "foto_perfil": SimpleUploadedFile("foto.png", contenido.getvalue(), "image/png"),
+            }, format="multipart")
+            self.assertEqual(respuesta.status_code, 201, respuesta.data)
+            self.assertTrue(respuesta.data["tiene_foto"])
+            self.assertNotIn("foto_perfil", respuesta.data["datos"])
+            foto = reverse("foto-alta-albergue", args=[respuesta.data["id"]])
+            propia = self.client.get(foto)
+            self.assertEqual(propia.status_code, 200)
+            self.assertEqual(propia["Cache-Control"], "private, no-store")
+            imagen = b"".join(propia.streaming_content)
+            with Image.open(BytesIO(imagen)) as normalizada:
+                self.assertEqual((normalizada.format, normalizada.size), ("JPEG", (24, 16)))
+
+            respuesta = self.client.put(endpoint, {
+                **self.datos, "direccion": "Lima actualizada", "actualizado_en": respuesta.data["actualizado_en"],
+            }, format="multipart")
+            self.assertEqual(respuesta.status_code, 200, respuesta.data)
+            self.assertTrue(respuesta.data["tiene_foto"])
+            self.assertEqual(b"".join(self.client.get(foto).streaming_content), imagen)
+
+            self.client.force_authenticate(self.otro)
+            self.assertEqual(self.client.get(foto).status_code, 404)
+            self.client.force_authenticate(self.admin)
+            self.assertEqual(b"".join(self.client.get(foto).streaming_content), imagen)
+            self.assertEqual(self.decidir(respuesta.data, "RECHAZADA", "Revisar dirección").status_code, 200)
+            reenviada = self.enviar()
+            self.assertTrue(reenviada.data["tiene_foto"])
+            self.assertEqual(b"".join(self.client.get(foto).streaming_content), imagen)
+
+            self.client.force_authenticate(self.admin)
+            aprobada = self.decidir(reenviada.data, "APROBADA")
+            self.assertEqual(aprobada.status_code, 200, aprobada.data)
+            self.assertEqual(self.client.get(foto).status_code, 404)
+            self.client.force_authenticate(None)
+            publica = self.client.get(reverse("albergue-foto-perfil", args=[aprobada.data["albergue_id"]]))
+            self.assertEqual(publica.status_code, 200)
+            self.assertEqual(b"".join(publica.streaming_content), imagen)
+
+    def test_edicion_actualiza_la_misma_solicitud_y_bloquea_decisiones_y_cambios_obsoletos(self):
+        solicitud = self.enviar().data
+        endpoint = reverse("mi-alta-albergue")
+        edicion = {
+            **self.datos, "nombre": "Nombre corregido", "actualizado_en": solicitud["actualizado_en"],
+            "estado": "APROBADA", "id": solicitud["id"],
+        }
+        self.client.force_authenticate(self.otro)
+        self.assertEqual(self.client.put(endpoint, edicion, format="multipart").status_code, 404)
+        self.client.force_authenticate(self.adoptante)
+        actualizada = self.client.put(endpoint, edicion, format="multipart")
+        self.assertEqual(actualizada.status_code, 200, actualizada.data)
+        self.assertEqual(actualizada.data["id"], solicitud["id"])
+        self.assertEqual(actualizada.data["estado"], "PENDIENTE")
+        self.assertEqual(actualizada.data["datos"]["nombre"], "Nombre corregido")
+        self.assertNotIn("actualizado_en", actualizada.data["datos"])
+        self.assertEqual(SolicitudAltaAlbergue.objects.count(), 1)
+        self.assertEqual(self.client.put(endpoint, edicion, format="multipart").status_code, 409)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.decidir(solicitud, "APROBADA").status_code, 409)
+        self.assertEqual(self.decidir(actualizada.data, "APROBADA").status_code, 200)
+        self.adoptante.refresh_from_db()
+        self.client.force_authenticate(self.adoptante)
+        self.assertEqual(self.client.put(endpoint, edicion, format="multipart").status_code, 403)
 
     def test_registro_ignora_roles_enviados_por_el_cliente(self):
         for rol in ("ADMIN", "ALBERGUE"):

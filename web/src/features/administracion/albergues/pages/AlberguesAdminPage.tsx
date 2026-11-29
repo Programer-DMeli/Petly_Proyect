@@ -6,7 +6,8 @@ import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage } from '../../../../services/http';
 import type { Shelter, Page } from '../../../../services/types';
-import CamposInstitucion, { institucionVacia } from '../../../albergue/perfil/CamposInstitucion';
+import CamposInstitucion from '../../../albergue/perfil/CamposInstitucion';
+import { institucionVacia } from '../../../albergue/perfil/datosInstitucion';
 import './albergues-admin.css';
 
 interface Account {

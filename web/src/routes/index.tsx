@@ -13,6 +13,7 @@ import AdoptanteLayout from '../layouts/AdoptanteLayout';
 import AlbergueLayout from '../layouts/AlbergueLayout';
 import AdminLayout from '../layouts/AdminLayout';
 import AltaAlberguePage from '../features/adoptante/perfil/pages/AltaAlberguePage';
+import { rutaAltaAlbergue } from '../features/albergue/perfil/altaAlbergue';
 import RevisarAltasAlberguesPage from '../features/administracion/albergues/pages/RevisarAltasAlberguesPage';
 import InicioAdminPage from '../features/administracion/inicio/InicioAdminPage';
 import ProtectedRoute from './ProtectedRoute';
@@ -74,6 +75,7 @@ export const router = createBrowserRouter([
       { path: 'registro', element: <AccesoPage register /> },
       { path: 'recuperacion', element: <RecuperacionPage /> },
       { path: 'cuenta-eliminada', element: <CuentaEliminadaPage /> },
+      { path: rutaAltaAlbergue, element: <ProtectedRoute role="ADOPTANTE"><AltaAlberguePage /></ProtectedRoute> },
       {
         path: 'adoptante',
         element: (
@@ -102,7 +104,6 @@ export const router = createBrowserRouter([
             ],
           },
           ...steps.map(({ id }) => ({ path: id, loader: () => replace(`${guidePath}/${id}`) })),
-          { path: 'registro-albergue', element: <AltaAlberguePage /> },
           { path: 'solicitudes', element: <SolicitudesAdoptantePage /> },
           { path: 'solicitudes/:solicitudId', element: <SeguimientoSolicitudPage /> },
           { path: 'seguimientos-postadopcion', element: <ReportesPostAdopcionPage /> },

@@ -4,7 +4,6 @@
   --guide-mint: #dff4e7;
   --guide-cream: #efedda;
   --guide-border: #c7dacf;
-  --guide-paw: url('/images/guia-adopcion/mascota-sprites.webp');
   --guide-map: url('/images/guia-adopcion/sendero.webp');
   --guide-map-height: min(clamp(268px, 29vw, 340px), clamp(252px, 34dvh, 340px));
   display: grid;
@@ -112,7 +111,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  background-image: var(--guide-paw);
+  background-image: url('/images/guia-adopcion/mascota-sprites.webp');
   background-position: 0 0;
   background-size: 200% 200%;
 }

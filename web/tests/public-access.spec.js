@@ -4,7 +4,7 @@ const origin = 'http://localhost:5173';
 const apiHeaders = {
   'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Credentials': 'true',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, content-type, x-petly-client',
 };
 
@@ -64,9 +64,13 @@ async function noHorizontalOverflow(page) {
   );
 }
 
-test('crear una cuenta para un albergue continúa al formulario de alta', async ({ page }) => {
+for (const width of [1440, 390]) test(`crear una cuenta para un albergue continúa al formulario de alta a ${width}px`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width, height: 900 });
+  if (width === 390) await page.emulateMedia({ reducedMotion: 'reduce' });
   const correo = 'persona@example.test';
   const datos = [];
+  let solicitud = null;
+  let consultas = 0;
   await mockPublicSession(page, () => ({
     json: { token: 'token-adoptante', expiresIn: 3600, user: { id: '7', correo, rol: 'ADOPTANTE' } },
   }));
@@ -75,19 +79,85 @@ test('crear una cuenta para un albergue continúa al formulario de alta', async 
     datos.push(route.request().postDataJSON());
     return route.fulfill({ status: 201, headers: apiHeaders, json: { id: 7, correo, rol: 'ADOPTANTE' } });
   });
-  await page.route('**/api/albergues/mi-solicitud-alta/', route =>
-    route.fulfill({ headers: apiHeaders, json: { solicitud: null } }),
-  );
+  await page.route('**/api/albergues/mi-solicitud-alta/', route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: apiHeaders });
+    if (route.request().method() === 'GET') {
+      consultas++;
+      return route.fulfill({ headers: apiHeaders, json: { solicitud } });
+    }
+    const body = route.request().postData();
+    if (route.request().method() === 'PUT') {
+      expect(body).toContain(solicitud.actualizado_en);
+      expect(body).toContain('Huellas de prueba editado');
+      solicitud = { ...solicitud, datos: { ...solicitud.datos, nombre: 'Huellas de prueba editado' },
+        actualizado_en: '2026-11-29T12:30:00Z' };
+      return route.fulfill({ status: 200, headers: apiHeaders, json: solicitud });
+    }
+    expect(body).toContain('Huellas de prueba');
+    solicitud = { id: 7, datos: { nombre: 'Huellas de prueba', direccion: 'Lima' }, estado: 'PENDIENTE',
+      actualizado_en: '2026-11-29T12:00:00Z' };
+    return route.fulfill({ status: 201, headers: apiHeaders, json: solicitud });
+  });
   await page.goto('/registro');
   await expect(page.getByRole('radio', { name: 'Quiero adoptar' })).toBeChecked();
   await page.getByRole('radio', { name: 'Quiero registrar un albergue' }).check();
+  await expect(page.getByRole('heading', { name: 'Tu albergue puede ayudar a más mascotas' })).toBeVisible();
   await page.getByLabel('Correo', { exact: true }).fill(correo);
   await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-prueba');
   await page.getByLabel('Confirmar contraseña', { exact: true }).fill('contraseña-prueba');
   await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
   await expect(page).toHaveURL('/adoptante/registro-albergue');
   await expect(page.getByLabel('Nombre del albergue')).toBeVisible();
+  await expect(page.locator('#workspace-navigation')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Abrir menú de navegación' })).toHaveCount(0);
   expect(datos).toEqual([{ correo, password: 'contraseña-prueba' }]);
+  await noHorizontalOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('registro-albergue.png'), fullPage: true });
+  await page.getByLabel('Nombre del albergue').fill('Huellas de prueba');
+  await page.getByLabel('Ubicación / dirección').fill('Lima');
+  await page.getByRole('button', { name: 'Enviar solicitud' }).press('Enter');
+  const felicitaciones = page.getByRole('heading', { name: '¡Felicitaciones! Tu solicitud fue enviada' });
+  await expect(felicitaciones).toBeFocused();
+  const foto = page.getByRole('img', { name: 'Un cachorro en brazos' });
+  await expect(foto).toBeVisible();
+  await expect.poll(() => foto.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.adoption-guide__mascot.is-jumping')).toHaveCSS('animation-name',
+    width === 390 ? 'none' : 'petly-guide-hop');
+  await noHorizontalOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('felicitaciones-albergue.png'), fullPage: true, animations: 'disabled' });
+  await page.getByRole('link', { name: 'Ver seguimiento de cuenta de albergue' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Seguimiento de cuenta de albergue' })).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'Pendiente de revisión' })).toBeVisible();
+  const volverInicio = page.getByRole('link', { name: 'Volver a Inicio' });
+  await expect(volverInicio).toBeVisible();
+  await expect(page.locator('#workspace-navigation')).toHaveCount(0);
+  await expect.poll(() => consultas).toBe(2);
+  const imagenSeguimiento = page.getByRole('img', { name: 'Un niño abraza a su perro en el jardín' });
+  await expect(imagenSeguimiento).toBeVisible();
+  await expect.poll(() => imagenSeguimiento.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  const tituloSeguimiento = page.getByRole('heading', { name: 'Seguimiento de cuenta de albergue' });
+  expect(await tituloSeguimiento.evaluate(heading => parseFloat(getComputedStyle(heading).fontSize)))
+    .toBeGreaterThanOrEqual(width === 390 ? 32 : 48);
+  await expect(page.locator('.alta-albergue__panel-estado')).toHaveCSS('animation-name',
+    width === 390 ? 'none' : 'alta-albergue-entrada');
+  await noHorizontalOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('seguimiento-albergue.png'), fullPage: true, animations: 'disabled' });
+  const editar = page.getByRole('link', { name: 'Editar solicitud de creación de albergue' });
+  await editar.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Editar solicitud de creación de albergue' })).toBeFocused();
+  await expect(page.getByLabel('Nombre del albergue')).toHaveValue('Huellas de prueba');
+  await page.getByLabel('Nombre del albergue').fill('Huellas de prueba editado');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByRole('heading', { name: 'Huellas de prueba editado' })).toBeVisible();
+  await expect(page.getByText('Guardamos los cambios de tu solicitud.')).toBeVisible();
+  solicitud = { ...solicitud, estado: 'RECHAZADA', motivo: 'Revisa la dirección.' };
+  await page.getByRole('button', { name: 'Actualizar estado' }).click();
+  await expect(page.getByText('Revisa la dirección.', { exact: false })).toBeVisible();
+  await editar.click();
+  await expect(page.getByLabel('Nombre del albergue')).toHaveValue('Huellas de prueba editado');
+  await page.getByRole('button', { name: 'Cancelar edición' }).click();
+  await volverInicio.press('Enter');
+  await expect(page).toHaveURL('/adoptante/catalogo');
 });
 
 test('el acceso conserva su composición en escritorio y móvil', async ({ page }) => {

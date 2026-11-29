@@ -11,6 +11,7 @@ type Props = {
   removeLabel: string;
   maxMb: number;
   error?: string;
+  inputRef?: (element: HTMLInputElement | null) => void;
   onSelect: (file: File | null) => void;
   onRemove: () => void;
 };
@@ -24,6 +25,7 @@ export default function SelectorImagen({
   removeLabel,
   maxMb,
   error,
+  inputRef,
   onSelect,
   onRemove,
 }: Props) {
@@ -68,7 +70,10 @@ export default function SelectorImagen({
         }}
       >
         <input
-          ref={input}
+          ref={element => {
+            input.current = element;
+            inputRef?.(element);
+          }}
           id={id}
           type="file"
           accept="image/jpeg,image/png"
@@ -100,7 +105,7 @@ export default function SelectorImagen({
         </div>
       )}
       {error && (
-        <p className="shelter-field-error" id={`${id}-error`}>
+        <p className="shelter-field-error" id={`${id}-error`} role="alert">
           {error}
         </p>
       )}

@@ -1,29 +1,6 @@
-const campos = {
-  nombre: 'Nombre del albergue',
-  direccion: 'Ubicación / dirección',
-  telefono: 'Teléfono de contacto',
-  email: 'Correo institucional',
-  sitio_web: 'Sitio web',
-  foto_url: 'URL de la foto del albergue',
-  horario_atencion: 'Horario de atención',
-  responsable_nombre: 'Nombre del responsable',
-  responsable_email: 'Correo del responsable',
-  responsable_telefono: 'Teléfono del responsable',
-} as const;
-
-export const institucionVacia = {
-  nombre: '', direccion: '', telefono: '', email: '', sitio_web: '', foto_url: '',
-  horario_atencion: '', responsable_nombre: '', responsable_email: '', responsable_telefono: '',
-  capacidad_maxima: 0, descripcion: '',
-};
-
-export type DatosInstitucion = typeof institucionVacia;
-
-export function etiquetaInstitucion(campo: string) {
-  if (campo === 'capacidad_maxima') return 'Capacidad máxima';
-  if (campo === 'descripcion') return 'Descripción institucional';
-  return campos[campo as keyof typeof campos] ?? campo;
-}
+import {
+  camposInstitucion, limiteCampoInstitucion, tipoCampoInstitucion, type DatosInstitucion,
+} from './datosInstitucion';
 
 export default function CamposInstitucion({ datos, onChange }: {
   datos: DatosInstitucion;
@@ -32,13 +9,12 @@ export default function CamposInstitucion({ datos, onChange }: {
   return (
     <>
       <div className="grid">
-        {(Object.keys(campos) as (keyof typeof campos)[]).map(campo => (
+        {(Object.keys(camposInstitucion) as (keyof typeof camposInstitucion)[]).map(campo => (
           <label key={campo}>
-            {campos[campo]}
-            <input type={campo.includes('email') ? 'email' : campo === 'sitio_web' || campo === 'foto_url' ? 'url' : 'text'}
+            {camposInstitucion[campo]}
+            <input type={tipoCampoInstitucion(campo)}
               required={campo === 'nombre' || campo === 'direccion'}
-              maxLength={campo === 'foto_url' ? 500 : campo.includes('telefono') ? 20
-                : campo === 'direccion' ? 255 : campo === 'horario_atencion' ? 100 : 150}
+              maxLength={limiteCampoInstitucion(campo)}
               value={datos[campo]}
               onChange={e => onChange({ ...datos, [campo]: e.target.value })}
             />

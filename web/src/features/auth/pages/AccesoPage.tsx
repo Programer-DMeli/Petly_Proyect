@@ -125,16 +125,18 @@ export default function AccesoPage({ register = false }: { register?: boolean })
             src="/images/mascotas-portada.webp"
             alt="Un perro y un gato que esperan encontrar un hogar"
           />
-          <p className="auth-register__eyebrow">Adopción responsable</p>
-          <h2>Una nueva historia puede empezar contigo</h2>
+          <p className="auth-register__eyebrow">{altaAlbergue ? 'Registro de albergues' : 'Adopción responsable'}</p>
+          <h2>{altaAlbergue ? 'Tu albergue puede ayudar a más mascotas' : 'Una nueva historia puede empezar contigo'}</h2>
           <p className="auth-register__description">
-            Crea tu cuenta y encuentra un compañero que encaje con tu estilo de vida.
+            {altaAlbergue
+              ? 'Crea tu cuenta para enviar los datos de tu institución y seguir el estado de la revisión.'
+              : 'Crea tu cuenta y encuentra un compañero que encaje con tu estilo de vida.'}
           </p>
-          <ul className="auth-register__benefits">
+          {!altaAlbergue && <ul className="auth-register__benefits">
             <li><AuthIcon name="arrow" /><span>Explora mascotas de distintos albergues</span></li>
             <li><AuthIcon name="heart" /><span>Guarda tus mascotas favoritas</span></li>
             <li><AuthIcon name="check" /><span>Consulta el avance de tus solicitudes</span></li>
-          </ul>
+          </ul>}
         </aside>
       )}
       <div className={register ? 'auth-register__content' : undefined}>

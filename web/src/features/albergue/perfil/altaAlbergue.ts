@@ -1,4 +1,7 @@
-import type { DatosInstitucion } from './CamposInstitucion';
+import type { DatosInstitucion } from './datosInstitucion';
+
+export const rutaAltaAlbergue = '/adoptante/registro-albergue';
+export const rutaFotoAlta = (id: number) => `/api/albergues/solicitudes-alta/${id}/foto/`;
 
 export const etiquetasAlta = {
   PENDIENTE: 'Pendiente de revisión',
@@ -15,4 +18,5 @@ export type SolicitudAlta = {
   albergue_id: number | null;
   revisada_en: string | null;
   actualizado_en: string;
+  tiene_foto?: boolean;
 };

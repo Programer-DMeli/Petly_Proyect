@@ -147,3 +147,44 @@ for (const rol of ['ADOPTANTE', 'ALBERGUE']) {
     expect(consultasAdmin).toEqual([]);
   });
 }
+
+for (const ancho of [1440, 390]) {
+  test(`revisión de alta con datos agrupados y decisión a ${ancho}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    const registro = {
+      id: 17, correo: correoLargo, estado: 'PENDIENTE', tiene_foto: true,
+      actualizado_en: '2026-11-29T10:00:00Z',
+      datos: { nombre: refugio.nombre, descripcion: refugio.descripcion, direccion: refugio.direccion,
+        capacidad_maxima: 0, responsable_nombre: refugio.responsable_nombre, responsable_email: correoLargo },
+    };
+    let decision;
+    await iniciarSesion(page, 'ADMIN', (url, responder, route) => {
+      if (url.pathname === '/api/albergues/') return responder({ count: 0, next: null, results: [] });
+      if (url.pathname === '/api/albergues/cuentas-disponibles/') return responder([]);
+      if (url.pathname === '/api/albergues/solicitudes-alta/')
+        return responder({ count: 1, next: null, results: [registro] });
+      if (url.pathname === '/api/albergues/solicitudes-alta/17/' && route.request().method() === 'PATCH') {
+        decision = route.request().postDataJSON();
+        return responder({ ...registro, estado: 'APROBADA', albergue_id: 11, tiene_foto: false });
+      }
+    });
+    if (ancho === 390) await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
+    await page.getByRole('navigation', { name: 'Navegación de administración' })
+      .getByRole('link', { name: 'Albergues y responsables' }).click();
+    await page.getByRole('link', { name: 'Revisar solicitudes de alta' }).click();
+    const fila = page.locator('.revision-alta__solicitud summary');
+    await expect(fila).toContainText('Pendiente de revisión');
+    await fila.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Información institucional' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Responsable del albergue' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Descargar foto del albergue' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Rechazar solicitud' })).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('revision-alta.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Aprobar solicitud' }).press('Enter');
+    await expect(fila).toBeFocused();
+    await expect(fila).toContainText('Aprobada');
+    await expect(page.getByText('Albergue vinculado #11')).toBeVisible();
+    expect(decision).toEqual({ estado: 'APROBADA', motivo: '', actualizado_en: registro.actualizado_en });
+  });
+}

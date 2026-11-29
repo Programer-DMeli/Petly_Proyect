@@ -1,0 +1,99 @@
+.revision-alta {
+  min-width: 0;
+  border-radius: 1.5rem;
+}
+
+.revision-alta__solicitud {
+  margin-block: 0.85rem;
+  min-width: 0;
+  border: 1px solid var(--petly-border);
+  border-radius: 1.125rem;
+  background: var(--petly-surface);
+}
+
+.revision-alta__solicitud summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.85rem 1rem;
+  border-radius: inherit;
+  cursor: pointer;
+  color: var(--petly-primary-dark);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.revision-alta__solicitud summary::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0 0.3rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.revision-alta__solicitud[open] summary::before { transform: rotate(45deg); }
+.revision-alta__solicitud summary > span:first-child { flex: 1 1 12rem; min-width: 0; }
+
+.revision-alta__estado {
+  padding: 0.24rem 0.7rem;
+  border-radius: 999px;
+  background: var(--petly-secondary);
+  font-size: 0.875rem;
+}
+
+.revision-alta__estado[data-estado='PENDIENTE'] { background: #fff1d6; color: #734713; }
+.revision-alta__estado[data-estado='RECHAZADA'] { background: #f9e9e5; color: #823832; }
+
+.revision-alta__contenido {
+  display: grid;
+  gap: 0.8rem;
+  padding: 0 clamp(0.65rem, 2vw, 1.25rem) 1.15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.revision-alta__contenido p { margin: 0; }
+.revision-alta__cuenta { display: grid; gap: 0.15rem; }
+
+.revision-alta__grupo {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.75rem, 2vw, 1.2rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 0.95rem;
+  background: var(--petly-background);
+}
+
+.revision-alta__grupo :is(h2, legend) {
+  margin: 0 0 0.65rem;
+  color: var(--petly-primary-dark);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.revision-alta__grupo legend { padding-inline: 0.4rem; }
+.revision-alta__grupo :is(h2, legend) svg { width: 1.2rem; height: 1.2rem; vertical-align: middle; }
+
+.revision-alta__grupo dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.65rem 1rem;
+  margin: 0;
+}
+
+.revision-alta__grupo dt { color: var(--petly-text-secondary); font-size: 0.875rem; font-weight: 700; }
+.revision-alta__grupo dd { margin: 0; }
+.revision-alta__dato-amplio { grid-column: 1 / -1; white-space: pre-wrap; }
+
+.revision-alta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.revision-alta__contenido button { min-height: 44px; }

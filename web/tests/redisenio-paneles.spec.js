@@ -1024,6 +1024,62 @@ test('Mi perfil permite iniciar el alta de un albergue desde la guía', async ({
 });
 
 for (const size of [sizes[0], sizes[2]]) {
+  test(`alta de albergue en ${size.name}: selecciona y envía la foto`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockApis(page, 'ADOPTANTE');
+    let envios = 0;
+    await page.route('**/api/albergues/mi-solicitud-alta/', async route => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { solicitud: null } });
+      envios++;
+      expect(route.request().headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/);
+      expect(route.request().postData()).toContain('name="foto_perfil"; filename="refugio.png"');
+      expect(route.request().postData()).toContain('Refugio Petly');
+      expect(route.request().postData()).not.toContain('name="foto_url"');
+      if (envios === 1) return route.fulfill({ status: 503, json: { detail: 'Error temporal al guardar.' } });
+      return route.fulfill({
+        status: 201, json: { id: 17, datos: { nombre: 'Refugio Petly' }, estado: 'PENDIENTE', tiene_foto: true },
+      });
+    });
+    await login(page, 'ADOPTANTE');
+    if (size.name === 'movil') await expect(page.getByRole('button', { name: 'Abrir menú de navegación' })).toBeVisible();
+    await adopterLink(page, 'Mi perfil');
+    await page.getByRole('link', { name: 'Registrar un albergue' }).click();
+
+    await page.getByLabel('Nombre del albergue').fill('Refugio Petly');
+    await page.getByLabel('Ubicación / dirección').fill('Av. Lima');
+    await expect(page.getByLabel('URL de la foto del albergue')).toHaveCount(0);
+    const foto = page.getByLabel('Subir foto del Albergue');
+    await page.getByLabel('Teléfono del responsable').focus();
+    await page.keyboard.press('Tab');
+    await expect(foto).toBeFocused();
+    await expect(page.locator('.pet-vet-dropzone')).toHaveCSS('outline-style', 'solid');
+    const selector = page.waitForEvent('filechooser');
+    await page.keyboard.press('Enter');
+    await (await selector).setFiles({ name: 'texto.txt', mimeType: 'text/plain', buffer: Buffer.from('texto') });
+    await expect(page.getByRole('alert')).toHaveText('Selecciona una foto JPEG o PNG.');
+    const enviar = page.getByRole('button', { name: 'Enviar solicitud' });
+    await enviar.click();
+    expect(envios).toBe(0);
+
+    await foto.setInputFiles({
+      name: 'refugio.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWz0AAAAASUVORK5CYII=', 'base64'),
+    });
+    const vista = page.getByRole('img', { name: 'Vista previa: subir foto del albergue' });
+    await expect(vista).toBeVisible();
+    await expect.poll(() => vista.evaluate(img => img.naturalWidth)).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await enviar.click();
+    await expect(page.getByText('Error temporal al guardar.')).toBeVisible();
+    await expect(vista).toBeVisible();
+    await expect(page.getByLabel('Nombre del albergue')).toHaveValue('Refugio Petly');
+    await enviar.click();
+    await expect(page.getByRole('heading', { name: '¡Felicitaciones! Tu solicitud fue enviada' })).toBeVisible();
+    expect(envios).toBe(2);
+  });
+}
+
+for (const size of [sizes[0], sizes[2]]) {
   test(`verificación de identidad en ${size.name}: guarda datos del DNI sin fotos`, async ({ page }, testInfo) => {
     await page.setViewportSize(size);
     await mockApis(page, 'ADOPTANTE', false, true);

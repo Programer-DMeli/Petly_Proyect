@@ -6,6 +6,7 @@ import { ConfirmarMensajesNoLeidosContext, MensajesNoLeidosContext, useMensajesN
 import { HistoriasPendientesContext, historiasPendientesApi } from './services/historiasPendientes';
 import { django } from './services/http';
 import WorkspaceHeader from './components/WorkspaceHeader';
+import { rutaAltaAlbergue } from './features/albergue/perfil/altaAlbergue';
 import { isShelterHome } from './features/albergue/perfil/shelterHomeRoute';
 import './styles/workspace.css';
 import './features/albergue/perfil/shelter-dashboard.css';
@@ -19,8 +20,9 @@ export default function App() {
   const pathname = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const isHome = pathname === '/';
   const isLanding = isHome || pathname === '/acceso';
+  const altaAlbergue = pathname === rutaAltaAlbergue;
   const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
-  const showSidebar = !isLanding && (session !== null || restoreStatus === 'ready');
+  const showSidebar = !isLanding && !altaAlbergue && (session !== null || restoreStatus === 'ready');
   const adminWorkspace = showSidebar && session?.identity.rol === 'ADMIN';
   const shelterWorkspace = showSidebar && session?.identity.rol === 'ALBERGUE';
   const adopterWorkspace = showSidebar && session?.identity.rol === 'ADOPTANTE';
@@ -59,7 +61,7 @@ export default function App() {
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>
-        <div className={`app${isLanding ? ' app--welcome' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
+        <div className={`app${isLanding ? ' app--welcome' : ''}${altaAlbergue ? ' app--alta-albergue' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
           <a className="skip-link" href="#contenido-principal">
             Saltar al contenido principal
           </a>
@@ -104,11 +106,11 @@ export default function App() {
                 </ConfirmarMensajesNoLeidosContext.Provider>
               )}
           </main>
-          <footer className="app__footer">
+          {!altaAlbergue && <footer className="app__footer">
             <div className="app__footer-content" ref={setFooterContent} />
             <strong>Petly</strong> · Adopción responsable <span aria-hidden="true"> · </span>
             <span>Cada encuentro merece una nueva oportunidad.</span>
-          </footer>
+          </footer>}
           <ScrollRestoration />
         </div>
       </HistoriasPendientesContext.Provider>

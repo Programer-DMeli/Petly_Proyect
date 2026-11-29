@@ -1,0 +1,274 @@
+.app--alta-albergue .app__main {
+  max-width: 72rem;
+  padding: clamp(0.85rem, 3vw, 2.5rem);
+}
+
+.alta-albergue {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2.25rem);
+  border-radius: clamp(1.15rem, 2.5vw, 1.85rem);
+}
+
+.alta-albergue > h1,
+.alta-albergue__felicitacion h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3.5vw, 2.65rem);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.alta-albergue h1[tabindex='-1']:focus { outline: none; }
+
+.alta-albergue form {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.alta-albergue fieldset {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 1.125rem;
+  background: #f2faf6;
+}
+
+.alta-albergue legend {
+  padding: 0 0.45rem;
+  color: var(--petly-primary);
+  font-weight: 800;
+}
+
+.alta-albergue legend svg,
+.alta-albergue .pet-vet-dropzone svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  vertical-align: middle;
+}
+
+.alta-albergue__campos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+}
+
+.alta-albergue__campos--responsable { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.alta-albergue__direccion { grid-column: span 2; }
+
+.alta-albergue__campos label,
+.alta-albergue__fila {
+  min-width: 0;
+}
+
+.alta-albergue__campos label {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.alta-albergue__campos :is(input, textarea) {
+  margin: 0;
+  min-height: 44px;
+  border-radius: 0.75rem;
+}
+
+.alta-albergue__fila {
+  grid-column: 1 / -1;
+}
+
+.alta-albergue__campos label small,
+.alta-albergue .shelter-field-error {
+  color: #943631;
+}
+
+.alta-albergue .shelter-image-selector {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.alta-albergue .pet-vet-dropzone {
+  min-height: 6.25rem;
+  padding-inline: 0.75rem;
+  border-color: #5f907e;
+}
+
+.alta-albergue .pet-vet-dropzone input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.alta-albergue .pet-vet-preview {
+  margin-top: 0.5rem;
+}
+
+.alta-albergue.alta-albergue__panel-estado {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: clamp(1.25rem, 4vw, 3.25rem);
+  min-height: clamp(26rem, 42vw, 35rem);
+  padding: clamp(1.25rem, 3.8vw, 2.75rem);
+  border-radius: clamp(1.35rem, 3vw, 2rem);
+  background: linear-gradient(133deg, var(--petly-surface) 15%, #e8f5ec 100%);
+  box-shadow: 0 1.25rem 3rem #24544218;
+  animation: alta-albergue-entrada 340ms ease-out both;
+}
+
+.alta-albergue__estado {
+  display: grid;
+  align-content: center;
+  gap: 1.2rem;
+  min-width: 0;
+}
+
+.alta-albergue__panel-estado .alta-albergue__estado h1 {
+  margin: 0;
+  max-width: 16ch;
+  font-size: clamp(2rem, 4vw, 3.15rem);
+  font-weight: var(--font-weight-extrabold);
+  line-height: 1.03;
+  overflow-wrap: anywhere;
+}
+
+.alta-albergue__resumen {
+  padding: clamp(1rem, 2.5vw, 1.45rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 1.15rem;
+  background: var(--petly-surface);
+  overflow-wrap: anywhere;
+}
+
+.alta-albergue .alta-albergue__resumen h2 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.45rem, 2.65vw, 2rem);
+  line-height: 1.15;
+}
+
+.alta-albergue__resumen p { margin-bottom: 0; }
+.alta-albergue__resumen h2 + p { margin-top: 0; font-size: 1.06rem; }
+
+.alta-albergue__resumen .alta-albergue__estado-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.85rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: var(--petly-secondary);
+  color: var(--petly-primary-dark);
+  font-weight: 800;
+}
+
+.alta-albergue__estado-etiqueta[data-estado='RECHAZADA'] { background: #faeae5; color: #843b35; }
+.alta-albergue__estado-etiqueta svg { width: 1.15rem; height: 1.15rem; flex: none; }
+
+.alta-albergue__acciones { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.alta-albergue__acciones :is(button, .button) { min-height: 44px; }
+.alta-albergue__acciones .button[aria-disabled='true'] { opacity: 0.65; cursor: wait; }
+
+.alta-albergue__panel-estado .alta-albergue__portada {
+  min-height: 100%;
+  max-height: none;
+  object-position: center;
+}
+
+.alta-albergue__celebracion {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: clamp(1rem, 4vw, 3rem);
+  background: var(--petly-background);
+  animation: alta-albergue-entrada 340ms ease-out both;
+}
+
+.alta-albergue__felicitacion {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: clamp(0.85rem, 2vw, 1.35rem);
+  min-width: 0;
+}
+
+.alta-albergue__felicitacion p {
+  margin: 0.75rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.alta-albergue__mascota {
+  --mascot-size: 6.5rem;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  aspect-ratio: 1;
+  border: 1px dashed #b6752c;
+  border-radius: 50%;
+  background: #fff4df;
+}
+
+.alta-albergue__mascota > svg {
+  position: absolute;
+  inset: 0.35rem auto auto -0.35rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  color: #98611f;
+}
+
+.alta-albergue__portada {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 20rem;
+  max-height: 31rem;
+  border-radius: 1.2rem;
+  object-fit: cover;
+  object-position: 62% 50%;
+}
+
+.alta-albergue__seguimiento {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  border-radius: 0.75rem;
+}
+
+.alta-albergue__seguimiento svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+@keyframes alta-albergue-entrada {
+  from { opacity: 0; transform: translateY(0.45rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 850px) {
+  .alta-albergue__campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .alta-albergue__celebracion,
+  .alta-albergue.alta-albergue__panel-estado { grid-template-columns: minmax(0, 1fr); }
+  .alta-albergue__portada,
+  .alta-albergue__panel-estado .alta-albergue__portada { height: auto; min-height: 0; aspect-ratio: 4 / 3; }
+}
+
+@media (max-width: 520px) {
+  .alta-albergue__campos { grid-template-columns: minmax(0, 1fr); }
+  .alta-albergue__direccion { grid-column: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alta-albergue__celebracion,
+  .alta-albergue.alta-albergue__panel-estado { animation: none; }
+}
