@@ -1,0 +1,228 @@
+.publicaciones__cabecera,
+.publicaciones__detalle-cabecera,
+.publicaciones__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.publicaciones__cabecera {
+  margin-bottom: 1rem;
+  padding: clamp(0.85rem, 2.4vw, 1.55rem);
+  border-radius: 24px;
+  background: linear-gradient(110deg, var(--petly-secondary), var(--petly-surface));
+  border: 1px solid var(--petly-border);
+}
+
+.publicaciones .publicaciones__cabecera :is(h1, p),
+.publicaciones .publicaciones__detalle-cabecera :is(h2, p) {
+  margin: 0;
+}
+
+.publicaciones__icono {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--petly-primary);
+  color: white;
+}
+
+.publicaciones__columnas,
+.publicaciones__resultado {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.publicaciones__bandeja,
+.publicaciones__detalle {
+  min-width: 0;
+  padding: clamp(0.85rem, 2vw, 1.2rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 24px;
+  background: var(--petly-surface);
+  overflow-wrap: anywhere;
+}
+
+.publicaciones__bandeja {
+  background: var(--shelter-glass-solid);
+}
+
+.publicaciones__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.publicaciones__filtros button,
+.publicaciones__bandeja li button {
+  background: var(--petly-surface);
+  border: 1px solid var(--petly-border);
+  color: var(--petly-primary-dark);
+}
+
+.publicaciones__filtros button[aria-pressed='true'],
+.publicaciones__bandeja li button[aria-current='true'] {
+  background: var(--petly-secondary);
+  border-color: var(--petly-primary);
+}
+
+.publicaciones__bandeja ul {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.publicaciones__bandeja li button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  text-align: left;
+}
+
+.publicaciones__bandeja > a {
+  display: inline-block;
+  margin-top: 0.8rem;
+}
+
+.publicaciones__detalle-cabecera {
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.publicaciones__detalle-cabecera p,
+.publicaciones__resultado figcaption {
+  color: var(--petly-text-secondary);
+  font-size: 0.9rem;
+}
+
+.publicaciones__estado {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  color: var(--petly-primary-dark);
+  background: var(--petly-secondary);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.publicaciones__estado[data-estado='PENDIENTE'] {
+  background: #ebf0ec;
+}
+
+.publicaciones__estado[data-estado='RESERVADO'] {
+  background: #ffebd2;
+  color: #674620;
+}
+
+.publicaciones__estado:is([data-estado='FALLIDO'], [data-estado='ATRASADA']) {
+  background: #fee7e3;
+  color: #8b2528;
+}
+
+.publicaciones__resultado figure {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin: 0;
+}
+
+.publicaciones__resultado img,
+.publicaciones__preview {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: 18px;
+  background: var(--shelter-glass-solid);
+  object-fit: contain;
+}
+
+.publicaciones__preview {
+  padding: 1rem;
+}
+
+.publicaciones__texto {
+  min-width: 0;
+}
+
+.publicaciones__texto textarea {
+  width: 100%;
+}
+
+.publicaciones button {
+  min-height: 44px;
+}
+
+.publicaciones__resultado button,
+.publicaciones__detalle > button {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.publicaciones :is(button, a):focus-visible {
+  outline: 2px solid var(--petly-primary);
+  outline-offset: 3px;
+}
+
+@media (min-width: 1180px) {
+  .publicaciones__columnas {
+    grid-template-columns: minmax(16rem, 0.72fr) minmax(0, 1.8fr);
+  }
+}
+
+.publicaciones__programacion {
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--petly-border);
+  padding-top: 0.75rem;
+}
+
+.publicaciones__horario {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
+.publicaciones__horario label,
+.publicaciones__horario input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.publicaciones > .publicaciones__filtros {
+  margin-bottom: 0.9rem;
+}
+
+.publicaciones__marketing-form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.publicaciones__marketing-form :is(h2, p, label) {
+  margin: 0;
+}
+
+.publicaciones__marketing-form :is(input, select, textarea) {
+  min-width: 0;
+  width: 100%;
+}
+
+.publicaciones__marketing-form > button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

@@ -62,7 +62,7 @@ test('Sprint 2 real: favoritos, disponibilidad, fotos privadas, eventos y afiche
   await expect(card.getByText('Descripción editada en React.',{exact:true})).toBeVisible();
   await o.screenshot({path:'../docs/evidencias/sprint2-eventos-integrados.png',fullPage:true});
   await nav(a,'/adoptante/eventos');await expect(a.getByRole('heading',{name:title,exact:true})).toBeVisible();
-  o.on('dialog',d=>d.accept());await card.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(card.getByText('CANCELADO',{exact:true})).toBeVisible();
+  o.on('dialog',d=>d.accept());await card.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(card.getByText('Cancelado',{exact:true})).toBeVisible();
   await a.getByRole('button',{name:'Actualizar eventos',exact:true}).click();
   await a.getByRole('button',{name:/^Finalizados/}).click();
   await expect(a.locator('article').filter({has:a.getByRole('heading',{name:title,exact:true})}).getByText('Cancelado',{exact:true})).toBeVisible();
@@ -70,7 +70,8 @@ test('Sprint 2 real: favoritos, disponibilidad, fotos privadas, eventos y afiche
   const pet=o.locator('article').filter({has:o.getByRole('heading',{name:'Integración S2 0',exact:true})}).first();
   await pet.getByRole('button',{name:'Ver opciones de Integración S2 0',exact:true}).click();
   await pet.getByRole('button',{name:'Generar afiche con IA',exact:true}).click();
-  const download=o.getByRole('button',{name:'Descargar PNG',exact:true});await expect(download).toBeEnabled();
+  await expect(o).toHaveURL(/albergue\/publicaciones\?pedido=\d+/);
+  const download=o.getByRole('button',{name:'Descargar PNG',exact:true});await expect(download).toBeEnabled({timeout:120000});
   const downloaded=o.waitForEvent('download');await download.click();const file=await downloaded;await file.saveAs('../docs/evidencias/sprint2-afiche-integrado.png');
   const bytes=fs.readFileSync('../docs/evidencias/sprint2-afiche-integrado.png');expect(bytes.readUInt32BE(16)).toBe(1080);expect(bytes.readUInt32BE(20)).toBe(1350);
   expect(errors).toEqual([]);

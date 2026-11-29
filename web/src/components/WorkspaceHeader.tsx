@@ -90,6 +90,7 @@ const groups: Record<Role, Group[]> = {
     {
       label: 'Comunidad',
       items: [
+        { label: 'Mis publicaciones', to: '/albergue/publicaciones' },
         {
           label: 'Testimonios destacados',
           to: '/albergue/testimonios',
@@ -164,6 +165,7 @@ const shelterIcons: Record<string, PetlyIconName> = {
   '/albergue/casos-exito': 'heart',
   '/albergue/testimonios': 'heart',
   '/albergue/eventos': 'calendar',
+  '/albergue/publicaciones': 'file',
   '/albergue/necesidades': 'gift',
 };
 const shelterLabels: Record<string, string> = {

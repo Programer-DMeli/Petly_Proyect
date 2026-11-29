@@ -462,7 +462,7 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       await solicitud.getByRole('button', { name: 'Cerrar', exact: true }).click();
       await shelterLink(page, 'Eventos de adopción'); await expect(page.getByRole('button', { name: 'Publicar evento', exact: true })).toBeVisible();
       await page.getByLabel('Título del evento').fill('Evento de interfaz');await page.getByLabel('Descripción del evento').fill('Prueba de publicación sin escribir datos reales.');await page.getByLabel('Inicio del evento').fill('2040-11-01T10:00');await page.getByLabel('Fin del evento').fill('2040-11-01T12:00');await page.getByLabel('Ubicación del evento').fill('Lima');await page.getByLabel('Contacto público del evento').fill('refugio@example.test');await page.getByRole('button',{name:'Publicar evento',exact:true}).click();
-      const eventCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Evento de interfaz',exact:true})});await expect(eventCard).toBeVisible();page.on('dialog',dialog=>dialog.accept());await eventCard.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(eventCard.getByText('CANCELADO',{exact:true})).toBeVisible();await fits(page);
+      const eventCard=page.locator('article').filter({has:page.getByRole('heading',{name:'Evento de interfaz',exact:true})});await expect(eventCard).toBeVisible();page.on('dialog',dialog=>dialog.accept());await eventCard.getByRole('button',{name:'Cancelar evento',exact:true}).click();await expect(eventCard.getByText('Cancelado',{exact:true})).toBeVisible();await fits(page);
     } else {
       const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
       await expect(home.locator('.admin-home__metric dd:first-of-type')).toHaveText(['2', '1', '20']);
@@ -1479,3 +1479,236 @@ for (const size of [sizes[0], sizes[2]]) {
     });
   }
 }
+
+test('el albergue publica y gestiona tarjetas y el adoptante abre el aviso del evento', async ({ page, browser }, testInfo) => {
+  await page.setViewportSize(sizes[0]);
+  await mockApis(page, 'ALBERGUE', false, true);
+  const eventoAnterior = {
+    id: 1, titulo: 'Encuentro anterior', descripcion: 'Una jornada de la comunidad.',
+    inicio: '2026-11-15T15:00:00Z', fin: '2026-11-15T18:00:00Z', ubicacion: 'Lima',
+    contacto_publico: 'refugio@example.test', cancelado: false, albergue_nombre: initialShelter.nombre,
+  };
+  const datos = {
+    titulo: 'Jornada Huellas Verdes', descripcion: 'Conoce a los perros y gatos del refugio.',
+    inicio: '2099-12-03T11:00:00-05:00', fin: '2099-12-03T14:00:00-05:00',
+    ubicacion: 'Parque de la Familia, San Juan de Miraflores, Lima', contacto_publico: 'eventos@example.test',
+  };
+  const eventos = [eventoAnterior];
+  let publicaciones = 0;
+  let liberarError;
+  const respuestaFallida = new Promise(resolve => { liberarError = resolve; });
+  await page.route('**/api/eventos/**', async route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      publicaciones++;
+      expect(request.postDataJSON()).toEqual(datos);
+      if (publicaciones === 1) {
+        await respuestaFallida;
+        return route.fulfill({ status: 503, json: { detail: 'Intenta de nuevo en unos minutos.' } });
+      }
+      eventos.push({ ...datos, id: 2, albergue_nombre: initialShelter.nombre, cancelado: false });
+      return route.fulfill({ status: 201, json: eventos[1] });
+    }
+    if (request.method() === 'PATCH') {
+      const cambios = request.postDataJSON();
+      expect(cambios).not.toHaveProperty('inicio');
+      Object.assign(eventos[1], cambios);
+      return route.fulfill({ json: eventos[1] });
+    }
+    return route.fulfill({ json: { results: eventos, next: null } });
+  });
+  await login(page, 'ALBERGUE');
+  await shelterNav(page).getByRole('link', { name: 'Eventos de adopción' }).click();
+  const form = page.getByRole('form', { name: 'Publicar evento' });
+  const titulo = form.getByLabel('Título del evento');
+  const fin = form.getByLabel('Fin del evento');
+  const guardar = form.getByRole('button', { name: 'Publicar evento' });
+  await titulo.fill(datos.titulo);
+  await titulo.press('Tab');
+  await expect(form.getByLabel('Descripción del evento')).toBeFocused();
+  await form.getByLabel('Descripción del evento').fill(datos.descripcion);
+  await form.getByLabel('Inicio del evento').fill('2099-12-03T11:00');
+  await fin.fill('2099-12-03T10:00');
+  await form.getByLabel('Ubicación del evento').fill(datos.ubicacion);
+  await form.getByLabel('Contacto público del evento').fill(datos.contacto_publico);
+  await guardar.click();
+  await expect(fin).toHaveAccessibleDescription('El fin debe ser posterior al inicio.');
+  expect(publicaciones).toBe(0);
+
+  await fin.fill('2099-12-03T14:00');
+  await guardar.dblclick();
+  await expect(form.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
+  liberarError();
+  await expect(page.getByRole('alert')).toContainText('Intenta de nuevo en unos minutos.');
+  expect(publicaciones).toBe(1);
+  await expect(titulo).toHaveValue(datos.titulo);
+  await guardar.click();
+  await expect(page.getByText('Evento publicado. Los adoptantes recibirán un aviso en Petly.')).toBeVisible();
+  const tarjeta = page.getByRole('article', { name: datos.titulo });
+  const anterior = page.getByRole('article', { name: eventoAnterior.titulo });
+  await expect(tarjeta.getByText('Programado')).toBeVisible();
+  await expect(tarjeta.getByText(datos.ubicacion)).toBeVisible();
+  await expect(anterior.getByText('Finalizado')).toBeVisible();
+  const [primera, segunda] = await Promise.all([anterior.boundingBox(), tarjeta.boundingBox()]);
+  expect(primera.y).toBe(segunda.y);
+  await page.screenshot({ path: testInfo.outputPath('eventos-escritorio.png'), fullPage: true });
+
+  await page.setViewportSize(sizes[2]);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(sizes[2].width);
+  expect((await tarjeta.boundingBox()).y).toBeGreaterThan((await anterior.boundingBox()).y);
+  await page.screenshot({ path: testInfo.outputPath('eventos-movil.png'), fullPage: true });
+  await tarjeta.getByRole('button', { name: 'Editar evento' }).click();
+  const tituloEditado = page.getByRole('form', { name: 'Editar evento' }).getByLabel('Título del evento');
+  await expect(tituloEditado).toBeFocused();
+  await expect(tituloEditado).toHaveValue(datos.titulo);
+  const actualizado = 'Jornada Vecinal Huellas Verdes';
+  await tituloEditado.fill(actualizado);
+  await page.getByRole('button', { name: 'Guardar evento' }).click();
+  const editado = page.getByRole('article', { name: actualizado });
+  await expect(editado).toBeVisible();
+
+  const adoptante = await browser.newPage();
+  await mockApis(adoptante, 'ADOPTANTE', false, true);
+  let leido = null;
+  await adoptante.route('**/api/eventos/**', route => route.fulfill({ json: { results: eventos, next: null } }));
+  await adoptante.route('**/api/acceso/notificaciones/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/eventos/')) return route.fulfill({ status: 204 });
+    const aviso = {
+      id: 42, evento_adopcion_id: 2, tipo: 'NUEVO_EVENTO_ADOPCION',
+      titulo: 'Nuevo evento de adopción', mensaje: actualizado, albergue_nombre: initialShelter.nombre,
+      ocurrido_en: '2026-11-26T12:00:00Z', mascota_id: null, solicitud_id: null,
+    };
+    if (path.endsWith('/42/leer/')) {
+      leido = '2026-11-26T12:10:00Z';
+      return route.fulfill({ json: { ...aviso, leido_en: leido } });
+    }
+    return route.fulfill({ json: { results: [{ ...aviso, leido_en: leido }], no_leidas: leido ? 0 : 1 } });
+  });
+  await login(adoptante, 'ADOPTANTE');
+  await adoptante.getByRole('button', { name: 'Avisos, 1 sin leer', exact: true }).click();
+  const aviso = adoptante.getByRole('button', { name: /Nuevo evento de adopción.*Jornada Vecinal/ });
+  await expect(aviso).toContainText('Ver evento');
+  await aviso.click();
+  await expect(adoptante).toHaveURL('/adoptante/eventos#evento-2');
+  await expect(adoptante.getByRole('article', { name: actualizado })).toBeFocused();
+  await expect(adoptante.getByRole('button', { name: 'Avisos', exact: true })).toBeVisible();
+
+  page.once('dialog', dialog => dialog.accept());
+  await editado.getByRole('button', { name: 'Cancelar evento' }).click();
+  await expect(editado.getByText('Cancelado')).toBeVisible();
+  await expect(editado.getByRole('button')).toHaveCount(0);
+  await adoptante.reload({ waitUntil: 'domcontentloaded' });
+  await expect(adoptante.getByRole('button', { name: /^Finalizados/ })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(adoptante.getByRole('article', { name: actualizado })).toBeFocused();
+  await adoptante.close();
+});
+
+test('Mis publicaciones aprueba una idea con horario de Lima y abre el aviso del resultado', async ({ page }) => {
+  await page.setViewportSize(sizes[0]);
+  await mockApis(page, 'ALBERGUE', false, true);
+  const idea = {
+    id: 7, categoria: 'EDUCATIVA', titulo: 'Prepara la llegada de tu gato',
+    texto_redes: 'Ofrece agua y un refugio tranquilo.', llamada_accion: 'Conoce más en Petly',
+    necesario_para: '2099-03-01T16:00:00-05:00',
+  };
+  let creada = false, aprobada = false, lista = false, leida = false;
+  const pedido = {
+    id: 43, publicacion: true, tipo: 'CAMPANA', mascota: null, evento: null,
+    datos_afiche: { campana: { titulo: 'Tres cosas antes de adoptar un gato', categoria: 'EDUCATIVA' } },
+    necesario_para: '2099-03-01T18:30:00-05:00', generar_desde: '2099-03-01T18:28:00-05:00',
+    creado_en: '2026-11-29T08:00:00Z', intentos: 1, atrasada: false, desactualizada: false,
+    texto_publicacion: { ...idea, titulo: 'Tres cosas antes de adoptar un gato' },
+  };
+  await page.route('**/api/mascotas/publicaciones/**', route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.pathname.endsWith('/ideas/')) {
+      if (request.method() === 'POST') {
+        expect(request.postDataJSON()).toEqual({
+          categoria: 'EDUCATIVA', tema: 'Tres cosas que debes saber antes de adoptar un gato',
+        });
+        creada = true;
+        return route.fulfill({ status: 201, json: idea });
+      }
+      return route.fulfill({ json: { results: creada && !aprobada ? [idea] : [], next: null } });
+    }
+    if (url.pathname.endsWith('/aprobar/')) {
+      expect(request.postDataJSON()).toEqual({
+        titulo: pedido.texto_publicacion.titulo, texto_redes: idea.texto_redes,
+        llamada_accion: idea.llamada_accion, necesario_para: '2099-03-01T18:30:00-05:00',
+      });
+      aprobada = true;
+      return route.fulfill({ status: 201, json: { ...pedido, estado: 'PENDIENTE' } });
+    }
+    return route.fulfill({ json: { results: [], next: null } });
+  });
+  await page.route('**/api/mascotas/afiches/43/', route => route.fulfill({
+    json: { ...pedido, estado: lista ? 'COMPLETADO' : 'PENDIENTE',
+      completado_en: lista ? '2099-03-01T18:29:20-05:00' : null,
+      png_url: lista ? '/api/mascotas/afiches/43/png/' : null },
+  }));
+  await page.route('**/api/mascotas/afiches/43/png/', route => route.fulfill({ path: 'public/images/carruseles/imagen_4.png' }));
+  await page.route('**/api/acceso/notificaciones/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const aviso = { id: 46, tipo: 'PUBLICACION_LISTA', publicacion_afiche_id: 43, titulo: 'Publicación lista',
+      mensaje: pedido.texto_publicacion.titulo, ocurrido_en: '2026-11-29T08:30:00Z', leido_en: leida ? '2026-11-29T08:30:10Z' : null };
+    if (path.endsWith('/46/leer/')) {
+      leida = true;
+      return route.fulfill({ json: aviso });
+    }
+    return route.fulfill({ json: { results: lista ? [aviso] : [], no_leidas: lista && !leida ? 1 : 0 } });
+  });
+  await login(page, 'ALBERGUE');
+  await shelterNav(page).getByRole('link', { name: 'Mis publicaciones' }).click();
+  await page.getByRole('button', { name: 'Asistente de marketing' }).click();
+  await page.getByLabel('Tema (opcional)').fill('Tres cosas que debes saber antes de adoptar un gato');
+  await page.getByRole('button', { name: 'Sugerir idea' }).click();
+  const titulo = page.getByLabel('Título del post');
+  await expect(titulo).toHaveValue(idea.titulo);
+  await titulo.fill(pedido.texto_publicacion.titulo);
+  await page.getByLabel('Necesario para (hora de Lima)').fill('2099-03-01T18:30');
+  await page.getByRole('button', { name: 'Aprobar y programar' }).click();
+  await expect(page).toHaveURL('/albergue/publicaciones?pedido=43');
+  await expect(page.getByText(/Necesario para/)).toBeVisible();
+  await expect(page.getByText(/Inicio previsto/)).toBeVisible();
+
+  lista = true;
+  await page.getByRole('button', { name: /^Avisos/ }).click();
+  await page.getByRole('button', { name: /Publicación lista.*Ver publicación/ }).click();
+  await expect(page).toHaveURL('/albergue/publicaciones?pedido=43');
+  await expect(page.getByRole('img', { name: /Vista previa de Tres cosas/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Posts preparados' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => leida).toBe(true);
+});
+
+test('Mis publicaciones reconoce un afiche anterior y admite un encargo nuevo sin texto', async ({ page }) => {
+  await page.setViewportSize(sizes[0]);
+  await mockApis(page, 'ALBERGUE', false, true);
+  await page.route('**/api/mascotas/afiches/5/', route => route.fulfill({
+    json: { id: 5, mascota: 1, estado: 'PENDIENTE', datos_afiche: { nombre: initialShelter.nombre } },
+  }));
+  const nuevo = {
+    id: 6, publicacion: true, estado: 'PENDIENTE', datos_afiche: { mascota: { nombre: 'Luna' } },
+    creado_en: '2026-11-29T08:00:00Z', intentos: 0,
+  };
+  await page.route('**/api/mascotas/afiches/6/', route => route.fulfill({ json: nuevo }));
+  await page.route('**/api/mascotas/publicaciones/**', route => {
+    if (route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toEqual({ mascota: 1 });
+      return route.fulfill({ status: 201, json: nuevo });
+    }
+    return route.fulfill({ json: { results: [nuevo], next: null, previous: null } });
+  });
+  await login(page, 'ALBERGUE');
+  await page.goto('/albergue/publicaciones?pedido=5', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Afiche de adopción anterior' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir afiche original' })).toHaveAttribute('href', '/albergue/mascotas?afiche=1&pedido=5');
+  await page.getByRole('link', { name: 'Ver mascotas registradas' }).click();
+  const tarjeta = page.getByRole('article', { name: 'Luna', exact: true });
+  await tarjeta.getByRole('button', { name: 'Ver opciones de Luna' }).click();
+  await tarjeta.getByRole('button', { name: 'Generar afiche con IA' }).click();
+  await expect(page).toHaveURL('/albergue/publicaciones?pedido=6');
+  const detalle = page.getByRole('region', { name: 'Publicación', exact: true });
+  await expect(detalle.getByRole('heading', { name: 'Luna' })).toBeVisible();
+  await expect(detalle.getByText('En cola')).toBeVisible();
+});

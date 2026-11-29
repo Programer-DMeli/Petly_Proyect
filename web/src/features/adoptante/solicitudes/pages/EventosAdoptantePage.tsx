@@ -1,21 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon from '../../../../components/PetlyIcon';
-import { django, errorMessage } from '../../../../services/http';
+import { django, errorMessage, mediaUrl } from '../../../../services/http';
+import { estadoEvento, type EventoAdopcion as Evento, type PaginaEventos } from '../../../shared/eventosAdopcion';
 import './eventos-adoptante.css';
-
-type Evento = {
-  id: number;
-  titulo: string;
-  descripcion: string;
-  inicio: string;
-  fin: string;
-  ubicacion: string;
-  contacto_publico: string;
-  cancelado: boolean;
-  albergue_nombre: string;
-};
-type Pagina = Evento[] | { results: Evento[]; next?: string | null };
 
 const zona = { timeZone: 'America/Lima' };
 const dia = new Intl.DateTimeFormat('es-PE', { ...zona, day: '2-digit' });
@@ -45,12 +34,6 @@ function EventoIcon({ name }: { name: keyof typeof iconos }) {
     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconos[name]} /></svg>;
 }
 
-function estadoDe(evento: Evento, ahora: number): keyof typeof estados {
-  if (evento.cancelado) return 'cancelado';
-  if (Date.parse(evento.fin) <= ahora) return 'finalizado';
-  return Date.parse(evento.inicio) <= ahora ? 'activo' : 'programado';
-}
-
 function descargarCalendario(evento: Evento) {
   const instante = (date: Date) => date.toISOString().replace(/[-:]|\.\d+/g, '');
   const texto = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n|[\r\n]/g, '\\n')
@@ -75,7 +58,7 @@ function TarjetaEvento({ evento, estado }: { evento: Evento; estado: keyof typeo
   const fin = new Date(evento.fin);
   const fechasValidas = Number.isFinite(+inicio) && Number.isFinite(+fin);
   const { texto, icono } = estados[estado];
-  return <article className="adopter-event" aria-labelledby={`adopter-event-${evento.id}`}>
+  return <article className="adopter-event" id={`evento-${evento.id}`} tabIndex={-1} aria-labelledby={`adopter-event-${evento.id}`}>
     {fechasValidas && <time className="adopter-event__date" dateTime={evento.inicio}>
       <strong>{dia.format(inicio)}</strong><span>{mes.format(inicio).replace('.', '')}</span><span>{anio.format(inicio)}</span>
     </time>}
@@ -85,6 +68,10 @@ function TarjetaEvento({ evento, estado }: { evento: Evento; estado: keyof typeo
         {texto}
       </span>
       <h2 id={`adopter-event-${evento.id}`}>{evento.titulo}</h2>
+      {evento.afiche?.png_url && (
+        <img className="adopter-event__poster" src={mediaUrl(evento.afiche.png_url)}
+          alt={`Afiche de ${evento.titulo}`} loading="lazy" />
+      )}
       {evento.descripcion.length > 240 ? <details>
         <summary>Leer descripción</summary><p className="adopter-event__description">{evento.descripcion}</p>
       </details> : <p className="adopter-event__description">{evento.descripcion}</p>}
@@ -109,6 +96,8 @@ function TarjetaEvento({ evento, estado }: { evento: Evento; estado: keyof typeo
 }
 
 export default function EventosAdoptantePage() {
+  const { hash } = useLocation();
+  const eventoId = /^#evento-[1-9]\d*$/.test(hash) ? Number(hash.slice(8)) : null;
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [vista, setVista] = useState<'proximos' | 'finalizados'>('proximos');
   const [busqueda, setBusqueda] = useState('');
@@ -160,12 +149,19 @@ export default function EventosAdoptantePage() {
         let page = 1;
         let next = false;
         do {
-          const result: Pagina = await django<Pagina>(`/api/eventos/?historial=1&page=${page++}`, { signal });
+          const result = await django<PaginaEventos>(`/api/eventos/?historial=1&page=${page++}`, { signal });
           if (signal.aborted) return;
           items.push(...(Array.isArray(result) ? result : result.results));
           next = !Array.isArray(result) && Boolean(result.next);
         } while (next);
         setEventos(items);
+        const seleccionado = items.find(evento => evento.id === eventoId);
+        if (seleccionado) {
+          const estado = estadoEvento(seleccionado, Date.now());
+          setVista(estado === 'activo' || estado === 'programado' ? 'proximos' : 'finalizados');
+          setBusqueda('');
+          setBusquedaAbierta(false);
+        }
       } catch (cause) {
         if (!signal.aborted) setError(errorMessage(cause));
       } finally {
@@ -174,10 +170,14 @@ export default function EventosAdoptantePage() {
     }
     void cargar();
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, eventoId]);
+
+  useEffect(() => {
+    if (!loading && eventoId) document.getElementById(`evento-${eventoId}`)?.focus();
+  }, [loading, eventoId]);
 
   const ahora = Date.now();
-  const registros = eventos.map(evento => ({ evento, estado: estadoDe(evento, ahora) }));
+  const registros = eventos.map(evento => ({ evento, estado: estadoEvento(evento, ahora) }));
   const proximos = registros.filter(({ estado }) => estado === 'activo' || estado === 'programado');
   const finalizados = registros.filter(({ estado }) => estado === 'finalizado' || estado === 'cancelado');
   const normalizar = (valor: string) => valor.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-PE');

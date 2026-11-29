@@ -175,3 +175,20 @@
   .adopter-event__facts > div { flex-direction: column; }
   .adopter-event__facts span + span { padding-inline-start: 0; border: 0; }
 }
+
+.adopter-event[id] {
+  scroll-margin-top: 6rem;
+}
+
+.adopter-event:focus {
+  outline: 2px solid var(--petly-primary);
+  outline-offset: 3px;
+}
+
+.adopter-event__poster {
+  width: min(100%, 18rem);
+  aspect-ratio: 4 / 5;
+  height: auto;
+  object-fit: contain;
+  border-radius: 15px;
+}

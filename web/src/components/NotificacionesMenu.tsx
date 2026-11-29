@@ -16,7 +16,7 @@ import type { AvisoAdoptante } from '../services/types';
 import PetlyIcon from './PetlyIcon';
 
 type AvisoBandeja = Pick<AvisoAdoptante, 'id' | 'solicitud_id' | 'mascota_id' | 'mascota_nombre' |
-  'tipo' | 'titulo' | 'mensaje' | 'ocurrido_en' | 'leido_en' | 'seguimiento_id' | 'programado_para' | 'fecha_limite'> &
+  'tipo' | 'titulo' | 'mensaje' | 'ocurrido_en' | 'leido_en' | 'seguimiento_id' | 'evento_adopcion_id' | 'publicacion_afiche_id' | 'programado_para' | 'fecha_limite'> &
   Partial<Pick<AvisoAdoptante, 'albergue_nombre'>>;
 
 type Props = {
@@ -156,7 +156,13 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                   {avisos.map(aviso => {
                     const programacion = aviso.tipo === 'SEGUIMIENTO_PROGRAMADO';
                     const nuevaMascota = aviso.tipo === 'NUEVA_MASCOTA' || aviso.tipo === 'NUEVA_COINCIDENCIA';
-                    const destino = role === 'ALBERGUE' && aviso.solicitud_id
+                    const nuevoEvento = role === 'ADOPTANTE' && aviso.tipo === 'NUEVO_EVENTO_ADOPCION';
+                    const publicacion = role === 'ALBERGUE' && aviso.tipo === 'PUBLICACION_LISTA';
+                    const destino = publicacion && aviso.publicacion_afiche_id
+                      ? `/albergue/publicaciones?pedido=${aviso.publicacion_afiche_id}`
+                      : nuevoEvento && aviso.evento_adopcion_id
+                      ? `/adoptante/eventos#evento-${aviso.evento_adopcion_id}`
+                      : role === 'ALBERGUE' && aviso.solicitud_id
                       ? `/albergue/solicitudes?solicitud=${aviso.solicitud_id}`
                       : aviso.seguimiento_id
                       ? `/adoptante/seguimientos-postadopcion?${programacion ? 'seguimiento' : 'entrega'}=${aviso.seguimiento_id}#seguimiento-${aviso.seguimiento_id}`
@@ -168,7 +174,9 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                       <p>{aviso.mensaje}</p>
                       {aviso.tipo === 'COMPATIBILIDAD' && <span>Ver solicitud</span>}
                       {aviso.mascota_nombre && aviso.tipo !== 'COMPATIBILIDAD' && <span>Mascota: {aviso.mascota_nombre}</span>}
-                      {nuevaMascota && aviso.albergue_nombre && <span>Albergue: {aviso.albergue_nombre}</span>}
+                      {(nuevaMascota || nuevoEvento) && aviso.albergue_nombre && <span>Albergue: {aviso.albergue_nombre}</span>}
+                      {nuevoEvento && <span>Ver evento</span>}
+                      {publicacion && <span>Ver publicación</span>}
                       {programacion ? aviso.programado_para && <span>Fecha programada: {fechaSeguimiento(aviso.programado_para)} (Lima)</span>
                         : aviso.fecha_limite && <span>Fecha límite: {fechaSeguimiento(aviso.fecha_limite)} (Lima)</span>}
                       <time dateTime={aviso.ocurrido_en}>{fecha(aviso.ocurrido_en)}</time>

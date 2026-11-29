@@ -10,7 +10,7 @@ import retrofit2.http.Query
 data class NotificacionDto(
     val id: Long,
     val solicitud_id: Long?,
-    val mascota_id: Long,
+    val mascota_id: Long?,
     val mascota_nombre: String,
     val albergue_nombre: String,
     val titulo: String,

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon from '../../../../components/PetlyIcon';
-import { contactoAfiche } from '../../../../services/afichesApi';
+import { contactoAfiche, crearPublicacion } from '../../../../services/afichesApi';
 import { django, errorMessage, json, mediaUrl } from '../../../../services/http';
 import type { AdminPet, Page, Shelter, TipoRegistroClinico } from '../../../../services/types';
 import {
@@ -30,6 +30,8 @@ export default function MascotasPanel() {
 }
 
 function MascotasRegistradas({ guardada }: { guardada: boolean }) {
+  const navigate = useNavigate();
+  const publicando = useRef(false);
   const [search, setSearch] = useSearchParams();
   const requestedPage = Number(search.get('pagina'));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
@@ -108,6 +110,22 @@ function MascotasRegistradas({ guardada }: { guardada: boolean }) {
     if (pedido) params.set('pedido', String(pedido));
     else params.delete('pedido');
     setSearch(params, { replace: true });
+  }
+
+  async function abrirPublicacion(mascota: number) {
+    if (publicando.current) return;
+    publicando.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const pedido = await crearPublicacion(mascota);
+      void navigate(`/albergue/publicaciones?pedido=${pedido.id}`);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      publicando.current = false;
+      setBusy(false);
+    }
   }
 
   async function show(value: number) {
@@ -201,10 +219,15 @@ function MascotasRegistradas({ guardada }: { guardada: boolean }) {
                 controlsDisabled || !pet.foto_principal || !datosAfiche?.nombre || !contactoListo
               }
               className="secondary"
-              onClick={() => mostrarAfiche(pet.id)}
+              onClick={() => void abrirPublicacion(pet.id)}
             >
               Generar afiche con IA
             </button>
+            {pet.foto_principal && datosAfiche?.nombre && contactoListo && (
+              <Link className="button secondary" to={`/albergue/publicaciones?mascota=${pet.id}`}>
+                Programar afiche
+              </Link>
+            )}
             {!pet.foto_principal && <small>Añade una foto para generar el afiche.</small>}
             {shelter && !contactoListo && (
               <Link to={`${shelterDataPath}#contacto-publico`}>Completar contacto público</Link>

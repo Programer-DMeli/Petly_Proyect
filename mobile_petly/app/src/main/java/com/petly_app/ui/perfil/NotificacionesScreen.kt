@@ -142,7 +142,8 @@ fun NotificacionesScreen(
                 when {
                     esProgramacion && item.seguimiento_id != null -> onOpenSeguimiento(item.seguimiento_id)
                     item.seguimiento_id != null -> onOpenReporte(item.seguimiento_id)
-                    else -> onOpenPet(item.mascota_id)
+                    item.mascota_id != null && item.mascota_id > 0 -> onOpenPet(item.mascota_id)
+                    else -> Unit
                 }
             }
             NotificacionCard(item, state.busy, abrir, { onRead(item.id) })
@@ -159,11 +160,12 @@ fun NotificacionesScreen(
 @Composable
 private fun NotificacionCard(item: NotificacionDto, busy: Boolean, onOpen: () -> Unit, onRead: () -> Unit) {
     val unread = item.leido_en == null
+    val esEvento = item.tipo == "NUEVO_EVENTO_ADOPCION"
     val icon = when {
         item.tipo == "NUEVA_COINCIDENCIA" || item.tipo == "NUEVA_MASCOTA" -> HomeIcons.Dog
         item.tipo.startsWith("VETERINARIA_") -> HomeIcons.CompanionHeart
         item.tipo in CompletedNotificationTypes -> HomeIcons.Check
-        item.seguimiento_id != null || item.tipo == "RECOJO_PROGRAMADO" -> HomeIcons.Calendar
+        esEvento || item.seguimiento_id != null || item.tipo == "RECOJO_PROGRAMADO" -> HomeIcons.Calendar
         else -> HomeIcons.Clipboard
     }
     val formattedDate = remember(item.ocurrido_en) { notificationDate(item.ocurrido_en) }
@@ -191,7 +193,9 @@ private fun NotificacionCard(item: NotificacionDto, busy: Boolean, onOpen: () ->
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.mascota_nombre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = PrimaryDark)
+                if (item.mascota_nombre.isNotBlank()) {
+                    Text(item.mascota_nombre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = PrimaryDark)
+                }
                 Text(item.albergue_nombre, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             }
             if (item.solicitud_id != null) {
@@ -220,8 +224,8 @@ private fun NotificacionCard(item: NotificacionDto, busy: Boolean, onOpen: () ->
                 Icon(HomeIcons.Clock, null, Modifier.size(16.dp), tint = TextSecondary)
                 Text(formattedDate, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
-            HorizontalDivider(color = Border)
-            Button(
+            if (unread || !esEvento) HorizontalDivider(color = Border)
+            if (!esEvento) Button(
                 onClick = onOpen,
                 enabled = !busy,
                 shape = RoundedCornerShape(16.dp),

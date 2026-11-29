@@ -196,6 +196,8 @@ export interface PreferenciasNotificacion {
 
 export interface AvisoAdoptante {
   id: number;
+  evento_adopcion_id?: number | null;
+  publicacion_afiche_id?: number | null;
   seguimiento_id?: number | null;
   programado_para?: string | null;
   fecha_limite?: string | null;
