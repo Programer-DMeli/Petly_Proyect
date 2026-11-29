@@ -47,6 +47,25 @@ class Albergue(models.Model):
         return self.nombre
 
 
+class SolicitudAltaAlbergue(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de revisión"
+        APROBADA = "APROBADA", "Aprobada"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+
+    solicitante = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    datos = models.JSONField()
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PENDIENTE)
+    motivo = models.CharField(max_length=500, blank=True)
+    albergue = models.OneToOneField(Albergue, null=True, blank=True, on_delete=models.SET_NULL)
+    revisada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="altas_albergue_revisadas",
+    )
+    revisada_en = models.DateTimeField(null=True, blank=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+
 class Infraestructura(models.Model):
     """Infraestructura y áreas físicas del albergue."""
 

@@ -76,7 +76,7 @@ class AlbergueViewSet(viewsets.ModelViewSet):
         try:
             self.perform_create(serializer)
         except IntegrityError as e:
-            if 'usuario' in str(e).lower():
+            if any(campo in str(e).lower() for campo in ('usuario', 'propietario_django_id')):
                 raise ValidationError({'usuario': 'Ya tienes un albergue registrado.'})
             raise
         read_serializer = AlbergueSerializer(serializer.instance, context={'request': request})

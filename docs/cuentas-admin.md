@@ -1,5 +1,20 @@
 # Creación de cuentas de albergue y administración
 
+Para el alta ordinaria de un albergue, el responsable registra una cuenta ADOPTANTE
+con su correo habitual y envía el formulario desde **Registrar un albergue** en su
+perfil. El equipo revisa el trámite en **Albergues y responsables → Revisar
+solicitudes de alta**. La aprobación vincula la institución con la misma cuenta y
+revoca el acceso anterior. Para entrar al panel de albergue, el responsable vuelve
+a iniciar sesión. El rechazo registra un motivo consultable desde el perfil.
+
+Para desplegar el flujo, aplica primero la migración Flyway
+`V22__detalle_auditoria_roles.sql` y la migración Django
+`albergues.0012_solicitudaltaalbergue` en la misma MariaDB. Spring y Django deben
+usar la misma base para que la creación de la institución y el cambio de rol
+se confirmen juntos. Publica las APIs y la web después de aplicar ambas migraciones.
+
+## Asignación interna de ADMIN y recuperación de cuentas
+
 Procedimiento local para el equipo; no existe un endpoint interno de creación ni variables INITIAL_ADMIN implementadas.
 
 1. Registrar la cuenta mediante POST Spring `/api/auth/registro` con correo y contraseña privados elegidos por el responsable. La API siempre crea ADOPTANTE y un username interno.

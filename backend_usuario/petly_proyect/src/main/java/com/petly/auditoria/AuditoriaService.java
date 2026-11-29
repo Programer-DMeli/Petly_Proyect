@@ -14,6 +14,11 @@ public class AuditoriaService {
     }
 
     public void registrar(Long actorId, String actorRol, String accion, String recursoTipo, String recursoId) {
+        registrarConDetalle(actorId, actorRol, accion, recursoTipo, recursoId, null);
+    }
+
+    public void registrarConDetalle(Long actorId, String actorRol, String accion, String recursoTipo,
+            String recursoId, String detalle) {
         eventos.save(new EventoAuditoria(
                 null,
                 actorId,
@@ -22,6 +27,7 @@ public class AuditoriaService {
                 "SPRING",
                 recursoTipo,
                 recursoId,
-                LocalDateTime.now()));
+                LocalDateTime.now(),
+                detalle));
     }
 }

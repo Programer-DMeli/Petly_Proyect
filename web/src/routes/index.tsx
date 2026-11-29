@@ -10,6 +10,8 @@ import App from '../App';
 import AdoptanteLayout from '../layouts/AdoptanteLayout';
 import AlbergueLayout from '../layouts/AlbergueLayout';
 import AdminLayout from '../layouts/AdminLayout';
+import AltaAlberguePage from '../features/adoptante/perfil/pages/AltaAlberguePage';
+import RevisarAltasAlberguesPage from '../features/administracion/albergues/pages/RevisarAltasAlberguesPage';
 import InicioAdminPage from '../features/administracion/inicio/InicioAdminPage';
 import ProtectedRoute from './ProtectedRoute';
 import HomePage from '../features/auth/pages/HomePage';
@@ -98,6 +100,7 @@ export const router = createBrowserRouter([
             ],
           },
           ...steps.map(({ id }) => ({ path: id, loader: () => replace(`${guidePath}/${id}`) })),
+          { path: 'registro-albergue', element: <AltaAlberguePage /> },
           { path: 'solicitudes', element: <SolicitudesAdoptantePage /> },
           { path: 'solicitudes/:solicitudId', element: <SeguimientoSolicitudPage /> },
           { path: 'seguimientos-postadopcion', element: <ReportesPostAdopcionPage /> },
@@ -149,6 +152,7 @@ export const router = createBrowserRouter([
           { path: 'usuarios', element: <RolesUsuariosPage /> },
           { path: 'auditoria', element: <AuditoriaPage /> },
           { path: 'albergues', element: <AlberguesAdminPage /> },
+          { path: 'albergues/solicitudes-alta', element: <RevisarAltasAlberguesPage /> },
           { path: 'compatibilidad', element: <PesosCompatibilidad /> },
           { path: 'verificaciones-kyc', element: <VerificacionesKycAdminPage /> },
           { path: 'casos-exito', element: <RevisionCasosExitoPage role="ADMIN" /> },

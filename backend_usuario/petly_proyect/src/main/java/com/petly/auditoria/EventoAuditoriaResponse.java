@@ -12,7 +12,8 @@ public record EventoAuditoriaResponse(
         String origen,
         String recursoTipo,
         String recursoId,
-        LocalDateTime ocurridoEn) {
+        LocalDateTime ocurridoEn,
+        String detalle) {
 
     public static EventoAuditoriaResponse desde(EventoAuditoria evento, String actorNombre) {
         return new EventoAuditoriaResponse(
@@ -24,6 +25,7 @@ public record EventoAuditoriaResponse(
                 evento.getOrigen(),
                 evento.getRecursoTipo(),
                 evento.getRecursoId(),
-                evento.getOcurridoEn());
+                evento.getOcurridoEn(),
+                evento.getDetalle());
     }
 }

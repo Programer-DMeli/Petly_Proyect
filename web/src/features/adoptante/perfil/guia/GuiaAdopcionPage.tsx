@@ -181,6 +181,9 @@ export default function GuiaAdopcionPage() {
           {openedCount === steps.length && <Link className="button" to="/adoptante/catalogo">
             Explorar mascotas <PetlyIcon name="forward" />
           </Link>}
+          <Link className="button secondary" to="/adoptante/registro-albergue">
+            <PetlyIcon name="home" /> Registrar un albergue
+          </Link>
         </div>
         <span className="adoption-guide__welcome-art" aria-hidden="true">
           <PetlyIcon name="heart" /><Mascot /><PetlyIcon name="paw" />

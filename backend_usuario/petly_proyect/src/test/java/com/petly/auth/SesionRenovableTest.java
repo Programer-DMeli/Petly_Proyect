@@ -154,17 +154,25 @@ class SesionRenovableTest {
                 new Usuario(alias, alias + "@petly.test", passwords.encode(PASSWORD), Usuario.Rol.ADMIN));
         String autorizacionAdmin = "Bearer " + sesiones.iniciar(admin).acceso().getToken();
         String ruta = "/api/admin/usuarios/" + cuenta.getId() + "/rol";
-        String nuevoRol = "{\"rol\":\"ADMIN\"}";
+        String nuevoRol = "{\"rol\":\"ALBERGUE\",\"motivo\":\"Corrección confirmada\"}";
 
         mvc.perform(get("/api/admin/usuarios").header("Authorization", autorizacionAnterior))
                 .andExpect(status().isForbidden());
         mvc.perform(patch(ruta).header("Authorization", autorizacionAnterior)
                 .contentType(APPLICATION_JSON).content(nuevoRol)).andExpect(status().isForbidden());
+        mvc.perform(patch(ruta).header("Authorization", autorizacionAdmin).contentType(APPLICATION_JSON)
+                .content("{\"rol\":\"ALBERGUE\"}")).andExpect(status().isBadRequest());
+        mvc.perform(patch(ruta).header("Authorization", autorizacionAdmin).contentType(APPLICATION_JSON)
+                .content("{\"rol\":\"ADMIN\",\"motivo\":\"Solicitud de prueba\"}")).andExpect(status().isForbidden());
         mvc.perform(patch(ruta).header("Authorization", autorizacionAdmin)
                 .contentType(APPLICATION_JSON).content(nuevoRol))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("ADMIN"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("ALBERGUE"));
         verify(sincronizadorRol).sincronizar(argThat(usuario -> cuenta.getId().equals(usuario.getId())
-                && usuario.getRol() == Usuario.Rol.ADMIN));
+                && usuario.getRol() == Usuario.Rol.ALBERGUE));
+        String detalle = jdbc.queryForObject(
+                "SELECT detalle FROM auditoria_evento WHERE actor_usuario_id = ? AND accion = ? AND recurso_id = ?",
+                String.class, admin.getId(), "USUARIO_ROL_ACTUALIZADO", cuenta.getId().toString());
+        org.junit.jupiter.api.Assertions.assertEquals("ADOPTANTE → ALBERGUE. Motivo: Corrección confirmada", detalle);
 
         mvc.perform(get("/api/admin/usuarios").header("Authorization", autorizacionAnterior))
                 .andExpect(status().isUnauthorized());
@@ -172,7 +180,7 @@ class SesionRenovableTest {
         Usuario actualizado = usuarios.findById(cuenta.getId()).orElseThrow();
         String autorizacionNueva = "Bearer " + sesiones.iniciar(actualizado).acceso().getToken();
         mvc.perform(get("/api/admin/usuarios").header("Authorization", autorizacionNueva))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
     }
 
     @Test

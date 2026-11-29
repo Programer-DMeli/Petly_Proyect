@@ -17,6 +17,7 @@ export default function AccesoPage({ register = false }: { register?: boolean })
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [confirm, setConfirm] = useState('');
+  const [altaAlbergue, setAltaAlbergue] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,6 +47,21 @@ export default function AccesoPage({ register = false }: { register?: boolean })
       setErrorStatus(0);
     }
   }, [accountRemaining, rateRemaining, errorStatus]);
+  function iniciarSesion() {
+    return loginSession(() =>
+      spring<SessionReply>(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: sessionHeaders,
+          body: json({ correo: normalizedEmail, password }),
+        },
+        false
+      )
+    );
+  }
+
   async function submit() {
     if (busy || remaining > 0) return;
     setErrorStatus(0);
@@ -65,22 +81,22 @@ export default function AccesoPage({ register = false }: { register?: boolean })
           { method: 'POST', body: json({ correo: normalizedEmail, password }) },
           false
         );
+        if (altaAlbergue) {
+          const destino = { altaAlbergue: true };
+          try {
+            const { identity } = await iniciarSesion();
+            await navigate(accessDestination(identity.rol, destino), { replace: true });
+          } catch {
+            // La cuenta ya existe. Permite iniciar sesión sin repetir el registro.
+            await navigate('/acceso', { replace: true, state: destino });
+          }
+          return;
+        }
         setSuccess('Cuenta creada. Ya puedes iniciar sesión.');
         setPassword('');
         setConfirm('');
       } else {
-        const { identity } = await loginSession(() =>
-          spring<SessionReply>(
-            '/api/auth/login',
-            {
-              method: 'POST',
-              credentials: 'include',
-              headers: sessionHeaders,
-              body: json({ correo: normalizedEmail, password }),
-            },
-            false
-          )
-        );
+        const { identity } = await iniciarSesion();
         await navigate(accessDestination(identity.rol, accessState), { replace: true });
       }
     } catch (e) {
@@ -124,7 +140,7 @@ export default function AccesoPage({ register = false }: { register?: boolean })
       <div className={register ? 'auth-register__content' : undefined}>
       {register ? (
         <>
-          <h1 id={`${formId}-heading`}>Crear cuenta de adoptante</h1>
+          <h1 id={`${formId}-heading`}>Crear cuenta</h1>
           <p className="muted">
             Regístrate con tu correo y crea una contraseña segura.
           </p>
@@ -147,6 +163,13 @@ export default function AccesoPage({ register = false }: { register?: boolean })
         }}
       >
         <fieldset disabled={busy}>
+          {register && <div className="auth-register__intent" role="group" aria-label="Qué quieres hacer en Petly">
+            <label><input type="radio" name="intencion" checked={!altaAlbergue}
+              onChange={() => setAltaAlbergue(false)} /> Quiero adoptar</label>
+            <label><input type="radio" name="intencion" checked={altaAlbergue}
+              onChange={() => setAltaAlbergue(true)} /> Quiero registrar un albergue</label>
+            {altaAlbergue && <p>Al crear tu cuenta podrás completar los datos de tu institución.</p>}
+          </div>}
           <label htmlFor={`${formId}-email`}>{register ? 'Correo' : 'Correo electrónico'}</label>
           <div className={register ? undefined : 'auth__input auth__input--icon'}>
             {!register && <AuthIcon name="mail" />}
@@ -222,7 +245,7 @@ export default function AccesoPage({ register = false }: { register?: boolean })
       {register ? (
         <div className="auth-register__actions">
           <p>¿Ya tienes una cuenta?</p>
-          <Link className="auth-register__login" to="/acceso" state={accessState}>Iniciar sesión</Link>
+          <Link className="auth-register__login" to="/acceso" state={altaAlbergue ? { altaAlbergue: true } : accessState}>Iniciar sesión</Link>
           <Link className="auth-register__recovery" to="/recuperacion" state={accessState}>
             <AuthIcon name="lock" /> ¿Olvidaste tu contraseña?
           </Link>

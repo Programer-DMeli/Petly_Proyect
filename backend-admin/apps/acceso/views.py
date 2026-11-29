@@ -627,7 +627,7 @@ class LogoutView(APIView):
 
 
 class UserRegistrationView(generics.CreateAPIView):
-    """Registro de usuario (adoptante o albergue) (US-21)."""
+    """Registro público de adoptantes (US-21)."""
     serializer_class = UserRegistrationSerializer
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthThrottle]

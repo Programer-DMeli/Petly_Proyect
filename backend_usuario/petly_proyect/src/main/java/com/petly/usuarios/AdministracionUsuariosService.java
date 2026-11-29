@@ -68,10 +68,18 @@ public class AdministracionUsuariosService {
         if (request == null || request.rol() == null) {
             throw new ApiException(400, "Selecciona un rol válido para la cuenta.");
         }
+        if (request.motivo() == null || request.motivo().isBlank() || request.motivo().length() > 500) {
+            throw new ApiException(400, "Indica un motivo de hasta 500 caracteres.");
+        }
+        if (request.rol() == Usuario.Rol.ADMIN) {
+            throw new ApiException(403, "El rol ADMIN se asigna mediante el procedimiento interno.");
+        }
 
         // Serializa los cambios de administradores para evitar que dos peticiones
         // simultáneas retiren el último rol ADMIN.
         List<Usuario> administradores = usuarios.bloquearPorRol(Usuario.Rol.ADMIN);
+        Usuario actor = administradores.stream().filter(admin -> admin.getId().equals(actorId)).findFirst()
+                .orElseThrow(() -> new ApiException(403, "Solo ADMIN puede cambiar roles."));
         Usuario objetivo = usuarios.bloquearPorId(usuarioId)
                 .orElseThrow(() -> new ApiException(404, "No se encontró la cuenta."));
         Usuario.Rol rolActual = objetivo.getRol();
@@ -90,14 +98,14 @@ public class AdministracionUsuariosService {
             objetivo.setTokenVersion(objetivo.getTokenVersion() + 1);
             usuarios.saveAndFlush(objetivo);
             sincronizadorDjango.sincronizar(objetivo);
-            Usuario actor = usuarios.findById(actorId)
-                    .orElseThrow(() -> new ApiException(401, "La sesión no identifica una cuenta válida."));
-            auditoria.registrar(
+            sesiones.revocarTodas(usuarioId);
+            auditoria.registrarConDetalle(
                     actorId,
                     actor.getRol().name(),
                     "USUARIO_ROL_ACTUALIZADO",
                     "USUARIO",
-                    Long.toString(usuarioId));
+                    Long.toString(usuarioId),
+                    rolActual.name() + " → " + rolNuevo.name() + ". Motivo: " + request.motivo().strip());
         }
         return UsuarioAdministracionResponse.desde(objetivo);
     }

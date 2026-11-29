@@ -481,11 +481,11 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
-    """Registro de usuario (adoptante o albergue)."""
+    """El registro público asigna el rol ADOPTANTE."""
 
     password = serializers.CharField(write_only=True, validators=[validate_password])
     password_confirm = serializers.CharField(write_only=True)
-    rol = serializers.ChoiceField(choices=User.Rol.choices, default=User.Rol.ADOPTANTE)
+    rol = serializers.CharField(read_only=True)
 
     class Meta:
         model = User
@@ -511,8 +511,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop("password_confirm")
-        user = User.objects.create_user(**validated_data)
-        return user
+        return User.objects.create_user(rol=User.Rol.ADOPTANTE, **validated_data)
 
 
 class UserSerializer(serializers.ModelSerializer):

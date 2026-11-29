@@ -134,6 +134,7 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
     if (path === '/api/autorizaciones') { if(method === 'POST') consents = [{albergueId:1,estado:'ACTIVA'}]; return send(method === 'POST' ? consents[0] : consents, method === 'POST' ? 201 : 200); }
     if (/^\/api\/autorizaciones\/\d+$/.test(path)) { consents=[]; return send({ detail: 'Autorización revocada.' }); }
     if (path === '/api/albergues/mi-perfil/') return send(shelter);
+    if (path === '/api/albergues/mi-solicitud-alta/') return send({ solicitud: null });
     if (path === '/api/albergues/cuentas-disponibles/') return send([{ id: 8, correo: 'albergue@example.test', asignada: true }, { id: 9, correo: 'otro@example.test', asignada: false }]);
     if (path === '/api/albergues/') return send(paged([shelter]));
     if (/^\/api\/albergues\/\d+\/$/.test(path)) { if (method === 'PATCH') shelter = { ...shelter, ...body() }; return send(shelter); }
@@ -853,6 +854,17 @@ const adopterDestinations = [
   ['Necesidades', 'necesidades', 'Necesidades de los albergues'],
   ['Mi perfil', 'mi-perfil', 'Guía de adopción'],
 ];
+
+test('Mi perfil permite iniciar el alta de un albergue desde la guía', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await mockApis(page, 'ADOPTANTE');
+  await login(page, 'ADOPTANTE');
+  await adopterLink(page, 'Mi perfil');
+  await page.getByRole('link', { name: 'Registrar un albergue' }).click();
+  await expect(page).toHaveURL('/adoptante/registro-albergue');
+  await expect(page.getByRole('heading', { name: 'Registrar un albergue' })).toBeVisible();
+  await expect(page.getByLabel('Nombre del albergue')).toBeVisible();
+});
 
 for (const size of [sizes[0], sizes[2]]) {
   test(`verificación de identidad en ${size.name}: guarda datos del DNI sin fotos`, async ({ page }, testInfo) => {

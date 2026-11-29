@@ -166,6 +166,8 @@ class SpringBootJWTAuthentication(JWTAuthentication):
             
             # Actualizar rol si cambió
             if not created and user.rol != rol:
+                # Una aprobación pudo cambiar rol y versión mientras se autenticaba esta petición.
+                self.comprobar_estado_cuenta(validated_token)
                 user.rol = rol
                 user.save(update_fields=["rol"])
             

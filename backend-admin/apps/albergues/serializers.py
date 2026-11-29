@@ -96,16 +96,25 @@ class OptionalBooleanField(serializers.BooleanField):
     default_empty_html = serializers.empty
 
 
-class AlbergueCreateUpdateSerializer(serializers.ModelSerializer):
-    """Serializador para crear/actualizar albergue (sin campos de solo lectura)."""
-
-    propietario_spring_id = serializers.IntegerField(min_value=1, write_only=True, required=False)
-    activo = OptionalBooleanField(required=False)
+class DatosInstitucionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Albergue
+        fields = (
+            "nombre", "descripcion", "direccion", "foto_url", "telefono", "email", "sitio_web",
+            "capacidad_maxima", "horario_atencion", "responsable_nombre", "responsable_telefono", "responsable_email",
+        )
 
     def validate_foto_url(self, value):
         if value and not value.lower().startswith(("https://", "http://")):
             raise serializers.ValidationError("Ingresa una URL HTTP o HTTPS.")
         return value
+
+
+class AlbergueCreateUpdateSerializer(DatosInstitucionSerializer):
+    """Serializador para crear/actualizar albergue (sin campos de solo lectura)."""
+
+    propietario_spring_id = serializers.IntegerField(min_value=1, write_only=True, required=False)
+    activo = OptionalBooleanField(required=False)
 
     def validate(self, attrs):
         request = self.context['request']
@@ -160,24 +169,8 @@ class AlbergueCreateUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'propietario_spring_id':'El propietario no se transfiere desde este formulario.'})
         return super().update(instance, validated_data)
 
-    class Meta:
-        model = Albergue
-        fields = [
-            "propietario_spring_id",
-            "activo",
-            "nombre",
-            "descripcion",
-            "direccion",
-            "foto_url",
-            "telefono",
-            "email",
-            "sitio_web",
-            "capacidad_maxima",
-            "horario_atencion",
-            "responsable_nombre",
-            "responsable_telefono",
-            "responsable_email",
-        ]
+    class Meta(DatosInstitucionSerializer.Meta):
+        fields = ("propietario_spring_id", "activo", *DatosInstitucionSerializer.Meta.fields)
 
 
 class InfraestructuraCreateUpdateSerializer(serializers.ModelSerializer):

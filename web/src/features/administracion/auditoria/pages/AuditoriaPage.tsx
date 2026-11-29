@@ -12,6 +12,7 @@ type EventoAuditoria = {
   recursoTipo: string | null;
   recursoId: string | null;
   ocurridoEn: string;
+  detalle?: string | null;
 };
 
 type Pagina<T> = {
@@ -199,7 +200,10 @@ export default function AuditoriaPage() {
                   </td>
                   <td><code>{evento.accion}</code></td>
                   <td>{evento.origen}</td>
-                  <td>{[evento.recursoTipo, evento.recursoId && `#${evento.recursoId}`].filter(Boolean).join(' ') || '—'}</td>
+                  <td>
+                    {[evento.recursoTipo, evento.recursoId && `#${evento.recursoId}`].filter(Boolean).join(' ') || '—'}
+                    {evento.detalle && <div>{evento.detalle}</div>}
+                  </td>
                 </tr>)}</tbody>
               </table>
             </div>

@@ -10,6 +10,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import com.petly.common.exception.ApiException;
@@ -53,6 +54,8 @@ public class SincronizarRolDjango {
             }
         } catch (ApiException ex) {
             throw ex;
+        } catch (HttpClientErrorException.Conflict ex) {
+            throw new ApiException(409, "La cuenta requiere revisión en el servicio de albergues.");
         } catch (RestClientException ex) {
             throw new ApiException(503, "No se pudo sincronizar el rol con el servicio de albergues.");
         }

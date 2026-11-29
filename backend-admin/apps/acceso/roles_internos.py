@@ -52,6 +52,18 @@ class SincronizarRolInternoView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
 
+            if identidad["rol"] == "ALBERGUE":
+                from apps.albergues.models import SolicitudAltaAlbergue
+
+                estado = SolicitudAltaAlbergue.Estado
+                if SolicitudAltaAlbergue.objects.filter(
+                    solicitante=usuario, estado__in=(estado.PENDIENTE, estado.RECHAZADA),
+                ).exists():
+                    return Response(
+                        {"detail": "Revisa la solicitud de alta antes de activar el rol ALBERGUE."},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
             usuario.email = identidad["correo"]
             usuario.rol = identidad["rol"]
             campos_actualizados = ["email", "rol"]
