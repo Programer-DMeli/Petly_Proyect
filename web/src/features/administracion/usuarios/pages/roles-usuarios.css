@@ -4,54 +4,9 @@
   --roles-danger: #972c26;
   display: grid;
   gap: 1rem;
-  max-width: 82rem;
-  margin: 0.75rem auto 2rem;
+  margin-bottom: 2rem;
 }
 
-.admin-user-roles__heading {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-height: clamp(10rem, 15vw, 12.5rem);
-  overflow: hidden;
-  padding: clamp(1.2rem, 3vw, 2rem);
-  border: 1px solid #d8eee3;
-  border-radius: 1.45rem;
-  background: #dbf8eb;
-}
-
-.admin-user-roles__hero-image {
-  position: absolute;
-  z-index: -2;
-  inset: 0 0 0 auto;
-  width: auto;
-  max-width: none;
-  height: 100%;
-}
-
-.admin-user-roles__heading::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(90deg, #effbf5 11%, #effbf5db 38%, transparent 70%);
-  content: '';
-}
-
-.admin-user-roles__intro { max-width: 60%; }
-.admin-user-roles__intro .eyebrow { color: var(--petly-primary-dark); }
-.admin-user-roles__intro :is(h1, p) { margin: 0; }
-.admin-user-roles__intro h1 {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  margin-block: 0.5rem 0.35rem;
-  color: var(--roles-ink);
-  font-size: clamp(1.6rem, 3.3vw, 2.85rem);
-  line-height: 1.14;
-}
-
-.admin-user-roles__shield,
 .admin-user-roles__info,
 .admin-user-roles__avatar {
   display: inline-grid;
@@ -60,14 +15,6 @@
   border-radius: 50%;
 }
 
-.admin-user-roles__shield {
-  width: clamp(2.1rem, 4.2vw, 3.15rem);
-  aspect-ratio: 1;
-  background: var(--petly-primary-dark);
-  color: #fff;
-}
-
-.admin-user-roles__shield svg { width: 57%; height: 57%; }
 .admin-user-roles__panel { display: grid; gap: 1rem; min-width: 0; padding: clamp(0.85rem, 2.1vw, 1.4rem); }
 .admin-user-roles__notice {
   display: flex;
@@ -229,8 +176,5 @@
 }
 
 @media (max-width: 600px) {
-  .admin-user-roles__heading { min-height: 0; }
-  .admin-user-roles__intro { max-width: none; }
-  .admin-user-roles__hero-image { display: none; }
   .admin-user-roles__search { flex: 1 1 100%; }
 }

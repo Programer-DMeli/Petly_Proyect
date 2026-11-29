@@ -1,3 +1,4 @@
+import AdminSectionHeader from '../../../../components/AdminSectionHeader';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon from '../../../../components/PetlyIcon';
@@ -166,17 +167,12 @@ export default function AuditoriaPage() {
   const hayEventos = Boolean(resultado?.content.length);
 
   return <div className="admin-audit">
-    <header className="admin-audit__heading">
-      <img src="/images/admin-inicio-adopciones.png" alt="" />
-      <div className="admin-audit__intro">
-        <p className="admin-audit__breadcrumb"><strong>Administración</strong> · Seguridad</p>
-        <h1>
-          <span className="admin-audit__shield"><PetlyIcon name="shieldLock" /></span>
-          Registro de actividad
-        </h1>
-        <p>Consulta las acciones sensibles registradas en Petly. Este registro es de solo lectura.</p>
-      </div>
-    </header>
+    <AdminSectionHeader
+      label="Administración · Seguridad"
+      title="Registro de actividad"
+      description="Consulta las acciones sensibles registradas en Petly. Este registro es de solo lectura."
+      icon="shieldLock"
+    />
 
     <section className="admin-audit__panel" aria-labelledby="auditoria-filtros-titulo">
       <div className="admin-audit__toolbar">

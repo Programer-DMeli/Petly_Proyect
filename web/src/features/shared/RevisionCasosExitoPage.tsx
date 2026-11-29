@@ -1,3 +1,4 @@
+import AdminSectionHeader from '../../components/AdminSectionHeader';
 import PetlyIcon from '../../components/PetlyIcon';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { HistoriasPendientesContext, historiasPendientesApi } from '../../services/historiasPendientes';
@@ -28,6 +29,7 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
   onAprobada?: (caso: CasoPublicado) => void;
 }) {
   const actualizarContador = useContext(HistoriasPendientesContext);
+  const encabezadoAdmin = role === 'ADMIN' && !onAprobada;
   const Titulo = onAprobada ? 'h2' : 'h1';
   const NombreMascota = onAprobada ? 'h3' : 'h2';
   const [casos, setCasos] = useState<CasoPendiente[]>([]);
@@ -95,12 +97,12 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
     }
   }
 
-  return <section className="card">
-    <header>
+  const contenido = <section className="card">
+    {!encabezadoAdmin && <header>
       {!onAprobada && <p className="eyebrow">Comunidad Petly</p>}
       <Titulo>{onAprobada ? 'Historias pendientes de revisión' : 'Revisión de historias de adopción'}</Titulo>
       <p className="muted">Revisa el relato y las fotos antes de publicar. Las historias rechazadas no aparecen en la sección pública.</p>
-    </header>
+    </header>}
     <Feedback error={error} success={success} />
     <div className="actions">
       <button type="button" className="secondary" onClick={() => void cargar()} disabled={loading || busyId !== null}>
@@ -141,4 +143,14 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
           </article>)}
         </div>}
   </section>;
+
+  return encabezadoAdmin ? <div className="admin-section-content">
+    <AdminSectionHeader
+      label="Administración · Comunidad Petly"
+      title="Revisión de historias"
+      description="Revisa el relato y las fotos antes de publicar. Las historias rechazadas no aparecen en la sección pública."
+      icon="book"
+    />
+    {contenido}
+  </div> : contenido;
 }

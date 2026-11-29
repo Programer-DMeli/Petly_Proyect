@@ -309,20 +309,16 @@
 }
 .adoption-analytics {
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
 }
-.adoption-analytics__heading,
 .adoption-analytics__chart {
   display: grid;
   gap: 0.85rem;
 }
-.adoption-analytics__heading h1,
-.adoption-analytics__heading p,
 .adoption-analytics__chart h2,
 .adoption-analytics__chart p {
   margin-top: 0;
 }
-.adoption-analytics__heading h1,
 .adoption-analytics__chart h2 {
   color: var(--petly-primary, #125643);
 }

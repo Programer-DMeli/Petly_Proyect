@@ -1,10 +1,7 @@
-import { Outlet, useLocation } from 'react-router-dom';
-import AdminWelcome from '../components/AdminWelcome';
+import { Outlet } from 'react-router-dom';
 export default function AdminLayout() {
-  const { pathname } = useLocation();
   return (
     <div className="workspace workspace--admin">
-      {pathname === '/administracion/albergues' && <AdminWelcome />}
       <div id="herramientas-admin">
         <Outlet />
       </div>

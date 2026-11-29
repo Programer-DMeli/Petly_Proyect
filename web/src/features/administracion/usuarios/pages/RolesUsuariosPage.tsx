@@ -1,3 +1,4 @@
+import AdminSectionHeader from '../../../../components/AdminSectionHeader';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon, { type PetlyIconName } from '../../../../components/PetlyIcon';
@@ -182,14 +183,12 @@ export default function RolesUsuariosPage() {
   }
 
   return <div className="admin-user-roles">
-    <header className="admin-user-roles__heading">
-      <div className="admin-user-roles__intro">
-        <p className="eyebrow">Administración · Accesos</p>
-        <h1><span className="admin-user-roles__shield"><PetlyIcon name="shield" /></span>Roles y cuentas</h1>
-        <p className="muted">Consulta las cuentas Petly y administra el rol que define sus permisos.</p>
-      </div>
-      <img className="admin-user-roles__hero-image" src="/images/admin-inicio-adopciones.png" width="2172" height="724" alt="" />
-    </header>
+    <AdminSectionHeader
+      label="Administración · Accesos"
+      title="Roles y cuentas"
+      description="Consulta las cuentas Petly y administra el rol que define sus permisos."
+      icon="shield"
+    />
 
     <Feedback error={pendiente || suspensionPendiente ? '' : error} success={mensaje} />
     <section className="card admin-user-roles__panel" aria-labelledby="roles-cuentas-titulo">

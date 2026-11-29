@@ -9,79 +9,21 @@
   min-width: 0;
   color: var(--audit-ink);
 }
-.admin-audit :is(h1, h2, p) {
+.admin-audit :is(h2, p) {
   margin: 0;
 }
-.admin-audit :is(.admin-audit__heading, .admin-audit__panel, .admin-audit__results) {
+.admin-audit :is(.admin-audit__panel, .admin-audit__results) {
   min-width: 0;
   border: 1px solid var(--audit-line);
   border-radius: 1.35rem;
   box-shadow: 0 4px 16px rgb(12 89 66 / 4%);
 }
-.admin-audit__heading {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: #effbf5;
-}
-.admin-audit__heading > img {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 74%;
-  height: 100%;
-  object-fit: cover;
-  object-position: right 25%;
-  z-index: -2;
-}
-.admin-audit__heading::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #effbf5 24%, rgb(239 251 245 / .96) 39%, transparent 67%);
-  z-index: -1;
-}
-.admin-audit__intro {
-  display: grid;
-  gap: .7rem;
-  width: min(69%, 49rem);
-  padding: clamp(1.1rem, 3vw, 2rem);
-}
-.admin-audit__intro > p:last-child {
-  color: #42576a;
-}
-.admin-audit__breadcrumb {
-  color: var(--audit-green);
-}
-.admin-audit__intro h1,
 .admin-audit h2 {
   display: flex;
   align-items: center;
   gap: .65rem;
-  line-height: 1.12;
-}
-.admin-audit__intro h1 {
-  gap: clamp(.55rem, 1.6vw, 1rem);
-  font-size: clamp(1.75rem, 3.3vw, 2.85rem);
-  letter-spacing: -.035em;
-}
-.admin-audit__shield {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: clamp(2.3rem, 5vw, 3.75rem);
-  aspect-ratio: 1;
-  color: white;
-}
-.admin-audit__shield svg {
-  width: 100%;
-  height: 100%;
-}
-.admin-audit__shield svg path:first-child {
-  fill: var(--audit-green);
-  stroke: var(--audit-green);
-}
-.admin-audit h2 {
   font-size: clamp(1.12rem, 2vw, 1.45rem);
+  line-height: 1.12;
 }
 .admin-audit svg {
   flex-shrink: 0;
@@ -340,11 +282,6 @@
   .admin-audit__filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
-  .admin-audit__heading > img,
-  .admin-audit__heading::before {
-    display: none;
-  }
-  .admin-audit__intro { width: auto; }
   .admin-audit__toolbar { align-items: start; }
   .admin-audit__toolbar p { margin-inline-start: 0; }
 }

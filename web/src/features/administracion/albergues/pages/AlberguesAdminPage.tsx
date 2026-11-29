@@ -1,10 +1,14 @@
+import AdminSectionHeader from '../../../../components/AdminSectionHeader';
 import { useDialogFocus } from '../../../../services/useDialogFocus';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage } from '../../../../services/http';
 import type { Shelter, Page } from '../../../../services/types';
 import CamposInstitucion, { institucionVacia } from '../../../albergue/perfil/CamposInstitucion';
+import './albergues-admin.css';
+
 interface Account {
   id: number;
   correo: string;
@@ -22,9 +26,10 @@ export default function AlberguesAdminPage() {
   const [next, setNext] = useState(false);
   const [total, setTotal] = useState(0);
   const [registeredTotal, setRegisteredTotal] = useState(0);
+  const [listError, setListError] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [ready, setReady] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
@@ -34,21 +39,24 @@ export default function AlberguesAdminPage() {
   useDialogFocus(detail !== null || deleting !== null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const load = useCallback(async () => {
+  const formHeading = useRef<HTMLHeadingElement>(null);
+  const formTrigger = useRef<HTMLButtonElement>(null);
+  const load = useCallback(async (signal?: AbortSignal) => {
     setBusy(true);
-    setError('');
+    setListError('');
     try {
       const listRequest = django<Page<Shelter>>(
-        `/api/albergues/?page=${page}&search=${encodeURIComponent(query)}`
+        `/api/albergues/?page=${page}&search=${encodeURIComponent(query)}`, { signal }
       );
       const allSheltersRequest = query
-        ? django<Page<Shelter>>('/api/albergues/?page=1&search=')
+        ? django<Page<Shelter>>('/api/albergues/?page=1&search=', { signal })
         : listRequest;
       const [data, owners, allShelters] = await Promise.all([
         listRequest,
-        django<Account[]>('/api/albergues/cuentas-disponibles/'),
+        django<Account[]>('/api/albergues/cuentas-disponibles/', { signal }),
         allSheltersRequest,
       ]);
+      if (signal?.aborted) return;
       setItems(data.results);
       setNext(data.next !== null);
       setTotal(data.count);
@@ -56,14 +64,19 @@ export default function AlberguesAdminPage() {
       setAccounts(owners);
       setReady(true);
     } catch (e) {
-      setError(errorMessage(e));
+      if (!signal?.aborted) setListError(errorMessage(e));
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) setBusy(false);
     }
   }, [page, query]);
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
+  useEffect(() => {
+    if (open) formHeading.current?.focus();
+  }, [open, editing]);
   useEffect(() => {
     if (!detail) return;
     function closeOnEscape(event: KeyboardEvent) {
@@ -80,14 +93,20 @@ export default function AlberguesAdminPage() {
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [busy, deleting]);
-  function create() {
+  function cancelForm() {
+    setOpen(false);
+    formTrigger.current?.focus();
+  }
+  function create(trigger: HTMLButtonElement) {
+    formTrigger.current = trigger;
     setEditing(null);
     setDraft(initial);
     setOpen(true);
     setSuccess('');
     setError('');
   }
-  function edit(s: Shelter) {
+  function edit(s: Shelter, trigger: HTMLButtonElement) {
+    formTrigger.current = trigger;
     setEditing(s.id);
     setDraft({
       nombre: s.nombre,
@@ -152,96 +171,72 @@ export default function AlberguesAdminPage() {
     }
   }
   return (
-    <>
-      <section className="card admin-intro">
-        <div>
-          <span className="eyebrow">ADMINISTRACIÓN PETLY</span>
-          <h1>Albergues y responsables</h1>
-          <Link to="/administracion/albergues/solicitudes-alta">Revisar solicitudes de alta</Link>
-          <p className="muted">
-            Organiza los refugios que dan una nueva oportunidad a cada mascota.
-          </p>
-        </div>
-        <button disabled={!ready || busy} onClick={create}>
-          + Registrar albergue
+    <div className="admin-shelters">
+      <AdminSectionHeader
+        label="Administración Petly"
+        title="Albergues y responsables"
+        description="Organiza los refugios que dan una nueva oportunidad a cada mascota."
+        icon="home"
+        actions={<Link className="admin-shelters__review" to="/administracion/albergues/solicitudes-alta">
+          <PetlyIcon name="clipboard" /> Revisar solicitudes de alta <PetlyIcon name="right" />
+        </Link>}
+      />
+
+      <div className="admin-shelters__overview">
+        <dl className="admin-shelters__metrics">
+          <div>
+            <dt><span className="admin-shelters__icon" aria-hidden="true"><PetlyIcon name="home" /></span>Albergues registrados</dt>
+            <dd>{ready ? registeredTotal.toLocaleString('es-PE') : '—'}</dd>
+          </div>
+          <div>
+            <dt><span className="admin-shelters__icon" aria-hidden="true"><PetlyIcon name="users" /></span>Responsables vinculados</dt>
+            <dd>{ready ? accounts.filter(account => account.asignada).length.toLocaleString('es-PE') : '—'}</dd>
+          </div>
+        </dl>
+        <button type="button" className="admin-shelters__create" disabled={!ready || busy}
+          aria-controls={open && editing === null ? 'admin-shelters-form' : undefined} aria-expanded={open && editing === null} onClick={event => create(event.currentTarget)}>
+          <span aria-hidden="true">+</span> Registrar albergue
         </button>
-      </section>
-      <div className="shelter-overview">
-        <div className="shelter-statistics">
-          <article className="shelter-stat-card">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7" />
-            </svg>
-            <strong>{registeredTotal}</strong>
-            <span>Albergues registrados</span>
-          </article>
-          <article className="shelter-stat-card">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-            <strong>{accounts.filter(account => account.asignada).length}</strong>
-            <span>Responsables vinculados</span>
-          </article>
-        </div>
-        {success === 'Albergue eliminado correctamente' && (
-          <div className="shelter-success" role="status">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="9" />
-              <path d="m8 12 2.5 2.5L16 9" />
-            </svg>
-            <div>
-              <h2>Albergue eliminado correctamente</h2>
-              <p>La cuenta del propietario se conserva.</p>
-            </div>
-          </div>
-        )}
-        <Feedback
-          error={error}
-          success={success === 'Albergue eliminado correctamente' ? undefined : success}
-        />
-        <form
-          className="shelter-search"
-          onSubmit={e => {
-            e.preventDefault();
-            setPage(1);
-            setQuery(search);
-          }}
-        >
-          <h2>Buscar albergues</h2>
-          <label className="shelter-search__field">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <circle cx="10.8" cy="10.8" r="6.8" />
-              <path d="m16 16 4.5 4.5" />
-            </svg>
-            <span className="visually-hidden">Nombre del albergue o responsable</span>
-            <input
-              aria-label="Nombre del albergue o responsable"
-              placeholder="Nombre del albergue o responsable..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              maxLength={120}
-            />
-          </label>
-          <div className="shelter-search__actions">
-            <button type="submit" disabled={busy}>
-              Buscar
-            </button>
-            <button
-              className="secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => void load()}
-            >
-              Actualizar lista
-            </button>
-          </div>
-        </form>
       </div>
+
+      <form className="admin-shelters__search" aria-labelledby="shelter-search-title" onSubmit={event => {
+        event.preventDefault();
+        const term = search.trim();
+        if (page === 1 && query === term) void load();
+        else {
+          setPage(1);
+          setQuery(term);
+        }
+      }}>
+        <h2 id="shelter-search-title"><PetlyIcon name="search" /> Buscar albergues</h2>
+        <label>
+          <span className="visually-hidden">Nombre del albergue o responsable</span>
+          <input type="search" placeholder="Nombre del albergue o responsable" value={search}
+            onChange={event => setSearch(event.target.value)} maxLength={120} />
+        </label>
+        <div className="admin-shelters__search-actions">
+          <button type="submit" disabled={busy}><PetlyIcon name="search" /> Buscar</button>
+          <button className="secondary" type="button" disabled={busy} onClick={() => void load()}>
+            <PetlyIcon name="refresh" /> Actualizar lista
+          </button>
+        </div>
+      </form>
+
+      {success === 'Albergue eliminado correctamente' && (
+        <div className="shelter-success" role="status">
+          <PetlyIcon name="check" />
+          <div>
+            <h2>Albergue eliminado correctamente</h2>
+            <p>La cuenta del propietario se conserva.</p>
+          </div>
+        </div>
+      )}
+      <Feedback error={error} success={success === 'Albergue eliminado correctamente' ? undefined : success} />
       {open && (
-        <section className="card admin-form" aria-label="Formulario de albergue">
+        <section id="admin-shelters-form" className="card admin-form" aria-label="Formulario de albergue">
           <div className="admin-intro">
-            <h2>{editing ? 'Editar albergue' : 'Registrar albergue'}</h2>
-            <button className="secondary" disabled={busy} onClick={() => setOpen(false)}>
+            <h2 ref={formHeading} tabIndex={-1}>{editing ? 'Editar albergue' : 'Registrar albergue'}</h2>
+            <button className="secondary" disabled={busy} onClick={cancelForm}>
               Cancelar
             </button>
           </div>
@@ -292,78 +287,58 @@ export default function AlberguesAdminPage() {
           </form>
         </section>
       )}
-      <section className="card shelter-list" aria-labelledby="shelter-list-title">
-        <header className="shelter-list__header">
-          <h2 id="shelter-list-title">Albergues registrados</h2>
-          <span>
-            {total} {total === 1 ? 'registro' : 'registros'}
-          </span>
+      <section className="admin-shelters__list" aria-labelledby="shelter-list-title" aria-busy={busy}>
+        <header>
+          <h2 id="shelter-list-title"><PetlyIcon name="home" /> Albergues registrados</h2>
+          {ready && !busy && !listError && <span className="admin-shelters__count" role="status">
+            {total.toLocaleString('es-PE')} {total === 1 ? 'registro' : 'registros'}
+          </span>}
         </header>
-        <div className="shelter-list__content">
-          {busy ? (
-            <p className="shelter-empty" role="status">
-              Cargando albergues…
-            </p>
-          ) : items.length > 0 ? (
-            <div className="grid shelter-card-grid">
-              {items.map(s => (
-                <article className="card shelter-card" key={s.id}>
-                  <div className="shelter-card__top">
-                    <span className="shelter-card__icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="15.5" rx="5" ry="4" /><circle cx="6.5" cy="9" r="1.8" /><circle cx="10.2" cy="6.7" r="1.8" /><circle cx="14" cy="6.7" r="1.8" /><circle cx="17.5" cy="9" r="1.8" /></svg>
-                    </span>
-                    <span className={`shelter-card__status${s.activo ? '' : ' is-inactive'}`}>{s.activo ? 'Activo' : 'Inactivo'}</span>
-                  </div>
-                  <h3>{s.nombre}</h3>
-                  <p className="shelter-card__location">
-                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
-                    <span>{s.direccion}</span>
-                  </p>
-                  <div className="shelter-card__facts">
-                    <div><span>Capacidad</span><strong>{s.capacidad_maxima} mascotas</strong></div>
-                    <div><span>Responsable</span><strong>{s.responsable_nombre || 'Sin indicar'}</strong></div>
-                  </div>
-                  <p className="shelter-card__description">{s.descripcion || 'Información institucional pendiente.'}</p>
-                  <p className="shelter-card__owner"><span>Cuenta propietaria</span>{s.propietario_correo || 'Pendiente de vinculación'}</p>
-                  <div className="shelter-card__divider" />
-                  <div className="actions">
-                    <button className="shelter-action shelter-action--view" onClick={() => setDetail(s)}>
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>Ver
-                    </button>
-                    <button className="shelter-action shelter-action--edit" onClick={() => edit(s)}>
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" /></svg>Editar
-                    </button>
-                    <button className="shelter-action shelter-action--delete" onClick={() => setDeleting(s)}>
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" /></svg>Eliminar
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="shelter-empty">
-              <h3>
-                {query
-                  ? 'No encontramos albergues con esa búsqueda'
-                  : 'Aún no hay albergues registrados'}
-              </h3>
-              <p>
-                {query
-                  ? 'Prueba con otro nombre de albergue o responsable.'
-                  : 'Los albergues registrados aparecerán aquí.'}
-              </p>
-            </div>
-          )}
-          <div className="shelter-list__pagination">
-            <button disabled={busy || page === 1} onClick={() => setPage(v => v - 1)}>
-              Anterior
-            </button>
-            <span>Página {page}</span>
-            <button disabled={busy || !next} onClick={() => setPage(v => v + 1)}>
-              Siguiente
-            </button>
+
+        {busy ? <p role="status" className="admin-shelters__empty">Cargando albergues…</p>
+          : listError ? <div className="admin-shelters__empty">
+            <Feedback error={'No se pudo cargar la lista de albergues. ' + listError} />
+            <button className="secondary" type="button" onClick={() => void load()}>Reintentar</button>
           </div>
-        </div>
+          : items.length ? <div className="admin-shelters__rows">
+            {items.map(s => <article key={s.id} className="admin-shelters__row" aria-labelledby={'admin-shelter-' + s.id}>
+              <div className="admin-shelters__identity">
+                <span className="admin-shelters__icon"><PetlyIcon name="home" /></span>
+                <div>
+                  <span className="admin-shelters__status" data-activo={s.activo}>{s.activo ? 'Activo' : 'Inactivo'}</span>
+                  <h3 id={'admin-shelter-' + s.id}>{s.nombre}</h3>
+                  <p><span>Ubicación</span> {s.direccion?.trim() || 'Sin indicar'}</p>
+                </div>
+              </div>
+              <dl className="admin-shelters__data">
+                <div><dt><PetlyIcon name="paw" /> Capacidad</dt><dd>
+                  {s.capacidad_maxima == null ? 'Sin indicar' : s.capacidad_maxima + (s.capacidad_maxima === 1 ? ' mascota' : ' mascotas')}
+                </dd></div>
+                <div><dt><PetlyIcon name="users" /> Responsable</dt><dd>{s.responsable_nombre?.trim() || 'Sin indicar'}</dd></div>
+                <div><dt><PetlyIcon name="file" /> Información institucional</dt><dd>{s.descripcion?.trim() || 'Información pendiente'}</dd></div>
+                <div><dt><PetlyIcon name="identity" /> Cuenta propietaria</dt><dd>{s.propietario_correo?.trim() || 'Sin indicar'}</dd></div>
+              </dl>
+              <div className="admin-shelters__row-actions">
+                <button type="button" className="secondary" onClick={() => setDetail(s)}>Ver</button>
+                <button type="button" className="secondary" onClick={event => edit(s, event.currentTarget)}>Editar</button>
+                <button type="button" className="danger" onClick={() => setDeleting(s)}>Eliminar</button>
+              </div>
+            </article>)}
+          </div>
+          : <div className="admin-shelters__empty">
+            <h3>{query ? 'No encontramos albergues con esa búsqueda' : 'Aún no hay albergues registrados'}</h3>
+            <p>{query ? 'Prueba con otro nombre de albergue o responsable.' : 'Los albergues registrados aparecerán aquí.'}</p>
+          </div>}
+
+        {ready && <nav className="admin-shelters__pagination" aria-label="Páginas de albergues">
+          <button type="button" className="secondary" disabled={busy || !!listError || page === 1} onClick={() => setPage(v => v - 1)}>
+            <PetlyIcon name="left" /> Anterior
+          </button>
+          <span>Página {page}</span>
+          <button type="button" className="secondary" disabled={busy || !!listError || !next} onClick={() => setPage(v => v + 1)}>
+            Siguiente <PetlyIcon name="right" />
+          </button>
+        </nav>}
       </section>
       {detail && (
         <div className="shelter-detail-backdrop">
@@ -423,6 +398,6 @@ export default function AlberguesAdminPage() {
           </section>
         </div>
       )}
-    </>
+    </div>
   );
 }

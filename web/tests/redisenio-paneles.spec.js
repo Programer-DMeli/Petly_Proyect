@@ -299,9 +299,9 @@ const adminDestinations = [
   ['Albergues y responsables', '/administracion/albergues', 'Albergues y responsables'],
   ['Roles y cuentas', '/administracion/usuarios', 'Roles y cuentas'],
   ['Registro de actividad', '/administracion/auditoria', 'Registro de actividad'],
-  ['Analítica de adopciones', '/administracion/analitica/adopciones', 'Adopciones'],
+  ['Analítica de adopciones', '/administracion/analitica/adopciones', 'Analítica de adopciones'],
   ['Revisión de identidad', '/administracion/verificaciones-kyc', 'Revisión de identidad'],
-  ['Revisión de historias', '/administracion/casos-exito', 'Revisión de historias de adopción'],
+  ['Revisión de historias', '/administracion/casos-exito', 'Revisión de historias'],
   ['Configurar pesos de compatibilidad', '/administracion/compatibilidad', 'Pesos de compatibilidad'],
   ['Configuración global', '/administracion/configuracion-global', 'Configuración global'],
 ];
@@ -482,17 +482,32 @@ for (const size of sizes) for (const role of ['ADOPTANTE', 'ALBERGUE', 'ADMIN'])
       const mobile = size.width < 1180;
       if (mobile) await toggle.click();
       await adminNav(page).getByRole('link', { name: 'Albergues y responsables', exact: true }).click();
-      await page.getByRole('button', { name: '+ Registrar albergue', exact: true }).click(); await expect(page.getByRole('region', { name: 'Formulario de albergue' })).toBeVisible(); await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-      await page.locator('.shelter-card').first().getByRole('button', { name: 'Ver', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Refugio Esperanza', exact: true })).toBeVisible(); await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Registrar albergue', exact: true }).click(); await expect(page.getByRole('region', { name: 'Formulario de albergue' })).toBeVisible(); await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await page.getByRole('article', { name: 'Refugio Esperanza', exact: true }).getByRole('button', { name: 'Ver', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Refugio Esperanza', exact: true })).toBeVisible(); await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Cerrar detalle',exact:true})).toBeFocused();await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
       const nav = adminNav(page);
       await expect(page.locator('.workspace-header .workspace-nav')).toHaveCount(0);
-      await expect(page.locator('#herramientas-admin nav')).toHaveCount(0);
+      const navegacionInterna = page.locator('#herramientas-admin').getByRole('navigation');
+      await expect(navegacionInterna).toHaveCount(1);
+      await expect(navegacionInterna).toHaveAccessibleName('Páginas de albergues');
       await expect(nav.locator('a')).toHaveCount(adminDestinations.length);
+      let posicionEncabezado;
       for (const [label, path, heading] of adminDestinations) {
         if (mobile) await toggle.click();
         await nav.getByRole('link', { name: label, exact: true }).click();
         await expect(page).toHaveURL(path);
         await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible();
+        if (adminDestinations.slice(1, 7).some(destino => destino[1] === path)) {
+          const tarjeta = page.locator('.admin-section-header');
+          await expect(tarjeta.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+          const posicion = await tarjeta.evaluate(elemento => {
+            const { x, y, width, height } = elemento.getBoundingClientRect();
+            return [x + scrollX, y + scrollY, width, height].map(Math.round);
+          });
+          posicionEncabezado ??= posicion;
+          expect(posicion).toEqual(posicionEncabezado);
+          if (size.width > 650) await expect(tarjeta.locator('img')).toBeVisible();
+          else await expect(tarjeta.locator('img')).toBeHidden();
+        }
         await expect(nav.locator('[aria-current="page"]')).toHaveText(label);
         if (mobile) {
           await expect(nav).toBeHidden();

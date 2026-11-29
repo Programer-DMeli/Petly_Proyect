@@ -1,3 +1,4 @@
+import AdminSectionHeader from '../../../../components/AdminSectionHeader';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Feedback from '../../../../components/Feedback';
 import { django, downloadDjango, errorMessage } from '../../../../services/http';
@@ -152,12 +153,13 @@ export default function AnaliticaAdopcionesPage() {
     }
   }
 
-  return <main className="adoption-analytics">
-    <header className="adoption-analytics__heading">
-      <p className="eyebrow">Impacto de Petly</p>
-      <h1>Adopciones</h1>
-      <p className="muted">Consulta las mascotas entregadas, agrupadas por fecha y especie.</p>
-    </header>
+  return <div className="adoption-analytics">
+    <AdminSectionHeader
+      label="Administración · Impacto de Petly"
+      title="Analítica de adopciones"
+      description="Consulta las mascotas entregadas, agrupadas por fecha y especie."
+      icon="heart"
+    />
     <form className="card adoption-analytics__filters" onSubmit={event => void aplicarRango(event)}>
       <div>
         <label htmlFor="analitica-desde">Desde</label>
@@ -228,5 +230,5 @@ export default function AnaliticaAdopcionesPage() {
         </div>
       </>}
     <RankingAdopciones desde={rangoAplicado.desde} hasta={rangoAplicado.hasta} />
-  </main>;
+  </div>;
 }
