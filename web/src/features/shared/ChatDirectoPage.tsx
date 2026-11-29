@@ -1,13 +1,25 @@
 import PetlyIcon from '../../components/PetlyIcon';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Feedback from '../../components/Feedback';
-import { django, downloadDjango, errorMessage, json } from '../../services/http';
+import { ApiError, django, downloadDjango, errorMessage, json } from '../../services/http';
+import { ConfirmarMensajesNoLeidosContext } from '../../services/mensajesNoLeidos';
 
 type Message = { id: number; remitente_id: number; propio: boolean; texto: string; creado_en: string; bienvenida_automatica: boolean; leido: boolean; adjuntos: { id: number; nombre_original: string; descarga: string }[] };
 type Conversation = { id: number; solicitud_id: number | null; mascota_id: number | null; mascota: string; nombre_contacto: string; no_leidos: number; promedio_respuesta_horas: number | null; ultimo_mensaje: Message | null; bloqueada: boolean; bloqueada_por_mi: boolean; puede_enviar: boolean };
 type Thread = { conversacion: Conversation; mensajes: Message[] };
 type MessageUpdates = { mensajes: Message[]; leidos_hasta_id: number | null };
+type ReadSummary = { no_leidos: number; total_no_leidos: number };
+type ReadConfirmation = { cursor: number; revision: number; noLeidos: number };
+
+const THREAD_POLL_MS = 2_000;
+const LIST_POLL_MS = 15_000;
+
+function lastIncomingMessageId(messages: Message[]) {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    if (!messages[index].propio) return messages[index].id;
+  }
+}
 
 export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGUE' }) {
   const { id } = useParams();
@@ -22,6 +34,12 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   const [thread, setThread] = useState<Thread | null>(null);
   const threadRef = useRef<Thread | null>(null);
   const activeConversationRef = useRef<number | null>(id ? Number(id) : null);
+  const readConfirmations = useRef(new Map<number, ReadConfirmation>());
+  const readRevision = useRef(0);
+  const confirmarNoLeidos = useContext(ConfirmarMensajesNoLeidosContext);
+  const [transcript, setTranscript] = useState<HTMLDivElement | null>(null);
+  const [visibleTranscript, setVisibleTranscript] = useState<HTMLDivElement | null>(null);
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden);
   const [draft, setDraft] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [welcome, setWelcome] = useState('');
@@ -33,10 +51,19 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   const [busy, setBusy] = useState(false);
   const [moderating, setModerating] = useState(false);
   const loadList = useCallback(async (signal?: AbortSignal) => {
+    const revision = readRevision.current;
     try {
       const result = await django<Conversation[]>('/api/mensajeria/conversaciones/?resumen=1', { signal });
       if (signal?.aborted) return;
-      setConversations(result);
+      setConversations(result.map(item => {
+        const confirmed = readConfirmations.current.get(item.id);
+        if (!confirmed) return item;
+        if (confirmed.revision > revision) return { ...item, no_leidos: confirmed.noLeidos };
+        if (confirmed.noLeidos === 0 && (item.ultimo_mensaje?.id ?? 0) <= confirmed.cursor) {
+          return { ...item, no_leidos: 0 };
+        }
+        return item;
+      }));
       setListError('');
       const current = threadRef.current;
       const conversation = result.find(item => item.id === activeConversationRef.current);
@@ -66,12 +93,6 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
       if (signal?.aborted || activeConversationRef.current !== conversationId) return;
       threadRef.current = result;
       setThread(result);
-      const lastMessageId = result.mensajes.at(-1)?.id;
-      if (lastMessageId != null && result.conversacion.no_leidos > 0) {
-        await django(`/api/mensajeria/conversaciones/${conversationId}/leer/`, {
-          method: 'POST', body: json({ hasta_id: lastMessageId }), signal,
-        });
-      }
     } catch (e) {
       if (!signal?.aborted && activeConversationRef.current === conversationId) setThreadError(errorMessage(e));
     }
@@ -95,8 +116,11 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
       if (!updates.mensajes.length && !current.mensajes.some(message => message.propio && message.leido !== isRead(message))) return;
       const byId = new Map(current.mensajes.map(message => [message.id, message]));
       for (const message of updates.mensajes) byId.set(message.id, message);
+      const hasIncoming = updates.mensajes.some(message => !message.propio);
       const merged: Thread = {
         ...current,
+        conversacion: hasIncoming && current.conversacion.no_leidos === 0
+          ? { ...current.conversacion, no_leidos: 1 } : current.conversacion,
         mensajes: [...byId.values()]
           .sort((a, b) => a.id - b.id)
           .map(message => message.propio
@@ -105,18 +129,65 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
       };
       threadRef.current = merged;
       setThread(merged);
-      if (updates.mensajes.some(message => !message.propio)) {
-        const lastMessageId = merged.mensajes.at(-1)?.id;
-        if (lastMessageId != null) {
-          await django(`/api/mensajeria/conversaciones/${conversationId}/leer/`, {
-            method: 'POST', body: json({ hasta_id: lastMessageId }), signal,
-          });
-        }
-      }
     } catch (e) {
       if (!signal.aborted && activeConversationRef.current === conversationId) setThreadError(errorMessage(e));
     }
   }, [id]);
+
+  useEffect(() => {
+    const onVisibility = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (!transcript) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisibleTranscript(entry.isIntersecting ? transcript : null);
+    });
+    observer.observe(transcript);
+    return () => observer.disconnect();
+  }, [transcript]);
+
+  const conversationId = Number(id);
+  const readCursor = thread?.conversacion.id === conversationId && thread.conversacion.no_leidos > 0
+    ? lastIncomingMessageId(thread.mensajes) : undefined;
+
+  useEffect(() => {
+    if (!pageVisible || !transcript?.isConnected || visibleTranscript !== transcript || readCursor == null ||
+        readCursor <= (readConfirmations.current.get(conversationId)?.cursor ?? 0)) return;
+
+    const controller = new AbortController();
+    let retry: number | undefined;
+    let delay = 2_000;
+    async function confirm() {
+      if (document.hidden || activeConversationRef.current !== conversationId) return;
+      try {
+        const summary = await django<ReadSummary | undefined>(
+          `/api/mensajeria/conversaciones/${conversationId}/leer/?resumen=1`, {
+            method: 'POST', body: json({ hasta_id: readCursor }), signal: controller.signal,
+          },
+        );
+        if (controller.signal.aborted || readCursor == null) return;
+        const noLeidos = summary?.no_leidos ?? 0;
+        readConfirmations.current.set(conversationId, { cursor: readCursor, revision: ++readRevision.current, noLeidos });
+        setConversations(previous => previous.map(item => item.id === conversationId ? { ...item, no_leidos: noLeidos } : item));
+        if (summary) confirmarNoLeidos(summary.total_no_leidos);
+      } catch (cause) {
+        const transient = !(cause instanceof ApiError) || cause.status >= 500 || cause.status === 408 || cause.status === 429;
+        if (!controller.signal.aborted && transient) {
+          retry = window.setTimeout(() => void confirm(), delay);
+          delay = Math.min(delay * 2, 15_000);
+        }
+      }
+    }
+
+    void confirm();
+    return () => {
+      controller.abort();
+      window.clearTimeout(retry);
+    };
+  }, [conversationId, readCursor, pageVisible, transcript, visibleTranscript, confirmarNoLeidos]);
 
   useEffect(() => {
     activeConversationRef.current = id ? Number(id) : null;
@@ -156,23 +227,39 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   }, [role]);
   useEffect(() => {
     const controller = new AbortController();
-    const initial = loadThread(controller.signal);
     let timer: number;
-    let nextList = Date.now() + 15000;
+    let running = true;
+    let nextList = Date.now() + LIST_POLL_MS;
+    const schedule = () => { timer = window.setTimeout(() => void tick(), id ? THREAD_POLL_MS : LIST_POLL_MS); };
     async function tick() {
-      if (controller.signal.aborted) return;
-      if (!document.hidden) {
-        if (id && threadRef.current?.conversacion.id !== Number(id)) await loadThread(controller.signal);
-        else await pollMessages(controller.signal);
-        if (!controller.signal.aborted && Date.now() >= nextList) {
-          await loadList(controller.signal);
-          nextList = Date.now() + 15000;
+      if (controller.signal.aborted || running) return;
+      window.clearTimeout(timer);
+      running = true;
+      try {
+        if (!document.hidden) {
+          if (id && threadRef.current?.conversacion.id !== Number(id)) await loadThread(controller.signal);
+          else await pollMessages(controller.signal);
+          if (!controller.signal.aborted && Date.now() >= nextList) {
+            await loadList(controller.signal);
+            nextList = Date.now() + LIST_POLL_MS;
+          }
         }
+      } finally {
+        running = false;
+        if (!controller.signal.aborted) schedule();
       }
-      if (!controller.signal.aborted) timer = window.setTimeout(() => void tick(), 5000);
     }
-    void initial.then(() => { if (!controller.signal.aborted) timer = window.setTimeout(() => void tick(), 5000); });
-    return () => { controller.abort(); window.clearTimeout(timer); };
+    const onVisibility = () => { if (!document.hidden) void tick(); };
+    void loadThread(controller.signal).finally(() => {
+      running = false;
+      if (!controller.signal.aborted) schedule();
+    });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [id, loadList, loadThread, pollMessages]);
 
   async function send(event: React.FormEvent) {
@@ -231,7 +318,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
         {thread && String(thread.conversacion.id) === id ? <>
           <header><h2>{thread.conversacion.nombre_contacto} · {thread.conversacion.mascota}{thread.conversacion.solicitud_id != null && ` · Solicitud #${thread.conversacion.solicitud_id}`}</h2><p>Tiempo promedio de respuesta: {thread.conversacion.promedio_respuesta_horas == null ? 'sin datos' : `${thread.conversacion.promedio_respuesta_horas} h`}</p></header>
           {thread.conversacion.bloqueada && <p role="status">Esta conversación tiene un bloqueo. {thread.conversacion.puede_enviar ? 'La otra persona no puede enviarte mensajes nuevos.' : 'Esta persona te bloqueó y no puedes enviarle mensajes.'}</p>}
-          <div className="chat-directo-messages" aria-live="polite">{thread.mensajes.map(message => <article key={message.id} className={message.propio ? 'chat-directo-message mine' : 'chat-directo-message'}><p>{message.texto}</p>{message.adjuntos.map(fileItem => <button key={fileItem.id} type="button" className="secondary" onClick={() => void downloadAttachment(fileItem.descarga, fileItem.nombre_original)}>{fileItem.nombre_original} · descargar</button>)}<small>{message.bienvenida_automatica ? 'Bienvenida automática · ' : ''}{new Date(message.creado_en).toLocaleString('es-PE')}{message.propio && message.leido ? ' · Leído' : ''}</small></article>)}</div>
+          <div ref={setTranscript} className="chat-directo-messages" aria-live="polite">{thread.mensajes.map(message => <article key={message.id} className={message.propio ? 'chat-directo-message mine' : 'chat-directo-message'}><p>{message.texto}</p>{message.adjuntos.map(fileItem => <button key={fileItem.id} type="button" className="secondary" onClick={() => void downloadAttachment(fileItem.descarga, fileItem.nombre_original)}>{fileItem.nombre_original} · descargar</button>)}<small>{message.bienvenida_automatica ? 'Bienvenida automática · ' : ''}{new Date(message.creado_en).toLocaleString('es-PE')}{message.propio && message.leido ? ' · Leído' : ''}</small></article>)}</div>
           <form key={id} onSubmit={e => void send(e)}><label htmlFor="chat-directo-draft" className={role === 'ALBERGUE' ? 'shelter-inline-title' : undefined}>{role === 'ALBERGUE' && <PetlyIcon name="message" />}Mensaje</label><textarea id="chat-directo-draft" maxLength={4000} value={draft} onChange={e => setDraft(e.target.value)} disabled={!thread.conversacion.puede_enviar} /><label>Adjunto (JPG, PNG o PDF; máximo 10 MB)<input type="file" accept="image/jpeg,image/png,application/pdf" onChange={e => setFile(e.target.files?.[0] ?? null)} disabled={!thread.conversacion.puede_enviar} /></label>{file && <p>{file.name}</p>}<button disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>{busy ? 'Enviando…' : 'Enviar'}</button></form>
           <div className="chat-directo-actions"><label>Motivo del reporte<select value={reason} onChange={e => setReason(e.target.value)}><option value="ACOSO">Acoso o amenazas</option><option value="FRAUDE">Fraude o suplantación</option><option value="CONTENIDO">Contenido inapropiado</option><option value="OTRO">Otro motivo</option></select></label><button type="button" className="secondary" onClick={() => void moderate('reportar')}>Reportar conversación</button><details key={id}><summary>Opciones de conversación</summary><button type="button" className={thread.conversacion.bloqueada_por_mi ? 'secondary' : 'danger'} disabled={moderating} onClick={event => {
             event.currentTarget.closest('details')?.removeAttribute('open');

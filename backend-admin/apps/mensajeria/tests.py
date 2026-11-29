@@ -132,3 +132,26 @@ class ChatPorSolicitudTest(APITestCase):
         self.assertEqual(self.client.get(contador).data, {"no_leidos": 1})
         self.assertEqual(self.client.post(f"{self.url}{luna}/leer/").status_code, 204)
         self.assertEqual(self.client.get(contador).data, {"no_leidos": 0})
+
+    def test_resumen_de_lectura_confirma_ambos_contadores_y_respeta_el_cursor(self):
+        self.client.force_authenticate(self.adoptante)
+        luna = self.abrir(self.luna).data["id"]
+        nube = self.abrir(self.nube).data["id"]
+        first = self.client.post(f"{self.url}{luna}/mensajes/", {"texto": "Mensaje visible"}).data["id"]
+        second = self.client.post(f"{self.url}{luna}/mensajes/", {"texto": "Mensaje posterior"}).data["id"]
+        self.client.post(f"{self.url}{nube}/mensajes/", {"texto": "Otra conversación"})
+
+        endpoint = f"{self.url}{luna}/leer/?resumen=1"
+        self.client.force_authenticate(self.otro)
+        self.assertEqual(self.client.post(endpoint, {"hasta_id": first}).status_code, 403)
+        self.client.force_authenticate(self.albergue)
+        response = self.client.post(endpoint, {"hasta_id": first})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"no_leidos": 1, "total_no_leidos": 2})
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(self.client.post(endpoint, {"hasta_id": second}).data, {"no_leidos": 0, "total_no_leidos": 1})
+        self.assertEqual(self.client.post(endpoint, {"hasta_id": first}).data, {"no_leidos": 0, "total_no_leidos": 1})
+
+        reply = self.client.post(f"{self.url}{luna}/mensajes/", {"texto": "Respuesta"}).data["id"]
+        self.client.force_authenticate(self.adoptante)
+        self.assertEqual(self.client.post(endpoint, {"hasta_id": reply}).data, {"no_leidos": 0, "total_no_leidos": 0})

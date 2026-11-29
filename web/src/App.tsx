@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { getSession, subscribe, getRestoreStatus, restoreSession } from './services/session';
 import { conectarAvisos } from './services/avisosEnVivo';
-import { MensajesNoLeidosContext, useMensajesNoLeidos } from './services/mensajesNoLeidos';
+import { ConfirmarMensajesNoLeidosContext, MensajesNoLeidosContext, useMensajesNoLeidos } from './services/mensajesNoLeidos';
 import { HistoriasPendientesContext, historiasPendientesApi } from './services/historiasPendientes';
 import { django } from './services/http';
 import WorkspaceHeader from './components/WorkspaceHeader';
@@ -30,7 +30,7 @@ export default function App() {
   const cuenta = session && (shelterWorkspace || adopterWorkspace)
     ? `${session.identity.rol}:${session.identity.id}:${session.generation}`
     : null;
-  const mensajesNoLeidos = useMensajesNoLeidos(cuenta);
+  const { total: mensajesNoLeidos, confirmar: confirmarNoLeidos } = useMensajesNoLeidos(cuenta);
   const [historias, setHistorias] = useState<{ cuenta: string; total: number } | null>(null);
   const cuentaAlbergue = shelterWorkspace ? cuenta : null;
   const totalHistorias = historias?.cuenta === cuentaAlbergue ? historias.total : null;
@@ -102,7 +102,11 @@ export default function App() {
                   <p role="alert">No se pudo comprobar tu sesión. Comprueba tu conexión e intenta nuevamente.</p>
                   <button onClick={() => void restoreSession()}>Reintentar</button>
                 </section>
-              ) : <Outlet context={footerContent} />}
+              ) : (
+                <ConfirmarMensajesNoLeidosContext.Provider value={confirmarNoLeidos}>
+                  <Outlet context={footerContent} />
+                </ConfirmarMensajesNoLeidosContext.Provider>
+              )}
           </main>
           <footer className="app__footer">
             <div className="app__footer-content" ref={setFooterContent} />

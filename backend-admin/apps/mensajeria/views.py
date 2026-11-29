@@ -85,18 +85,20 @@ class ConversacionViewSet(viewsets.ViewSet):
                 context["bloqueadores_por_par"].setdefault((adoptante, albergue), set()).add(blocker)
         return Response(ConversacionSerializer(conversations, many=True, context=context).data)
 
-    @action(detail=False, methods=["get"], url_path="no-leidos")
-    def no_leidos(self, request):
-        conversaciones = self.conversaciones_del_usuario(request.user)
+    def mensajes_no_leidos(self, user):
+        conversaciones = self.conversaciones_del_usuario(user)
         lecturas = ParticipanteConversacion.objects.filter(
-            conversacion_id=OuterRef("conversacion_id"), usuario=request.user,
+            conversacion_id=OuterRef("conversacion_id"), usuario=user,
         )
-        total = Mensaje.objects.filter(conversacion__in=conversaciones).exclude(
-            remitente=request.user,
+        return Mensaje.objects.filter(conversacion__in=conversaciones).exclude(
+            remitente=user,
         ).annotate(leido_hasta=Subquery(lecturas.values("leido_hasta")[:1])).filter(
             Q(leido_hasta__isnull=True) | Q(creado_en__gt=F("leido_hasta")),
-        ).count()
-        response = Response({"no_leidos": total})
+        )
+
+    @action(detail=False, methods=["get"], url_path="no-leidos")
+    def no_leidos(self, request):
+        response = Response({"no_leidos": self.mensajes_no_leidos(request.user).count()})
         response["Cache-Control"] = "private, no-store"
         return response
 
@@ -162,8 +164,13 @@ class ConversacionViewSet(viewsets.ViewSet):
         return Response({"conversacion": ConversacionSerializer(conversation, context=context).data,
                          "mensajes": MensajeSerializer(messages, many=True, context=context).data})
 
-    def _get(self, request, pk):
-        conversation = get_object_or_404(Conversacion.objects.select_related("albergue", "albergue__usuario", "adoptante", "solicitud__mascota").prefetch_related("participantes"), pk=pk)
+    def _get(self, request, pk, *, cargar_participantes=True):
+        conversations = Conversacion.objects.select_related("albergue", "solicitud")
+        if cargar_participantes:
+            conversations = conversations.select_related(
+                "albergue__usuario", "adoptante", "solicitud__mascota",
+            ).prefetch_related("participantes")
+        conversation = get_object_or_404(conversations, pk=pk)
         if not is_participant(conversation, request.user):
             raise PermissionDenied()
         return conversation
@@ -244,7 +251,7 @@ class ConversacionViewSet(viewsets.ViewSet):
     @transaction.atomic
     @action(detail=True, methods=["post"], url_path="leer")
     def leer(self, request, pk=None):
-        conversation = self._get(request, pk)
+        conversation = self._get(request, pk, cargar_participantes=False)
         raw_cursor = request.data.get("hasta_id")
         if raw_cursor is None:
             leido_hasta = timezone.now()
@@ -270,6 +277,14 @@ class ConversacionViewSet(viewsets.ViewSet):
             ParticipanteConversacion.objects.filter(pk=participante.pk).filter(
                 Q(leido_hasta__isnull=True) | Q(leido_hasta__lt=leido_hasta)
             ).update(leido_hasta=leido_hasta)
+        if request.query_params.get("resumen") == "1":
+            conteo = self.mensajes_no_leidos(request.user).aggregate(
+                no_leidos=Count("pk", filter=Q(conversacion_id=conversation.pk)),
+                total_no_leidos=Count("pk"),
+            )
+            response = Response(conteo)
+            response["Cache-Control"] = "private, no-store"
+            return response
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"], url_path="bloquear")
