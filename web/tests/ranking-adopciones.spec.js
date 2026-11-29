@@ -159,3 +159,31 @@ test('muestra un error del ranking y permite reintentar hasta obtener un periodo
   await expect(ranking.getByText(/Sin datos.*No hubo ingresos/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Descargar Excel' })).toBeEnabled();
 });
+
+test('Por albergue sigue funcionando con la respuesta anterior de Django', async ({ page }) => {
+  const errores = [];
+  page.on('pageerror', error => errores.push(error.message));
+  const ranking = await abrirAnalitica(page, (route, filtros) => {
+    if (filtros.get('agrupacion') === 'albergue') {
+      return route.fulfill({ json: { albergues: filtros.has('hasta') ? [] : [
+        { albergue_id: 1, albergue__nombre: 'Refugio de prueba', total: 3 },
+      ] } });
+    }
+    return route.fulfill({ json: { hasta: '2026-02-30', grupos: [], totales: conteo(0, 0, null, null) } });
+  });
+  await expect(ranking.getByText('Fecha de corte:', { exact: true }).locator('..')).toContainText('Sin datos');
+
+  await ranking.getByText('Por albergue', { exact: true }).click();
+  const entregas = ranking.getByRole('table', { name: 'Entregas por albergue' });
+  await expect(entregas.getByRole('rowheader', { name: 'Refugio de prueba' })).toBeVisible();
+  await expect(entregas.getByRole('cell', { name: '3' })).toBeVisible();
+  await expect(ranking.getByRole('columnheader', { name: 'Entregadas' })).toHaveAttribute('aria-sort', 'descending');
+
+  await page.getByLabel('Hasta', { exact: true }).fill('2026-01-10');
+  await page.getByRole('button', { name: 'Aplicar periodo' }).press('Enter');
+  await expect(ranking.getByText('No hay entregas confirmadas en el periodo seleccionado.')).toBeVisible();
+  await ranking.getByRole('radio', { name: 'Por albergue' }).press('ArrowLeft');
+  await expect(ranking.getByRole('radio', { name: 'Por raza' })).toBeChecked();
+  await expect(ranking.getByRole('rowheader', { name: 'Total' })).toBeVisible();
+  expect(errores).toEqual([]);
+});

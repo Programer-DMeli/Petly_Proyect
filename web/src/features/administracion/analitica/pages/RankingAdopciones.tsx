@@ -21,12 +21,44 @@ type Grupo = Conteo & (
   { albergue_id: number; albergue_nombre: string }
 );
 export type AlbergueRank = { albergue_id: number; albergue__nombre: string; total: number };
-type Ranking = { hasta: string; totales: Conteo; grupos: Grupo[] };
-type Resultado = { consulta: string; datos: Ranking } | { consulta: string; error: string };
+type Ranking = { hasta?: string | null; totales: Conteo; grupos: Grupo[] };
+type RankingAnterior = { albergues: AlbergueRank[] };
+type Resultado = { consulta: string; datos: Ranking | RankingAnterior } | { consulta: string; error: string };
 
 const numeros = new Intl.NumberFormat('es-PE');
 const tasas = new Intl.NumberFormat('es-PE', { style: 'percent', maximumFractionDigits: 2 });
 const fechas = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' });
+
+function FechaCorte({ fecha }: { fecha: Ranking['hasta'] }) {
+  const fechaValida = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? new Date(fecha) : null;
+  return fechaValida && Number.isFinite(fechaValida.getTime()) && fechaValida.toISOString().slice(0, 10) === fecha
+    ? <time dateTime={fecha ?? undefined}>{fechas.format(fechaValida)}</time>
+    : 'Sin datos';
+}
+
+function EntregasPorAlbergue({ albergues }: RankingAnterior) {
+  return <>
+    <p className="adoption-ranking__cutoff">
+      Entregas confirmadas por albergue en el periodo aplicado. La tasa y la permanencia requieren la API actualizada.
+    </p>
+    {albergues.length === 0 ? (
+      <p className="adoption-analytics__empty" role="status">No hay entregas confirmadas en el periodo seleccionado.</p>
+    ) : (
+      <table className="adoption-ranking__legacy" role="table" aria-label="Entregas por albergue">
+        <thead role="rowgroup"><tr role="row">
+          <th scope="col" role="columnheader">Albergue</th>
+          <th scope="col" role="columnheader" aria-sort="descending">Entregadas</th>
+        </tr></thead>
+        <tbody role="rowgroup">
+          {albergues.map(albergue => <tr role="row" key={albergue.albergue_id}>
+            <th scope="row" role="rowheader">{albergue.albergue__nombre}</th>
+            <td role="cell" data-label="Entregadas">{numeros.format(albergue.total)}</td>
+          </tr>)}
+        </tbody>
+      </table>
+    )}
+  </>;
+}
 
 function Cifras({ conteo }: { conteo: Conteo }) {
   return <>
@@ -80,9 +112,15 @@ export default function RankingAdopciones({ desde, hasta }: { desde: string; has
 
   useEffect(() => {
     const controller = new AbortController();
-    void django<Ranking>(url, { signal: controller.signal })
+    void django<Ranking | RankingAnterior>(url, { signal: controller.signal })
       .then(datos => {
-        if (!controller.signal.aborted) setResultado({ consulta, datos });
+        if (controller.signal.aborted) return;
+        if (!datos || typeof datos !== 'object' || ('grupos' in datos
+          ? !Array.isArray(datos.grupos) || !datos.totales
+          : !Array.isArray(datos.albergues))) {
+          throw new Error('No se pudieron leer los datos del ranking.');
+        }
+        setResultado({ consulta, datos });
       })
       .catch(cause => {
         if (!controller.signal.aborted) setResultado({ consulta, error: errorMessage(cause) });
@@ -110,11 +148,11 @@ export default function RankingAdopciones({ desde, hasta }: { desde: string; has
     {actual === null ? <p role="status">Cargando ranking de adopción…</p> : 'error' in actual ? <div>
       <Feedback error={actual.error} />
       <button type="button" className="secondary" onClick={() => setIntento(valor => valor + 1)}>Reintentar ranking</button>
-    </div> : <>
+    </div> : !('grupos' in actual.datos) ? <EntregasPorAlbergue albergues={actual.datos.albergues} /> : <>
       <p className="adoption-ranking__cutoff">
         De las mascotas ingresadas en el periodo, cuántas se entregaron hasta la fecha de corte.
         {' '}<strong>Fecha de corte:</strong>{' '}
-        <time dateTime={actual.datos.hasta}>{fechas.format(new Date(actual.datos.hasta))}</time>.
+        <FechaCorte fecha={actual.datos.hasta} />.
         {' '}Ordenado de menor a mayor tasa.
       </p>
       {actual.datos.grupos.length === 0 && (
