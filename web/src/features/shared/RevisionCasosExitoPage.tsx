@@ -76,6 +76,7 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
 }) {
   const actualizarContador = useContext(HistoriasPendientesContext);
   const encabezadoAdmin = role === 'ADMIN' && !onAprobada;
+  const revisionAlbergue = role === 'ALBERGUE' && !onAprobada;
   const Titulo = onAprobada ? 'h2' : 'h1';
   const NombreMascota = onAprobada ? 'h3' : 'h2';
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -147,12 +148,12 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
 
   const contenido = <section
     ref={panel}
-    className={encabezadoAdmin ? 'admin-stories' : onAprobada ? 'testimonios__panel testimonios__pendientes' : 'card'}
+    className={encabezadoAdmin ? 'admin-stories' : onAprobada ? 'testimonios__panel testimonios__pendientes' : 'card shelter-story-review'}
     aria-labelledby={encabezadoAdmin ? undefined : 'revision-historias-titulo'}
     aria-label={encabezadoAdmin ? 'Historias pendientes de revisión' : undefined}
     tabIndex={encabezadoAdmin ? -1 : undefined}
   >
-    <header className={encabezadoAdmin ? 'admin-stories__toolbar' : onAprobada ? 'testimonios__section-header' : undefined}>
+    <header className={encabezadoAdmin ? 'admin-stories__toolbar' : onAprobada ? 'testimonios__section-header' : 'shelter-story-review__toolbar'}>
       {!encabezadoAdmin && <div>
         {!onAprobada && <p className="eyebrow">Comunidad Petly</p>}
         <Titulo ref={titulo} id="revision-historias-titulo" tabIndex={-1}>
@@ -163,7 +164,7 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
       </div>}
       <button type="button" className={encabezadoAdmin ? undefined : "secondary"}
         onClick={() => void cargar()} disabled={loading || busyId !== null}>
-        {(encabezadoAdmin || onAprobada) && <PetlyIcon name="refresh" />}
+        <PetlyIcon name="refresh" />
         Actualizar pendientes
       </button>
     </header>
@@ -182,28 +183,32 @@ export default function RevisionCasosExitoPage({ role, onAprobada }: {
         {onAprobada && <PetlyIcon name="check" />} No hay historias pendientes de revisión.
       </p>)}
     {casos.length > 0 && <div className={onAprobada ? 'testimonios__tarjetas' : 'list-stack'}>
-          {casos.map(caso => <article className={onAprobada ? 'testimonios__tarjeta' : 'card'} key={caso.id}
+          {casos.map(caso => <article className={onAprobada ? 'testimonios__tarjeta' : revisionAlbergue ? 'card story-entry' : 'card'} key={caso.id}
             aria-labelledby={`historia-pendiente-${caso.id}`}>
-            <div className="testimonios__tarjeta-header">
-              <div>
-                <NombreMascota id={`historia-pendiente-${caso.id}`}>{caso.mascota_nombre}</NombreMascota>
-                <div className="testimonios__meta testimonios__meta-pendiente">
-                  {!onAprobada && <span>Albergue: {caso.albergue_nombre}</span>}
-                  {caso.solicitud_id && <span>Solicitud #{caso.solicitud_id}</span>}
-                  {caso.creado_en && <span>Enviada <time dateTime={caso.creado_en}>
-                    {fecha.format(new Date(caso.creado_en))}
-                  </time></span>}
+            <div className={revisionAlbergue ? 'story-entry__body' : undefined}>
+              <div className="story-entry__content">
+                <div className="testimonios__tarjeta-header">
+                  <div>
+                    <NombreMascota id={`historia-pendiente-${caso.id}`}>{caso.mascota_nombre}</NombreMascota>
+                    <div className="testimonios__meta testimonios__meta-pendiente">
+                      {!onAprobada && <span>Albergue: {caso.albergue_nombre}</span>}
+                      {caso.solicitud_id && <span>Solicitud #{caso.solicitud_id}</span>}
+                      {caso.creado_en && <span>Enviada <time dateTime={caso.creado_en}>
+                        {fecha.format(new Date(caso.creado_en))}
+                      </time></span>}
+                    </div>
+                  </div>
                 </div>
+                <p className="case-story">{caso.historia}</p>
               </div>
+              {caso.fotos.length > 0 && <div className="story-entry__media">
+                <p className="testimonios__meta">Fotos adjuntas ({caso.fotos.length})</p>
+                <div className="case-story-photos">
+                  {caso.fotos.map((foto, index) => <FotoCasoExitoPrivada key={foto.id} foto={foto}
+                    alt={`Foto ${index + 1} de la historia de ${caso.mascota_nombre}`} />)}
+                </div>
+              </div>}
             </div>
-            <p className="case-story">{caso.historia}</p>
-            {caso.fotos.length > 0 && <>
-              <p className="testimonios__meta">Fotos adjuntas ({caso.fotos.length})</p>
-              <div className="case-story-photos">
-                {caso.fotos.map((foto, index) => <FotoCasoExitoPrivada key={foto.id} foto={foto}
-                  alt={`Foto ${index + 1} de la historia de ${caso.mascota_nombre}`} />)}
-              </div>
-            </>}
             <DecisionHistoria id={caso.id} role={role} ocupada={loading || busyId !== null}
               guardando={busyId === caso.id} onDecision={(decision, motivo) => revisar(caso, decision, motivo)} />
           </article>)}

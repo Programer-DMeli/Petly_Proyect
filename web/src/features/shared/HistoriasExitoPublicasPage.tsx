@@ -108,21 +108,22 @@ export default function HistoriasExitoPublicasPage() {
           </div>
         </div>
           : <div className="success-stories-grid">
-            {historias.map(historia => <article className="card success-story-card" key={historia.id}>
-              <div className="success-story-card__heading">
-                <div>
+            {historias.map(historia => <article className="card success-story-card success-story-post" key={historia.id}>
+              <header className="success-story-post__header">
+                <span className="success-story-post__avatar" aria-hidden="true"><PetlyIcon name="paw" /></span>
+                <div className="success-story-post__identity">
                   <h3>{historia.mascota_nombre}</h3>
-                  <p className="muted">Adopción con <Link to={`/albergues/${historia.albergue_id}`}>{historia.albergue_nombre}</Link></p>
+                  <p>Una historia de <Link to={`/albergues/${historia.albergue_id}`}>{historia.albergue_nombre}</Link></p>
                 </div>
                 <time dateTime={historia.publicado_en}>{fechaPublicacion(historia.publicado_en)}</time>
-              </div>
-              <p className="case-story">{historia.historia}</p>
+              </header>
               {historia.fotos.length > 0 && <div className="case-story-photos">
                 {historia.fotos.map((foto, index) => <figure key={foto.id}>
                   <img src={mediaUrl(foto.descarga_url)}
                     alt={`Foto ${index + 1} de ${historia.mascota_nombre}`} loading="lazy" />
                 </figure>)}
               </div>}
+              <p className="case-story success-story-post__caption"><strong>{historia.mascota_nombre}</strong> {historia.historia}</p>
               <CasoExitoInteracciones casoId={historia.id} />
             </article>)}
           </div>}

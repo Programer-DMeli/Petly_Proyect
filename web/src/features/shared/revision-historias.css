@@ -1,3 +1,24 @@
+.shelter-story-review {
+  display: grid;
+  gap: 1rem;
+}
+.shelter-story-review__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+}
+.shelter-story-review__toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+.shelter-story-review .story-entry .historia-decision {
+  border-top: 1px solid var(--petly-border);
+}
+.shelter-story-review .historia-decision__acciones { flex-wrap: wrap; }
+
 .admin-stories {
   display: grid;
   gap: .75rem;

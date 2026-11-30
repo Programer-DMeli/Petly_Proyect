@@ -2,7 +2,9 @@ package com.petly.usuarios;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 import com.petly.usuarios.dto.ActualizarRolRequest;
 import com.petly.usuarios.dto.AplicarSuspensionRequest;
@@ -64,5 +67,12 @@ public class AdministracionUsuariosController {
             @PathVariable long usuarioId, Authentication authentication) {
         Claims claims = (Claims) authentication.getPrincipal();
         return administracion.reactivarCuenta(Long.parseLong(claims.getSubject()), usuarioId);
+    }
+
+    @DeleteMapping("/{usuarioId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void darDeBaja(@PathVariable long usuarioId, Authentication authentication) {
+        Claims claims = (Claims) authentication.getPrincipal();
+        administracion.darDeBaja(Long.parseLong(claims.getSubject()), usuarioId);
     }
 }

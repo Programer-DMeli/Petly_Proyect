@@ -1,7 +1,184 @@
-.workspace .adoption-application { max-width: 1400px; margin: 0 auto; padding: clamp(1.25rem, 2.5vw, 2.5rem); border-radius: 1.5rem; }
-.adoption-application > a { color: #006846; font-weight: 700; }
-.adoption-application > h1 { margin: 1rem 0 .15rem; color: #064d3c; font-size: clamp(2rem, 3vw, 2.7rem); }
-.adoption-application > p { margin: 0 0 1rem; }
+.workspace .adoption-application {
+  --application-mint: #e1f4eb;
+  --application-green: var(--petly-primary-dark);
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  min-width: 0;
+  border: 1px solid var(--petly-border);
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at 100% 0, #ddf7ec, transparent 46%), #faf8f2;
+}
+
+.adoption-application > .adopcion-encabezado { padding: clamp(1rem, 2.8vw, 1.75rem); }
+
+.adoption-application__back {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.5rem;
+  margin-bottom: .65rem;
+  color: var(--application-green);
+  font-weight: 750;
+  text-underline-offset: .18em;
+}
+
+.adoption-application__content {
+  display: grid;
+  gap: clamp(.85rem, 2.2vw, 1.45rem);
+  min-width: 0;
+  padding: clamp(.85rem, 2.4vw, 1.6rem);
+  border-radius: 1.4rem;
+  background: var(--petly-surface);
+}
+
+.adoption-application__content > p { margin: 0; }
+.adoption-application__retry { display: grid; gap: .65rem; justify-items: start; }
+.adoption-application__summary {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.7fr) minmax(0, .95fr);
+  align-items: center;
+  gap: clamp(.85rem, 2.6vw, 1.85rem);
+}
+
+.adoption-application__photo {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 5 / 4;
+  border-radius: 1.15rem;
+  background: var(--application-mint);
+}
+
+.adoption-application__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.adoption-application__photo .favorite-heart {
+  position: absolute;
+  inset: .45rem .45rem auto auto;
+}
+
+.adoption-application__placeholder { display: grid; place-items: center; color: var(--application-green); }
+.adoption-application__placeholder svg { width: 30%; height: auto; }
+.adoption-application__pet { min-width: 0; overflow-wrap: anywhere; }
+.adoption-application__shelter {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .25rem .7rem;
+  border-radius: 999px;
+  background: var(--application-mint);
+  color: var(--application-green);
+  font-size: .88rem;
+  font-weight: 800;
+}
+
+.adoption-application .adoption-application__pet h2 {
+  margin: .38rem 0 .15rem;
+  color: var(--application-green);
+  font-size: clamp(1.65rem, 3.6vw, 2.9rem);
+  line-height: 1.12;
+}
+.adoption-application__shelter-name { margin: 0; font-size: clamp(.95rem, 1.6vw, 1.25rem); }
+
+.adoption-application__pet-description {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  margin: .65rem 0 0;
+  padding-top: .65rem;
+  border-top: 1px solid var(--petly-border);
+  font-size: .92rem;
+}
+
+.adoption-application :is(.adoption-application__pet-description, .adoption-application__authorization) > svg {
+  flex: none;
+  color: var(--application-green);
+}
+
+.adoption-application__status {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  align-content: center;
+  gap: .45rem;
+  padding: clamp(.75rem, 1.5vw, 1.15rem);
+  border-radius: 1.05rem;
+  background: var(--application-mint);
+  text-align: center;
+  color: var(--application-green);
+}
+.adoption-application__status > svg { width: 1.55rem; height: 1.55rem; }
+.adoption-application__status p { margin: 0; }
+.adoption-application__status strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  max-width: 100%;
+  padding: .36rem .65rem;
+  border-radius: 999px;
+  background: #c6eadd;
+  line-height: 1.25;
+}
+.adoption-application__status strong svg { flex: none; }
+.adoption-application__status[data-status="pendiente"] strong { color: #753d0c; background: #ffdc91; }
+.adoption-application__status[data-status="no-disponible"] strong { color: #63534a; background: #f1ece6; }
+
+.adoption-application__next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem 1rem;
+  padding: clamp(.8rem, 2vw, 1.2rem);
+  border-radius: 1rem;
+  background: var(--application-mint);
+}
+.adoption-application__next-icon {
+  display: grid;
+  width: 2.45rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--petly-primary);
+  color: #fff;
+}
+.adoption-application .adoption-application__next h2 { margin: 0 0 .2rem; color: var(--application-green); font-size: 1.2rem; }
+.adoption-application__next p, .adoption-application__authorization p { margin: 0; }
+.adoption-application__next .button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .4rem;
+  border-radius: 999px;
+  font-weight: 750;
+}
+.adoption-application__next .button svg { flex: none; }
+.adoption-application__authorization { display: flex; align-items: flex-start; gap: .5rem; padding: .15rem 0; }
+.adoption-application__authorization a { text-underline-offset: .17em; }
+.adoption-application__content .adoption-form__steps { margin-top: .25rem; }
+
+@media (max-width: 780px) {
+  .adoption-application__summary { grid-template-columns: minmax(0, .9fr) minmax(0, 1.5fr); }
+  .adoption-application__status { grid-column: 1 / -1; }
+}
+
+@media (max-width: 580px) {
+  .adoption-application__next { grid-template-columns: auto minmax(0, 1fr); }
+  .adoption-application__next .button { grid-column: 2; justify-self: start; }
+  .adoption-application .adopcion-encabezado__arte { width: min(42%, 155px); }
+}
+@media (max-width: 390px) {
+  .adoption-application__summary { grid-template-columns: minmax(0, 1fr); }
+  .adoption-application__photo { width: min(100%, 13rem); }
+}
+
 .adoption-form__sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .adoption-form__steps { display: flex; list-style: none; padding: 0; margin: 2rem 0; }
 .adoption-form__steps li { position: relative; flex: 1; min-width: 0; text-align: center; }
@@ -12,13 +189,6 @@
 .adoption-form__steps li.is-active button { color: #006944; font-weight: 800; }
 .adoption-form__step-circle { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border: 1px solid #8bc9a5; border-radius: 50%; background: #f0faf2; font-size: 1.2rem; }
 .adoption-form__steps .is-active .adoption-form__step-circle, .adoption-form__steps .is-complete .adoption-form__step-circle { background: #078d48; border-color: #078d48; color: white; }
-.adoption-application .adoption-pet { display: flex; align-items: center; gap: 1.25rem; margin: 0 0 1.25rem; padding: .9rem 1.3rem; border-radius: 1rem; background: #e4f4e9; }
-.adoption-application .adoption-pet img, .adoption-pet__placeholder { width: 115px; height: 78px; object-fit: cover; border-radius: .8rem; }
-.adoption-pet__placeholder { display: grid; place-items: center; background: #d4ead9; }
-.adoption-application .adoption-pet h2, .adoption-application .adoption-pet p { margin: 0; }
-.adoption-pet p { display: flex; align-items: center; gap: .4rem; }
-.adoption-pet__paw { margin-left: auto; color: #a9d9b9; }
-.adoption-pet__paw svg { width: 3.5rem; height: 3.5rem; }
 .workspace .adoption-section { display: block; min-width: 0; margin: 0; padding: 1.35rem; border: 1px solid #d3e5db; border-radius: 1.1rem; animation: adoption-step-in .2s ease-out; }
 .adoption-form__section-heading { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.3rem; }
 .adoption-form__section-heading h2 { margin: 0; color: #064d3c; font-size: 1.6rem; }
@@ -88,7 +258,6 @@
   .adoption-section .adoption-fields { grid-template-columns: 1fr; }
   .adoption-form__step-badge { display: none; }
   .adoption-form__actions button, .adoption-form__actions a { min-width: 0; flex: 1; }
-  .adoption-pet__paw { display: none; }
   .adoption-section--convivencia .adoption-form__radio-group legend { float: none; width: 100%; margin-bottom: .7rem; }
   .adoption-section--convivencia .adoption-form__radio-options label { min-width: 0; flex: 1; }
   .adoption-section--compromisos .adoption-fields { grid-template-columns: 1fr; }

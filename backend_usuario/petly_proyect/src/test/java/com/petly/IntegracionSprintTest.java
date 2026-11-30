@@ -36,7 +36,7 @@ class IntegracionSprintTest {
  @BeforeEach void fixtures() {
   db.update("DELETE FROM autorizaciones_consulta");db.update("DELETE FROM mascotas_mascota");db.update("DELETE FROM albergues");db.update("DELETE FROM acceso_user");
   db.update("UPDATE mascotas_reglacompatibilidad SET peso_vivienda=30,peso_rutina=35,peso_convivencia=35,version_reglas=1,actualizado_por_spring_id=NULL WHERE id=1");
-  db.update("INSERT INTO acceso_user VALUES (100,100)");
+  db.update("INSERT INTO acceso_user (id, usuario_spring_id) VALUES (100,100)");
   db.update("INSERT INTO albergues VALUES (100,'Refugio ejemplo','Lima',100,TRUE)");
   for(int i=1;i<=4;i++) db.update("INSERT INTO mascotas_mascota VALUES (?,?,'PERRO','MEDIANO',2,0,'POR_EVALUAR','MEDIA','Descripción',100,'DISPONIBLE','mascotas/luna.png')",i,"Luna "+i);
  }

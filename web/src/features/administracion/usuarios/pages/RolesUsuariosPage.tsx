@@ -39,9 +39,18 @@ export default function RolesUsuariosPage() {
   const [motivoSuspension, setMotivoSuspension] = useState('');
   const [hastaSuspension, setHastaSuspension] = useState('');
   const [cambiandoEstadoId, setCambiandoEstadoId] = useState<number | null>(null);
+  const [bajaPendiente, setBajaPendiente] = useState<UsuarioAdmin | null>(null);
+  const [dandoDeBaja, setDandoDeBaja] = useState(false);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const miId = Number(getSession()?.identity.id);
+  const operacionEnCurso = guardandoId !== null || cambiandoEstadoId !== null || dandoDeBaja;
+  const cerrarBaja = () => {
+    if (dandoDeBaja) return;
+    setBajaPendiente(null);
+    setError('');
+  };
+  useDialogFocus(bajaPendiente !== null, cerrarBaja);
   const cerrandoRol = () => {
     if (!pendiente || guardandoId !== null) return;
     setRoles(actuales => ({ ...actuales, [pendiente.id]: pendiente.rol }));
@@ -100,7 +109,7 @@ export default function RolesUsuariosPage() {
   async function guardar(usuario: UsuarioAdmin) {
     const nuevoRol = roles[usuario.id];
     const motivo = motivoRol.trim();
-    if (!nuevoRol || nuevoRol === usuario.rol || !motivo || guardandoId !== null || cambiandoEstadoId !== null) return;
+    if (!nuevoRol || nuevoRol === usuario.rol || !motivo || operacionEnCurso) return;
     setGuardandoId(usuario.id);
     setError('');
     setMensaje('');
@@ -128,7 +137,7 @@ export default function RolesUsuariosPage() {
   }
 
   async function guardarEstado(usuario: UsuarioAdmin) {
-    if (cambiandoEstadoId !== null || guardandoId !== null) return;
+    if (operacionEnCurso) return;
     const reactivar = usuario.cuentaSuspendida;
     const motivo = motivoSuspension.trim();
     if (!reactivar && (!motivo || motivo.length > 500)) return;
@@ -160,6 +169,24 @@ export default function RolesUsuariosPage() {
     }
   }
 
+  async function darDeBaja(usuario: UsuarioAdmin) {
+    if (operacionEnCurso || usuario.id === miId) return;
+    setDandoDeBaja(true);
+    setError('');
+    setMensaje('');
+    try {
+      await spring<void>(`/api/admin/usuarios/${usuario.id}`, { method: 'DELETE' });
+      setUsuarios(actuales => actuales.filter(actual => actual.id !== usuario.id));
+      setBajaPendiente(null);
+      setMensaje(`La cuenta ${usuario.correo} se dio de baja y sus sesiones fueron cerradas.`);
+      requestAnimationFrame(() => document.getElementById('actualizar-cuentas')?.focus());
+    } catch (causa) {
+      setError(errorMessage(causa));
+    } finally {
+      setDandoDeBaja(false);
+    }
+  }
+
   const reactivando = estadoPendiente?.cuentaSuspendida;
 
   return <div className="admin-user-roles">
@@ -170,7 +197,7 @@ export default function RolesUsuariosPage() {
       icon="shield"
     />
 
-    <Feedback error={pendiente || estadoPendiente ? '' : error} success={mensaje} />
+    <Feedback error={pendiente || estadoPendiente || bajaPendiente ? '' : error} success={mensaje} />
     <section className="card admin-user-roles__panel" aria-labelledby="roles-cuentas-titulo">
       <div className="admin-user-roles__notice">
         <span className="admin-user-roles__info" aria-hidden="true">i</span>
@@ -181,7 +208,7 @@ export default function RolesUsuariosPage() {
       </div>
 
       <div className="admin-user-roles__toolbar">
-        <button type="button" onClick={() => void cargar()} disabled={cargando || guardandoId !== null || cambiandoEstadoId !== null}>
+        <button id="actualizar-cuentas" type="button" onClick={() => void cargar()} disabled={cargando || operacionEnCurso}>
           <PetlyIcon name="refresh" /> Actualizar lista
         </button>
         <label className="admin-user-roles__search">
@@ -211,7 +238,7 @@ export default function RolesUsuariosPage() {
                 const propio = usuario.id === miId;
                 const cambiado = seleccionado !== usuario.rol;
                 const estado = usuario.cuentaSuspendida ? 'Suspendida' : 'Activa';
-                const accionesBloqueadas = propio || guardandoId !== null || cambiandoEstadoId !== null;
+                const accionesBloqueadas = propio || operacionEnCurso;
                 return <tr key={usuario.id} role="row">
                   <td role="cell" className="admin-user-roles__account-cell">
                     <div className="admin-user-roles__account">
@@ -252,6 +279,14 @@ export default function RolesUsuariosPage() {
                         disabled={!cambiado || accionesBloqueadas}
                         onClick={() => { setError(''); setMotivoRol(''); setPendiente(usuario); }}
                       >Guardar rol</button>
+                      <button type="button" className="admin-user-roles__danger admin-user-roles__delete"
+                        aria-label={`Eliminar cuenta de ${usuario.correo}`}
+                        title={propio ? 'Tu cuenta está protegida' : 'Eliminar cuenta'}
+                        aria-haspopup="dialog"
+                        disabled={accionesBloqueadas}
+                        onClick={() => { setError(''); setBajaPendiente(usuario); }}>
+                        <PetlyIcon name="trash" />
+                      </button>
                     </div>
                   </td>
                 </tr>;
@@ -352,6 +387,29 @@ export default function RolesUsuariosPage() {
             disabled={cambiandoEstadoId !== null || (!reactivando && (!motivoSuspension.trim() || motivoSuspension.length > 500))}
             onClick={() => void guardarEstado(estadoPendiente)}
           >{cambiandoEstadoId !== null ? 'Guardando…' : reactivando ? 'Confirmar reactivación' : 'Confirmar suspensión'}</button>
+        </div>
+      </section>
+    </div>}
+    {bajaPendiente && <div className="admin-user-roles__overlay">
+      <section
+        className="card admin-user-roles__dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirmar-baja-titulo"
+        aria-describedby="confirmar-baja-detalle"
+      >
+        <h2 id="confirmar-baja-titulo">¿Eliminar esta cuenta?</h2>
+        <p id="confirmar-baja-detalle">
+          La cuenta <strong>{bajaPendiente.correo}</strong> perderá el acceso y se cerrarán sus sesiones.
+          Su historial se conservará.
+        </p>
+        {error && <p className="feedback error" role="alert">{error}</p>}
+        <div className="admin-user-roles__dialog-actions">
+          <button type="button" className="secondary" disabled={dandoDeBaja} onClick={cerrarBaja}>Cancelar</button>
+          <button type="button" className="button admin-user-roles__danger" disabled={dandoDeBaja}
+            onClick={() => void darDeBaja(bajaPendiente)}>
+            {dandoDeBaja ? 'Eliminando…' : 'Eliminar cuenta'}
+          </button>
         </div>
       </section>
     </div>}

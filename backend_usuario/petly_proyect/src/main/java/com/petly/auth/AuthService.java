@@ -166,7 +166,7 @@ public class AuthService {
     @Transactional
     public void solicitarResetPassword(String correo, boolean web) {
         String email = correo.trim().toLowerCase();
-        Usuario usuario = usuarios.findByCorreo(email).orElse(null);
+        Usuario usuario = usuarios.findByCorreo(email).filter(Usuario::isEnabled).orElse(null);
 
         if (usuario == null) {
             // Siempre respuesta gen�rica (no revelar si existe)
@@ -238,6 +238,7 @@ public class AuthService {
         }
 
         Usuario usuario = usuarios.bloquearPorId(userId)
+            .filter(Usuario::isEnabled)
             .orElseThrow(() -> new TokenRecuperacionInvalidoException("Usuario no encontrado"));
 
         actualizarPassword(usuario, nuevaPassword);

@@ -5,6 +5,7 @@ import PetlyIcon from '../../../../components/PetlyIcon';
 import { django, errorMessage } from '../../../../services/http';
 import { useMaxImagenMb } from '../../../../services/useMaxImagenMb';
 import FotoCasoExitoPrivada, { type FotoCasoExito } from '../../../shared/FotoCasoExitoPrivada';
+import AdopcionEncabezado from '../components/AdopcionEncabezado';
 import './casos-exito-adoptante.css';
 
 type AdopcionDisponible = {
@@ -145,25 +146,14 @@ export default function CasosExitoPage() {
 
   const canShare = loaded && adopciones.length > 0;
   return <section className="adopter-stories" aria-labelledby="adopter-stories-title">
-    <header className="adopter-stories__intro">
-      <div>
-        <div className="adopter-stories__heading">
-          <span className="adopter-stories__heading-icon"><PetlyIcon name="book" /></span>
-          <div>
-            <p className="adopter-stories__eyebrow">Comunidad Petly</p>
-            <h1 id="adopter-stories-title">Comparte tu historia de adopción</h1>
-            <p>Cuéntale a la comunidad cómo es tu vida con tu nuevo compañero.<br />Las historias se revisan antes de publicarse.</p>
-          </div>
-        </div>
-        <div className="adopter-stories__actions">
-          {canShare && <a href="#caso-exito-adopcion" className="button">Contar mi historia</a>}
-          <Link className={canShare ? 'button secondary' : 'button'} to="/historias-exito">Ver historias de la comunidad</Link>
-        </div>
+    <AdopcionEncabezado id="adopter-stories-title" titulo="Comparte tu historia de adopción" icono="book"
+      etiqueta="Comunidad Petly"
+      descripcion={<>Cuéntale a la comunidad cómo es tu vida con tu nuevo compañero.<br />Las historias se revisan antes de publicarse.</>}>
+      <div className="adopter-stories__actions">
+        {canShare && <a href="#caso-exito-adopcion" className="button">Contar mi historia</a>}
+        <Link className={canShare ? 'button secondary' : 'button'} to="/historias-exito">Ver historias de la comunidad</Link>
       </div>
-      <div className="adopter-stories__art" aria-hidden="true">
-        <img src="/images/historia-adopcion-mascotas.png" alt="" />
-      </div>
-    </header>
+    </AdopcionEncabezado>
 
     <Feedback error={error} success={success} />
     {loading ? <p role="status">Cargando tus adopciones…</p>
@@ -209,17 +199,26 @@ export default function CasosExitoPage() {
           <h3>Aún no has enviado una historia de adopción</h3>
           <p>Cuando compartas tu experiencia, aparecerá aquí.</p>
         </div> : <div className="list-stack">
-          {historias.map(caso => <article className="card" key={caso.id}>
-            <h3>{caso.mascota_nombre}</h3>
-            <p className="muted">Adopción con {caso.albergue_nombre} · enviada {new Date(caso.creado_en).toLocaleDateString('es-PE')}</p>
-            <p><strong>Estado:</strong> {caso.estado_display}</p>
-            <p>{caso.historia}</p>
-            <p>{caso.fotos.length} {caso.fotos.length === 1 ? 'foto adjunta' : 'fotos adjuntas'}</p>
-            {caso.estado === 'RECHAZADO' && caso.motivo_revision &&
-              <p className="feedback error"><strong>Motivo:</strong> {caso.motivo_revision}</p>}
-            <div className="case-story-photos">
-              {caso.fotos.map(foto => <FotoCasoExitoPrivada key={foto.id} foto={foto}
-                alt={`Foto privada de tu historia de ${caso.mascota_nombre}`} />)}
+          {historias.map(caso => <article className="card story-entry" key={caso.id}
+            aria-labelledby={`historia-enviada-${caso.id}`}>
+            <div className="story-entry__body">
+              <div className="story-entry__content">
+                <h3 id={`historia-enviada-${caso.id}`}>{caso.mascota_nombre}</h3>
+                <p className="muted">Adopción con {caso.albergue_nombre} · enviada <time dateTime={caso.creado_en}>
+                  {new Date(caso.creado_en).toLocaleDateString('es-PE')}
+                </time></p>
+                <p className="story-entry__status" data-state={caso.estado}>{caso.estado_display}</p>
+                <p className="case-story">{caso.historia}</p>
+                {caso.estado === 'RECHAZADO' && caso.motivo_revision &&
+                  <p className="feedback error"><strong>Motivo:</strong> {caso.motivo_revision}</p>}
+              </div>
+              {caso.fotos.length > 0 && <div className="story-entry__media">
+                <p>{caso.fotos.length} {caso.fotos.length === 1 ? 'foto adjunta' : 'fotos adjuntas'}</p>
+                <div className="case-story-photos">
+                  {caso.fotos.map((foto, index) => <FotoCasoExitoPrivada key={foto.id} foto={foto}
+                    alt={`Foto ${index + 1} de tu historia de ${caso.mascota_nombre}`} />)}
+                </div>
+              </div>}
             </div>
           </article>)}
         </div>}

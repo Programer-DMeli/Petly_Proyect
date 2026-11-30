@@ -3,10 +3,8 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon from '../../../../components/PetlyIcon';
-import { mediaUrl } from '../../../../services/http';
 import { seccionesFormularioAdopcion } from '../../../../services/formularioAdopcion';
 import type { RespuestasAdopcion } from '../../../../services/formularioAdopcion';
-import type { Pet } from '../../../../services/types';
 
 const descripciones = [
   'Información para comunicarnos contigo sobre tu solicitud.',
@@ -23,8 +21,8 @@ const placeholders: Record<string, string> = {
   planCuidado: 'Ej. Paseos, alimentación, limpieza y visitas veterinarias.',
 };
 
-export default function FormularioAdopcion({ detalle, mascota, iniciales, enviando, error, onEnviar, onDirty }: {
-  detalle: string; mascota: Pet; iniciales: RespuestasAdopcion; enviando: boolean; error: string;
+export default function FormularioAdopcion({ detalle, albergue, iniciales, enviando, error, onEnviar, onDirty }: {
+  detalle: string; albergue: string; iniciales: RespuestasAdopcion; enviando: boolean; error: string;
   onEnviar: (respuestas: RespuestasAdopcion) => void; onDirty: () => void;
 }) {
   const [respuestas, setRespuestas] = useState<RespuestasAdopcion>(iniciales);
@@ -93,11 +91,6 @@ export default function FormularioAdopcion({ detalle, mascota, iniciales, envian
         </button>
       </li>)}
     </ol>
-    <div className="adoption-pet">
-      {mascota.fotografiaUrl ? <img src={mediaUrl(mascota.fotografiaUrl)} alt="" /> : <span className="adoption-pet__placeholder"><PetlyIcon name="paw" /></span>}
-      <div><h2>{mascota.nombre}</h2><p><PetlyIcon name="mapPin" /> {mascota.albergue}</p></div>
-      <span className="adoption-pet__paw"><PetlyIcon name="paw" /></span>
-    </div>
     <fieldset className={`adoption-section${paso === 2 ? ' adoption-section--convivencia' : paso === 3 ? ' adoption-section--motivacion' : paso === 4 ? ' adoption-section--compromisos' : ''}`} disabled={enviando} key={paso}>
       <legend className="adoption-form__sr-only">{seccion.titulo}</legend>
       <div className="adoption-form__section-heading">
@@ -151,7 +144,7 @@ export default function FormularioAdopcion({ detalle, mascota, iniciales, envian
           </div>;
         })}
       </div>
-      {paso === 4 && <div className="adoption-form__privacy"><PetlyIcon name="lock" /><div><strong>Privacidad de tus datos</strong><p>Tus respuestas se compartirán con {mascota.albergue} mientras tu autorización esté vigente.</p></div></div>}
+      {paso === 4 && <div className="adoption-form__privacy"><PetlyIcon name="lock" /><div><strong>Privacidad de tus datos</strong><p>Tus respuestas se compartirán con {albergue || 'el refugio'} mientras tu autorización esté vigente.</p></div></div>}
     </fieldset>
     <Feedback error={error} />
     <div className="adoption-form__actions">
