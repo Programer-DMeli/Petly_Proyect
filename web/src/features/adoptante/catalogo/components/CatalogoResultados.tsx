@@ -12,7 +12,7 @@ type Resultado = { items: Pet[]; total: number };
 
 const resultLifetime = 60_000;
 
-function useResultados(request: string | null) {
+function useResultados(request: string | null, albergueId?: number) {
   const userId = useSyncExternalStore(subscribe, () => getSession()?.identity.id);
   const revision = useSyncExternalStore(subscribeToCatalog, catalogRevision);
   const key = JSON.stringify([userId, request]);
@@ -33,6 +33,9 @@ function useResultados(request: string | null) {
       setFailure(undefined);
       try {
         const next = await spring<Resultado>(url, { signal: controller.signal });
+        if (albergueId !== undefined && next.items.some(pet => pet.albergueId !== albergueId || pet.estado !== 'Disponible')) {
+          throw new Error('No se pudieron verificar las mascotas de este albergue.');
+        }
         if (!controller.signal.aborted) saveCatalogResult(key, next, revision);
       } catch (cause) {
         if (!controller.signal.aborted) setFailure({ key, revision, message: errorMessage(cause) });
@@ -49,7 +52,7 @@ function useResultados(request: string | null) {
       window.removeEventListener('focus', focus);
       reload.current = () => {};
     };
-  }, [key, request, revision, userId]);
+  }, [key, request, revision, userId, albergueId]);
 
   return { data, error, reload: () => reload.current() };
 }
@@ -62,27 +65,31 @@ interface Props {
   grid: boolean;
   page: number;
   pageSize: number;
-  onPreview: (id: string, items?: Pet[]) => void;
+  albergueId?: number;
+  onPreview?: (id: string, items?: Pet[]) => void;
 }
 
-export default function CatalogoResultados({ id, titulo, request, href, grid, page, pageSize, onPreview }: Props) {
+export default function CatalogoResultados({ id, titulo, request, href, grid, page, pageSize, onPreview, albergueId }: Props) {
   const [selection, setSelection] = useState<number>();
-  const preview = useResultados(request(1));
-  const otherPage = useResultados(grid && page > 1 ? request(page) : null);
-  const result = grid && page > 1 ? otherPage : preview;
-  const initialItems = preview?.data?.items;
-  const selected = initialItems?.find(pet => pet.id === selection);
+  const scoped = albergueId !== undefined;
+  const paged = (grid || scoped) && page > 1;
+  const preview = useResultados(scoped && paged ? null : request(1), albergueId);
+  const otherPage = useResultados(paged ? request(page) : null, albergueId);
+  const result = paged ? otherPage : preview;
+  const featuredData = scoped ? result.data : preview.data;
+  const featuredItems = featuredData?.items;
+  const selected = featuredItems?.find(pet => pet.id === selection);
   const featured = selected ?? (selection == null
-    ? initialItems?.find(pet => pet.estado === 'Disponible') ?? initialItems?.[0]
-    : initialItems?.[0]);
+    ? featuredItems?.find(pet => pet.estado === 'Disponible') ?? featuredItems?.[0]
+    : featuredItems?.[0]);
 
   useEffect(() => {
-    if (preview?.data) setSelection(featured?.id);
-  }, [featured?.id, preview?.data]);
+    if (featuredData) setSelection(featured?.id);
+  }, [featured?.id, featuredData]);
   useEffect(() => {
-    onPreview(id, initialItems);
-    return () => onPreview(id);
-  }, [id, initialItems, onPreview]);
+    onPreview?.(id, featuredItems);
+    return () => onPreview?.(id);
+  }, [id, featuredItems, onPreview]);
 
   const busy = !result.data && !result.error;
   const total = result?.data?.total ?? 0;
@@ -107,9 +114,9 @@ export default function CatalogoResultados({ id, titulo, request, href, grid, pa
         <div className="catalog-loading" role="status">Cargando mascotas…</div>
       ) : result.data && (
         <>
-          {grid && (
-            <Link className="catalog-featured__all" to={href(1, false)} state={focusResults}>
-              Volver a destacados
+          {(scoped ? items.length > 0 : grid) && (
+            <Link className="catalog-featured__all" to={href(scoped ? page : 1, !grid)} state={focusResults}>
+              {grid ? 'Volver a destacados' : 'Ver todas las mascotas'}
             </Link>
           )}
           {items.length === 0 ? (
@@ -125,18 +132,19 @@ export default function CatalogoResultados({ id, titulo, request, href, grid, pa
               mascotas={items}
               seleccionada={featured}
               elegir={setSelection}
+              listaLabel={scoped ? 'Mascotas del albergue' : undefined}
               browseId={`${id}-carrusel`}
             />
           )}
-          {grid && (
+          {(grid || (scoped && (total > pageSize || page > 1))) && (
             <nav className="catalog-pagination" aria-label={`Páginas de ${titulo.toLowerCase()}`}>
               {page === 1
                 ? <button className="secondary" disabled>Anterior</button>
-                : <Link className="button secondary" to={href(page - 1, true)} state={focusResults}>Anterior</Link>}
+                : <Link className="button secondary" to={href(page - 1, grid)} state={focusResults}>Anterior</Link>}
               <span>Página {page} de {Math.max(1, Math.ceil(total / pageSize))}</span>
               {page * pageSize >= total
                 ? <button className="secondary" disabled>Siguiente</button>
-                : <Link className="button secondary" to={href(page + 1, true)} state={focusResults}>Siguiente</Link>}
+                : <Link className="button secondary" to={href(page + 1, grid)} state={focusResults}>Siguiente</Link>}
               <button className="catalog-refresh secondary" type="button"
                 onClick={result.reload}>Actualizar</button>
             </nav>

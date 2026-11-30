@@ -7,6 +7,7 @@ import { HistoriasPendientesContext, historiasPendientesApi } from './services/h
 import { django } from './services/http';
 import WorkspaceHeader from './components/WorkspaceHeader';
 import PetlyIcon from './components/PetlyIcon';
+import { rutaElegirAlbergue } from './features/adoptante/elegir-albergue/rutas';
 import { rutaAltaAlbergue } from './features/albergue/perfil/altaAlbergue';
 import { isShelterHome } from './features/albergue/perfil/shelterHomeRoute';
 import './styles/workspace.css';
@@ -27,7 +28,9 @@ export default function App() {
     || pathname === '/recuperacion' || pathname === '/cuenta-eliminada'
     || pathname.startsWith('/albergues/');
   const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
-  const showSidebar = !isPublicFlow && !altaAlbergue && (session !== null || restoreStatus === 'ready');
+  const elegirAlbergue = pathname === rutaElegirAlbergue;
+  const showSidebar = !elegirAlbergue && !isPublicFlow && !altaAlbergue
+    && (session !== null || restoreStatus === 'ready');
   const adminWorkspace = showSidebar && session?.identity.rol === 'ADMIN';
   const shelterWorkspace = showSidebar && session?.identity.rol === 'ALBERGUE';
   const adopterWorkspace = showSidebar && session?.identity.rol === 'ADOPTANTE';
@@ -66,7 +69,7 @@ export default function App() {
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>
-        <div className={`app${isPublicFlow ? ' app--public-flow' : ''}${isStories ? ' app--public-stories' : ''}${isLanding ? ' app--welcome' : ''}${altaAlbergue ? ' app--alta-albergue' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
+        <div className={`app${elegirAlbergue ? ' app--choose-shelter' : ''}${isPublicFlow ? ' app--public-flow' : ''}${isStories ? ' app--public-stories' : ''}${isLanding ? ' app--welcome' : ''}${altaAlbergue ? ' app--alta-albergue' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
           <a className="skip-link" href="#contenido-principal">
             Saltar al contenido principal
           </a>

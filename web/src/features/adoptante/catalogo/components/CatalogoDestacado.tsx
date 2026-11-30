@@ -57,6 +57,7 @@ interface Props {
   seleccionada: Pet;
   elegir: (id: number) => void;
   browseId: string;
+  listaLabel?: string;
 }
 
 function known(value?: string | null) {
@@ -157,7 +158,7 @@ function FichaDestacada({ seleccionada }: { seleccionada: Pet }) {
   );
 }
 
-export default function CatalogoDestacado({ mascotas, seleccionada, elegir, browseId }: Props) {
+export default function CatalogoDestacado({ mascotas, seleccionada, elegir, browseId, listaLabel = 'Mascotas de la especie seleccionada' }: Props) {
   const track = useRef<HTMLUListElement>(null);
   const [limits, setLimits] = useState({ prev: false, next: false });
 
@@ -205,7 +206,7 @@ export default function CatalogoDestacado({ mascotas, seleccionada, elegir, brow
         <div className="catalog-featured__rail">
           <button className="catalog-featured__arrow" type="button" aria-label="Mascotas anteriores"
             disabled={!limits.prev} onClick={() => desplazar(-1)}>‹</button>
-          <ul ref={track} className="catalog-featured__track" aria-label="Mascotas de la especie seleccionada">
+          <ul ref={track} className="catalog-featured__track" aria-label={listaLabel}>
             {mascotas.map(mascota => {
               const selected = mascota.id === seleccionada.id;
               return (

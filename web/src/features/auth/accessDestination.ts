@@ -1,4 +1,5 @@
 import { roleHome, type Role } from '../../services/session';
+import { rutaElegirAlbergue } from '../adoptante/elegir-albergue/rutas';
 import { rutaAltaAlbergue } from '../albergue/perfil/altaAlbergue';
 
 type AccessState = {
@@ -6,11 +7,12 @@ type AccessState = {
   solicitud?: unknown;
   destinoSeguimiento?: unknown;
   destinoAfiche?: unknown;
+  destinoCatalogoAlbergue?: unknown;
   altaAlbergue?: unknown;
 };
 
 export function accessDestination(role: Role, state: unknown) {
-  const { mascotaId, solicitud, destinoSeguimiento, destinoAfiche, altaAlbergue } =
+  const { mascotaId, solicitud, destinoSeguimiento, destinoAfiche, destinoCatalogoAlbergue, altaAlbergue } =
     typeof state === 'object' && state !== null ? (state as AccessState) : {};
   if (
     role === 'ALBERGUE' &&
@@ -40,6 +42,13 @@ export function accessDestination(role: Role, state: unknown) {
   }
   if (role === 'ADOPTANTE' && typeof mascotaId === 'string' && /^[1-9]\d*$/.test(mascotaId)) {
     return `/adoptante/catalogo/${mascotaId}`;
+  }
+  if (role === 'ADOPTANTE') {
+    if (typeof destinoCatalogoAlbergue === 'string' &&
+        /^\/adoptante\/albergue\/[1-9]\d*\/?$/.test(destinoCatalogoAlbergue.split('?', 1)[0])) {
+      return destinoCatalogoAlbergue;
+    }
+    return rutaElegirAlbergue;
   }
   return roleHome(role);
 }

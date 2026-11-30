@@ -53,8 +53,17 @@ public class CatalogoService {
  }
 
  public Map<String,Object> search(String search,String especie,String tamano,String temperamento,Integer min,Integer max,int page,int size) {
+  return search(search, especie, tamano, temperamento, min, max, page, size, null);
+ }
+
+ public Map<String,Object> search(String search, String especie, String tamano, String temperamento,
+                                  Integer min, Integer max, int page, int size, Long albergueId) {
   if(page<1 || page>1000000 || size<1 || size>100 || search.length()>120 || (min!=null&&(min<0||min>600)) || (max!=null&&(max<0||max>600)) || (min!=null&&max!=null&&min>max)) throw new ApiException(400,"filtros inválidos");
   StringBuilder where=new StringBuilder(" WHERE a.activo=TRUE");List<Object> args=new ArrayList<>();
+  if (albergueId != null) {
+   where.append(" AND a.id = ? AND m.estado = 'DISPONIBLE'");
+   args.add(albergueId);
+  }
   add(where,args,"m.especie",especie,ESPECIES);add(where,args,"m.tamanio",tamano,TAMANOS);add(where,args,"m.temperamento",temperamento,TEMPERAMENTOS);
   if(!search.isBlank()) {where.append(" AND (LOWER(m.nombre) LIKE ? ESCAPE '!' OR LOWER(a.nombre) LIKE ? ESCAPE '!')");
    String text="%"+search.trim().toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_")+"%";args.add(text);args.add(text);}

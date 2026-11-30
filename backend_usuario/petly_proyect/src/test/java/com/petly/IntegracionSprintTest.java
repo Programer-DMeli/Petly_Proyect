@@ -71,6 +71,32 @@ class IntegracionSprintTest {
   mvc.perform(get("/api/catalogo").param("edadMinimaMeses","25").param("edadMaximaMeses","24").header("Authorization","Bearer "+t)).andExpect(status().isBadRequest());
   mvc.perform(get("/api/catalogo").param("search","%'").header("Authorization","Bearer "+t)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
  }
+ @Test void catalogoDeAlbergueAislaBusquedaPaginacionYFotos() throws Exception {
+  String auth = "Bearer " + token("ADOPTANTE");
+  db.update("INSERT INTO albergues VALUES (101,'Segundo refugio','Lima',100,TRUE)");
+  db.update("UPDATE mascotas_mascota SET albergue_id=101, foto_principal='mascotas/otro.png' WHERE id IN (2,4)");
+  db.update("UPDATE mascotas_mascota SET estado='EN_PROCESO' WHERE id=3");
+
+  for (int albergueId : List.of(100, 101)) {
+   String url = "/api/catalogo/albergues/" + albergueId + "/mascotas";
+   mvc.perform(get(url).param("search", "Luna").param("pageSize", "1").header("Authorization", auth))
+       .andExpect(status().isOk())
+       .andExpect(jsonPath("$.total").value(albergueId == 100 ? 1 : 2))
+       .andExpect(jsonPath("$.items[0].albergueId").value(albergueId))
+       .andExpect(jsonPath("$.items[0].id").value(albergueId == 100 ? 1 : 2))
+       .andExpect(jsonPath("$.items[0].fotografiaUrl").value(
+           org.hamcrest.Matchers.endsWith(albergueId == 100 ? "/luna.png" : "/otro.png")));
+   var secondPage = mvc.perform(get(url).param("search", "Luna").param("pageSize", "1").param("page", "2")
+       .header("Authorization", auth)).andExpect(status().isOk());
+   if (albergueId == 100) secondPage.andExpect(jsonPath("$.items").isEmpty());
+   else secondPage.andExpect(jsonPath("$.items[0].id").value(4))
+       .andExpect(jsonPath("$.items[0].albergueId").value(101));
+  }
+
+  mvc.perform(get("/api/catalogo/albergues/100/mascotas").param("search", "Luna 2").header("Authorization", auth))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+  mvc.perform(get("/api/catalogo/albergues/100/mascotas")).andExpect(status().isUnauthorized());
+ }
  @Test void portadaPublicaSoloExponeTarjetasDisponiblesDeAlberguesActivos() throws Exception {
   db.update("UPDATE mascotas_mascota SET estado='EN_PROCESO' WHERE id=2");
   db.update("UPDATE mascotas_mascota SET estado='ADOPTADO' WHERE id=3");

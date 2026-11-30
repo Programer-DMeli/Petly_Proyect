@@ -22,6 +22,9 @@ import LoginPage from '../features/auth/pages/LoginPage';
 import AccesoPage from '../features/auth/pages/AccesoPage';
 import RecuperacionPage from '../features/auth/pages/RecuperacionPage';
 import AutorizacionesPage from '../features/adoptante/perfil/pages/AutorizacionesPage';
+import ElegirAlbergue from '../features/adoptante/elegir-albergue/ElegirAlbergue';
+import CatalogoAlbergue from '../features/adoptante/elegir-albergue/CatalogoAlbergue';
+import { rutaElegirAlbergue } from '../features/adoptante/elegir-albergue/rutas';
 import CatalogoPage, { DetallePage } from '../features/adoptante/catalogo/pages/CatalogoPage';
 import CuestionarioPage from '../features/adoptante/perfil/pages/CuestionarioPage';
 import FormularioAdopcionPage from '../features/adoptante/solicitudes/pages/FormularioAdopcionPage';
@@ -75,6 +78,7 @@ export const router = createBrowserRouter([
       { path: 'registro', element: <AccesoPage register /> },
       { path: 'recuperacion', element: <RecuperacionPage /> },
       { path: 'cuenta-eliminada', element: <CuentaEliminadaPage /> },
+      { path: rutaElegirAlbergue, element: <ProtectedRoute role="ADOPTANTE"><ElegirAlbergue /></ProtectedRoute> },
       { path: rutaAltaAlbergue, element: <ProtectedRoute role="ADOPTANTE"><AltaAlberguePage /></ProtectedRoute> },
       {
         path: 'adoptante',
@@ -88,6 +92,7 @@ export const router = createBrowserRouter([
           { path: 'eventos', element: <EventosAdoptantePage /> },
           { path: 'necesidades', element: <NecesidadesAdoptantePage /> },
           { path: 'favoritos', element: <FavoritosPage /> },
+          { path: 'albergue/:albergueId', element: <CatalogoAlbergue /> },
           { path: 'catalogo', element: <CatalogoPage /> },
           { path: 'catalogo/:id', element: <DetallePage /> },
           { path: 'catalogo/:id/solicitud', element: <FormularioAdopcionPage /> },

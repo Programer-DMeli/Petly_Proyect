@@ -33,14 +33,21 @@ public class CompatibilidadService {
 
     public Map<String, Object> listar(long userId, String search, String especie, String tamano,
             String temperamento, Integer min, Integer max, int page, int pageSize, boolean incluirNoDisponibles) {
+        return listar(userId, search, especie, tamano, temperamento, min, max, page, pageSize,
+                incluirNoDisponibles, null);
+    }
+
+    public Map<String, Object> listar(long userId, String search, String especie, String tamano,
+            String temperamento, Integer min, Integer max, int page, int pageSize,
+            boolean incluirNoDisponibles, Long albergueId) {
         if (page < 1 || page > 1000000 || pageSize < 1 || pageSize > 100) throw new ApiException(400, "paginación inválida");
         Map<String, Object> profile = perfiles.get(userId);
         List<Map<String, Object>> items = new ArrayList<>();
-        Map<String, Object> first = catalogo.search(search, especie, tamano, temperamento, min, max, 1, 100);
+        Map<String, Object> first = buscar(search, especie, tamano, temperamento, min, max, 1, albergueId);
         int catalogTotal = ((Number) first.get("total")).intValue();
         items.addAll((List<Map<String, Object>>) first.get("items"));
         for (int p = 2; items.size() < catalogTotal; p++) {
-            Map<String, Object> next = catalogo.search(search, especie, tamano, temperamento, min, max, p, 100);
+            Map<String, Object> next = buscar(search, especie, tamano, temperamento, min, max, p, albergueId);
             var batch = (List<Map<String, Object>>) next.get("items");
             if (batch.isEmpty()) break; // El catálogo puede reducirse durante la consulta.
             items.addAll(batch);
@@ -61,6 +68,13 @@ public class CompatibilidadService {
         int to = Math.min(from + pageSize, total);
         return Map.of("items", items.subList(from, to), "page", page, "pageSize", pageSize, "total", total,
                 "orden", "compatibilidad_desc_id_asc", "versionReglas", version.versionNombre());
+    }
+
+    private Map<String, Object> buscar(String search, String especie, String tamano, String temperamento,
+            Integer min, Integer max, int page, Long albergueId) {
+        return albergueId == null
+                ? catalogo.search(search, especie, tamano, temperamento, min, max, page, 100)
+                : catalogo.search(search, especie, tamano, temperamento, min, max, page, 100, albergueId);
     }
 
     public Map<String, Object> detalle(long userId, long mascotaId) {
