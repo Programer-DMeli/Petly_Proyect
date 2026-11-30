@@ -1,6 +1,7 @@
 import type { DatosInstitucion } from './datosInstitucion';
 
 export const rutaAltaAlbergue = '/adoptante/registro-albergue';
+export const rutaRevisionAlta = '/administracion/albergues/solicitudes-alta';
 export const rutaFotoAlta = (id: number) => `/api/albergues/solicitudes-alta/${id}/foto/`;
 
 export const etiquetasAlta = {

@@ -374,8 +374,9 @@ export default function WorkspaceHeader({
         </nav>
         {session && (
           <div className="workspace-header__tools">
-            {(role === 'ADOPTANTE' || role === 'ALBERGUE') && (
+            {role && (
               <NotificacionesMenu
+                key={`${role}:${session.identity.id}:${session.generation}`}
                 role={role}
                 open={open === 'avisos'}
                 onToggle={button => toggle('avisos', button)}

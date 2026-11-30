@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon, { type PetlyIconName } from '../../../../components/PetlyIcon';
 import { django, downloadDjango, errorMessage, json } from '../../../../services/http';
 import type { Page } from '../../../../services/types';
 import { etiquetaInstitucion, type DatosInstitucion } from '../../../albergue/perfil/datosInstitucion';
-import { etiquetasAlta, rutaFotoAlta, type SolicitudAlta } from '../../../albergue/perfil/altaAlbergue';
+import { etiquetasAlta, rutaFotoAlta, rutaRevisionAlta, type SolicitudAlta } from '../../../albergue/perfil/altaAlbergue';
 import './revisar-altas-albergues.css';
 
 const endpoint = '/api/albergues/solicitudes-alta/';
@@ -20,7 +20,11 @@ const grupos: { titulo: string; icono: PetlyIconName; campos: (keyof DatosInstit
   },
 ];
 
-function RevisionAlta({ solicitud, onDecision }: { solicitud: SolicitudAlta; onDecision: (solicitud: SolicitudAlta) => void }) {
+function RevisionAlta({ solicitud, seleccionada, onDecision }: {
+  solicitud: SolicitudAlta;
+  seleccionada: boolean;
+  onDecision: (solicitud: SolicitudAlta) => void;
+}) {
   const [motivo, setMotivo] = useState('');
   const [ocupada, setOcupada] = useState(false);
   const [error, setError] = useState('');
@@ -46,10 +50,16 @@ function RevisionAlta({ solicitud, onDecision }: { solicitud: SolicitudAlta; onD
   }
 
   return (
-    <details className="revision-alta__solicitud">
+    <details className="revision-alta__solicitud" open={seleccionada || undefined}>
       <summary ref={encabezado}>
-        <span>{solicitud.datos.nombre}</span>
+        <span className="revision-alta__marca"><PetlyIcon name="building" /></span>
+        <span className="revision-alta__nombre">{solicitud.datos.nombre}</span>
         <span className="revision-alta__estado" data-estado={solicitud.estado}>{etiquetasAlta[solicitud.estado]}</span>
+        <span className="revision-alta__desplegar" aria-hidden="true">
+          <span className="revision-alta__abrir">Ver solicitud</span>
+          <span className="revision-alta__cerrar">Ocultar detalles</span>
+          <PetlyIcon name="right" />
+        </span>
       </summary>
       <div className="revision-alta__contenido">
         <p className="revision-alta__cuenta"><strong>Cuenta solicitante</strong> {solicitud.correo}</p>
@@ -72,28 +82,31 @@ function RevisionAlta({ solicitud, onDecision }: { solicitud: SolicitudAlta; onD
         {solicitud.tiene_foto && (
           <div className="revision-alta__grupo">
             <h2><PetlyIcon name="upload" /> Fotografía</h2>
-            <button type="button" className="secondary" onClick={() => {
+            <button type="button" className="secondary revision-alta__boton" onClick={() => {
               setError('');
               void downloadDjango(rutaFotoAlta(solicitud.id), 'foto-del-albergue.jpg')
                 .catch(causa => setError(errorMessage(causa)));
             }}>
-              Descargar foto del albergue
+              <PetlyIcon name="download" /> Descargar foto del albergue
             </button>
           </div>
         )}
         {solicitud.motivo && <p>Motivo del rechazo: {solicitud.motivo}</p>}
         {solicitud.albergue_id && <p>Albergue vinculado #{solicitud.albergue_id}</p>}
         {solicitud.estado === 'PENDIENTE' && (
-          <fieldset className="revision-alta__grupo" disabled={ocupada}>
+          <fieldset className="revision-alta__grupo revision-alta__decision" disabled={ocupada}>
             <legend><PetlyIcon name="clipboard" /> Decisión</legend>
             <label>
               Motivo de rechazo
               <textarea value={motivo} onChange={event => setMotivo(event.target.value)} maxLength={500} />
             </label>
             <div className="revision-alta__acciones">
-              <button type="button" onClick={() => void decidir('APROBADA')}>Aprobar solicitud</button>
-              <button type="button" className="secondary" disabled={!motivo.trim()} onClick={() => void decidir('RECHAZADA')}>
-                Rechazar solicitud
+              <button type="button" className="revision-alta__boton" onClick={() => void decidir('APROBADA')}>
+                <PetlyIcon name="check" /> Aprobar solicitud
+              </button>
+              <button type="button" className="secondary revision-alta__boton revision-alta__rechazo"
+                disabled={!motivo.trim()} onClick={() => void decidir('RECHAZADA')}>
+                <PetlyIcon name="alert" /> Rechazar solicitud
               </button>
             </div>
           </fieldset>
@@ -109,16 +122,21 @@ export default function RevisarAltasAlberguesPage() {
   const [resultado, setResultado] = useState<Page<SolicitudAlta>>();
   const [error, setError] = useState('');
   const [intento, setIntento] = useState(0);
+  const [busqueda] = useSearchParams();
+  const seleccion = busqueda.get('solicitud');
 
   useEffect(() => {
     const controller = new AbortController();
-    void django<Page<SolicitudAlta>>(`${endpoint}?page=${pagina}`, { signal: controller.signal }).then(respuesta => {
+    setResultado(undefined);
+    setError('');
+    const query = new URLSearchParams(seleccion ? { solicitud: seleccion } : { page: String(pagina) });
+    void django<Page<SolicitudAlta>>(`${endpoint}?${query}`, { signal: controller.signal }).then(respuesta => {
       if (!controller.signal.aborted) setResultado(respuesta);
     }).catch(causa => {
       if (!controller.signal.aborted) setError(errorMessage(causa));
     });
     return () => controller.abort();
-  }, [intento, pagina]);
+  }, [intento, pagina, seleccion]);
 
   function cambiarPagina(nueva: number) {
     setResultado(undefined);
@@ -128,21 +146,33 @@ export default function RevisarAltasAlberguesPage() {
 
   return (
     <section className="card revision-alta" aria-labelledby="revision-alta-titulo">
-      <Link to="/administracion/albergues">Volver a Albergues y responsables</Link>
-      <h1 id="revision-alta-titulo">Solicitudes de alta de albergues</h1>
+      <header className="revision-alta__cabecera">
+        <div className="revision-alta__navegacion">
+          <Link className="button secondary revision-alta__boton" to="/administracion/albergues">
+            <PetlyIcon name="left" /> Volver a Albergues y responsables
+          </Link>
+          {seleccion && <Link className="button secondary revision-alta__boton" to={rutaRevisionAlta}>
+            <PetlyIcon name="clipboard" /> Ver todas las solicitudes de alta
+          </Link>}
+        </div>
+        <div className="revision-alta__titulo">
+          <span className="revision-alta__marca"><PetlyIcon name="clipboard" /></span>
+          <h1 id="revision-alta-titulo">Solicitudes de alta de albergues</h1>
+        </div>
+      </header>
       <Feedback error={error} />
       {error && <button type="button" onClick={() => { setError(''); setIntento(actual => actual + 1); }}>Reintentar</button>}
       {!resultado && !error && <p role="status">Cargando solicitudes…</p>}
-      {resultado?.results.length === 0 && <p>No hay solicitudes de alta.</p>}
+      {resultado?.results.length === 0 && <p>{seleccion ? 'Esta solicitud de alta ya no está disponible.' : 'No hay solicitudes de alta.'}</p>}
       {resultado?.results.map(solicitud => (
-        <RevisionAlta key={solicitud.id} solicitud={solicitud} onDecision={actualizada => {
+        <RevisionAlta key={solicitud.id} solicitud={solicitud} seleccionada={!!seleccion} onDecision={actualizada => {
           setResultado(actual => actual && {
             ...actual,
             results: actual.results.map(fila => fila.id === actualizada.id ? actualizada : fila),
           });
         }} />
       ))}
-      {!!resultado && (pagina > 1 || resultado.next) && (
+      {!!resultado && !seleccion && (pagina > 1 || resultado.next) && (
         <nav aria-label="Páginas de solicitudes de alta">
           <button type="button" disabled={pagina === 1} onClick={() => cambiarPagina(pagina - 1)}>Anterior</button>
           <button type="button" disabled={!resultado.next} onClick={() => cambiarPagina(pagina + 1)}>Siguiente</button>

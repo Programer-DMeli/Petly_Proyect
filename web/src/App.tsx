@@ -55,9 +55,10 @@ export default function App() {
   }, [actualizarHistorias, cuentaAlbergue, revisarHistorias]);
   const shelterHome = shelterWorkspace && isShelterHome(pathname, location.search);
   const switchLabel = isHome ? 'Ir a iniciar sesión' : 'Volver a Bienvenida';
-  const adoptante = session?.identity.rol === 'ADOPTANTE' ? session.identity.id : null;
+  const cuentaConAvisosEnVivo = session && ['ADOPTANTE', 'ADMIN'].includes(session.identity.rol)
+    ? `${session.identity.rol}:${session.identity.id}:${session.generation}` : null;
   useEffect(() => { void restoreSession(); }, []);
-  useEffect(() => { if (adoptante) return conectarAvisos(); }, [adoptante]);
+  useEffect(() => { if (cuentaConAvisosEnVivo) return conectarAvisos(); }, [cuentaConAvisosEnVivo]);
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>

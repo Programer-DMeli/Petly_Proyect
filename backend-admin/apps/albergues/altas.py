@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.acceso.auditoria import registrar_evento_auditoria
-from apps.acceso.models import User
+from apps.acceso.models import SolicitudEvento, User
 from .fotos_perfil import normalizar_foto_perfil
 from .models import Albergue, SolicitudAltaAlbergue
 from .serializers import DatosInstitucionSerializer
@@ -116,6 +116,15 @@ class MiAltaAlbergueView(APIView):
                 solicitud, creada = SolicitudAltaAlbergue.objects.update_or_create(
                     solicitante=usuario, defaults=cambios,
                 )
+                if creada:
+                    administradores = User.objects.filter(rol=User.Rol.ADMIN, is_active=True).order_by("pk")
+                    for destinatario_id in administradores.values_list("pk", flat=True).iterator():
+                        SolicitudEvento.objects.create(
+                            tipo=SolicitudEvento.Tipo.ALTA_ALBERGUE_RECIBIDA,
+                            solicitud_alta=solicitud,
+                            destinatario_id=destinatario_id,
+                            visible_adoptante=False,
+                        )
         except Exception:
             if nueva:
                 try:
@@ -168,6 +177,22 @@ class AltasAlberguesAdminView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated, EsAdmin]
     serializer_class = AltaSerializer
     queryset = SolicitudAltaAlbergue.objects.select_related("solicitante").order_by("-actualizado_en", "-pk")
+
+    def get_queryset(self):
+        solicitudes = super().get_queryset()
+        seleccion = self.request.query_params.get("solicitud")
+        if seleccion is not None:
+            pk = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(seleccion)
+            solicitudes = solicitudes.filter(pk=pk)
+        return solicitudes
+
+
+class AltasPendientesAdminView(APIView):
+    permission_classes = [permissions.IsAuthenticated, EsAdmin]
+
+    def get(self, request):
+        pendientes = SolicitudAltaAlbergue.objects.filter(estado=SolicitudAltaAlbergue.Estado.PENDIENTE).count()
+        return Response({"pendientes": pendientes}, headers={"Cache-Control": "private, no-store"})
 
 
 class RevisarAltaAlbergueView(APIView):
@@ -224,6 +249,12 @@ class RevisarAltaAlbergueView(APIView):
         solicitud.revisada_por = request.user
         solicitud.revisada_en = timezone.now()
         solicitud.save()
+        if estado == SolicitudAltaAlbergue.Estado.APROBADA:
+            SolicitudEvento.objects.create(
+                tipo=SolicitudEvento.Tipo.ALTA_ALBERGUE_APROBADA,
+                solicitud_alta=solicitud,
+                destinatario=usuario,
+            )
         accion = "ALTA_ALBERGUE_APROBADA" if estado == SolicitudAltaAlbergue.Estado.APROBADA else "ALTA_ALBERGUE_RECHAZADA"
         registrar_evento_auditoria(request.user, accion, "SOLICITUD_ALBERGUE", solicitud.pk, solicitud.revisada_en)
         return Response(AltaSerializer(solicitud).data)

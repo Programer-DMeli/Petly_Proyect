@@ -7,6 +7,7 @@ import {
   sessionHeaders,
   subscribe,
   getSessionNotice,
+  avisoAccesoAlbergue,
 } from '../../../services/session';
 import type { SessionReply } from '../../../services/session';
 import { accessDestination } from '../accessDestination';
@@ -150,7 +151,8 @@ export default function AccesoPage({ register = false }: { register?: boolean })
       ) : (
         <h2 id={`${formId}-heading`}>Inicia sesión</h2>
       )}
-      <Feedback error={error || (register ? '' : notice)} success={success} />
+      <Feedback error={error || (register || notice === avisoAccesoAlbergue ? '' : notice)}
+        success={success || (!register && !error && notice === avisoAccesoAlbergue ? notice : '')} />
       {remaining > 0 && (
         <p role="status" className="feedback error">
           {rateRemaining > 0 ? 'Límite de peticiones alcanzado' : 'Cuenta bloqueada temporalmente'}.

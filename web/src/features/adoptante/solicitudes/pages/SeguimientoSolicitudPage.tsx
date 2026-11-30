@@ -82,7 +82,7 @@ export default function SeguimientoSolicitudPage() {
 
     const actualizar = () => { if (!document.hidden && !avisosConectados()) void consultar(); };
     const dejarDeObservar = observarAvisos(evento => {
-      if (evento.tipo === 'sincronizar' || evento.solicitudes.includes(id)) void consultar();
+      if (evento.tipo === 'sincronizar' || (evento.tipo === 'avisos' && evento.solicitudes.includes(id))) void consultar();
     });
     void consultar();
     const timer = window.setInterval(actualizar, INTERVALO_AVISOS_MS);

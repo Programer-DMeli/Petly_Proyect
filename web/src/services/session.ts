@@ -27,11 +27,13 @@ const activeKey = 'petly.session.active';
 const retryKey = 'petly.refresh.retryAt';
 const lockName = 'petly.spring.session';
 const expired = 'Tu sesión venció o fue revocada. Inicia sesión nuevamente.';
+export const avisoAccesoAlbergue = 'Tu cuenta de albergue ya está habilitada. Inicia sesión para entrar a tu panel.';
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(lockName);
 
 let current: Session | null = null;
 let status: RestoreStatus = 'loading';
 let notice = '';
+let generacionHabilitada: string | undefined;
 let renewal: Promise<Session> | null = null;
 let restore: Promise<void> | null = null;
 const listeners = new Set<() => void>();
@@ -39,6 +41,10 @@ const listeners = new Set<() => void>();
 export const getSession = () => current;
 export const getRestoreStatus = () => status;
 export const getSessionNotice = () => notice;
+export const requiereAccesoAlbergue = () => !!current && current.generation === generacionHabilitada;
+export function avisarHabilitacionAlbergue() {
+  if (current?.identity.rol === 'ADOPTANTE') generacionHabilitada = current.generation;
+}
 export const sessionHeaders = { 'X-Petly-Client': 'web' };
 
 function publish(session: Session | null, message = '') {
@@ -122,6 +128,8 @@ function askTabs(rejected?: string) {
 }
 
 export function renewSession(rejected?: string): Promise<Session> {
+  const volverAEntrar = () => new ApiError(401, avisoAccesoAlbergue);
+  if (requiereAccesoAlbergue()) return Promise.reject(volverAEntrar());
   if (renewal) return renewal;
   if (usable(rejected)) return Promise.resolve(current!);
   renewal = locked(async () => {
@@ -142,6 +150,7 @@ export function renewSession(rejected?: string): Promise<Session> {
       throw error;
     }
     if (response.status === 401) {
+      if (requiereAccesoAlbergue()) throw volverAEntrar();
       localStorage.removeItem(pendingKey);
       localStorage.removeItem(activeKey);
       const message = hadSession ? expired : '';
@@ -194,16 +203,21 @@ export function resetWebPassword(confirm: () => Promise<unknown>) {
   });
 }
 
-function forgetSession() {
+function forgetSession(message = '') {
+  generacionHabilitada = undefined;
   localStorage.removeItem(pendingKey);
   localStorage.removeItem(activeKey);
   localStorage.removeItem(retryKey);
-  publish(null);
-  channel?.postMessage({ type: 'logout' });
+  publish(null, message);
+  channel?.postMessage({ type: 'logout', message });
 }
 
 export function clearSessionLocally() {
   forgetSession();
+}
+
+export function prepararAccesoAlbergue() {
+  forgetSession(avisoAccesoAlbergue);
 }
 
 export function roleHome(role: Role) {

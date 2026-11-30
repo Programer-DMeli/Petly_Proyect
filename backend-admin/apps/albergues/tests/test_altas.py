@@ -1,5 +1,7 @@
 from io import BytesIO
 from tempfile import TemporaryDirectory
+from time import time
+from uuid import uuid4
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
@@ -8,7 +10,8 @@ from django.urls import reverse
 from PIL import Image
 from rest_framework.test import APITestCase
 
-from apps.acceso.models import AdoptanteProfile, EventoAuditoria, SolicitudAdopcion, User
+from apps.acceso.models import AdoptanteProfile, CanalAvisos, EventoAuditoria, SolicitudAdopcion, SolicitudEvento, User
+from apps.acceso.tests.fixtures_spring import firmar_jwt_spring
 from apps.albergues.models import Albergue, SolicitudAltaAlbergue
 from apps.mascotas.models import Mascota
 
@@ -31,9 +34,17 @@ class AltasAlbergueTest(APITestCase):
         with connection.cursor() as cursor:
             cursor.execute(
                 "CREATE TABLE usuarios (id BIGINT PRIMARY KEY, rol VARCHAR(20), token_version INT, "
-                "cuenta_eliminada BOOLEAN, updated_at DATETIME)"
+                "cuenta_eliminada BOOLEAN, cuenta_suspendida BOOLEAN DEFAULT FALSE, suspension_hasta DATETIME, "
+                "updated_at DATETIME)"
             )
-            cursor.execute("INSERT INTO usuarios VALUES (20, 'ADOPTANTE', 7, FALSE, CURRENT_TIMESTAMP)")
+            cursor.execute(
+                "INSERT INTO usuarios (id, rol, token_version, cuenta_eliminada, updated_at) "
+                "VALUES (20, 'ADOPTANTE', 7, FALSE, CURRENT_TIMESTAMP)"
+            )
+            cursor.execute(
+                "CREATE TABLE sesiones_renovables (id VARCHAR(36) PRIMARY KEY, usuario_id BIGINT, "
+                "token_version INT, revocada_en DATETIME)"
+            )
 
     def enviar(self):
         self.client.force_authenticate(self.adoptante)
@@ -46,6 +57,94 @@ class AltasAlbergueTest(APITestCase):
             reverse("revisar-alta-albergue", args=[solicitud["id"]]),
             {"estado": estado, "motivo": motivo, "actualizado_en": solicitud["actualizado_en"]}, format="json",
         )
+
+    def test_avisos_del_primer_envio_para_admins_y_conteo_independiente(self):
+        otra_admin = User.objects.create_user(username="otra-admin", rol=User.Rol.ADMIN)
+        User.objects.create_user(username="admin-inactiva", rol=User.Rol.ADMIN, is_active=False)
+        pendientes = reverse("altas-albergues-pendientes")
+        avisos = reverse("notificacion-list")
+        self.client.force_authenticate(self.admin, token={"exp": time() + 60})
+        flujo = self.client.get(reverse("eventos_avisos"), HTTP_ACCEPT="text/event-stream")
+        mensajes = iter(flujo.streaming_content)
+        self.addCleanup(flujo.close)
+        self.assertIn(b"event: sincronizar", next(mensajes))
+        self.assertEqual(self.client.get(pendientes).data, {"pendientes": 0})
+
+        alta = self.enviar().data
+        self.assertIn(b"event: avisos", next(mensajes))
+        self.assertEqual(self.client.get(avisos).data["no_leidas"], 0)
+        self.assertEqual(self.client.get(pendientes).status_code, 403)
+        self.assertEqual(self.enviar().status_code, 409)
+        self.assertEqual(self.client.put(reverse("mi-alta-albergue"), {
+            **self.datos, "actualizado_en": alta["actualizado_en"],
+        }, format="json").status_code, 200)
+        eventos = SolicitudEvento.objects.filter(tipo=SolicitudEvento.Tipo.ALTA_ALBERGUE_RECIBIDA)
+        self.assertCountEqual(eventos.values_list("destinatario_id", flat=True), [self.admin.pk, otra_admin.pk])
+        self.assertEqual(CanalAvisos.objects.get(pk=self.admin.pk).revision, 1)
+
+        self.client.force_authenticate(self.admin)
+        bandeja = self.client.get(avisos).data
+        aviso = bandeja["results"][0]
+        self.assertEqual(bandeja["no_leidas"], 1)
+        self.assertEqual(aviso["solicitud_alta_id"], alta["id"])
+        self.assertIn(self.datos["nombre"], aviso["mensaje"])
+        self.assertEqual(self.client.post(reverse("notificacion-leer", args=[aviso["id"]])).status_code, 200)
+        self.assertEqual(self.client.get(avisos).data["no_leidas"], 0)
+        self.assertEqual(self.client.get(pendientes).data, {"pendientes": 1})
+        lista = reverse("altas-albergues-admin")
+        self.assertEqual(self.client.get(lista, {"solicitud": "0"}).status_code, 400)
+        filtrada = self.client.get(lista, {"solicitud": alta["id"]}).data["results"]
+        self.assertEqual([fila["id"] for fila in filtrada], [alta["id"]])
+        self.assertEqual(self.decidir(filtrada[0], "RECHAZADA", "Comprobar dirección").status_code, 200)
+        self.assertEqual(self.client.get(pendientes).data, {"pendientes": 0})
+        self.assertEqual(self.enviar().status_code, 200)
+        self.assertEqual(eventos.count(), 2)
+        self.client.force_authenticate(otra_admin)
+        self.assertEqual(self.client.post(reverse("notificacion-leer", args=[aviso["id"]])).status_code, 404)
+        self.assertEqual(self.client.get(avisos).data["no_leidas"], 1)
+        self.assertEqual(self.client.get(pendientes).data, {"pendientes": 1})
+
+    def test_aprobacion_avisa_al_solicitante_y_la_sesion_anterior_no_recupera_acceso(self):
+        alta = self.enviar().data
+        flujos = []
+        for _ in range(2):
+            sid = str(uuid4())
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO sesiones_renovables (id, usuario_id, token_version) VALUES (%s, 20, 7)", [sid],
+                )
+            token = firmar_jwt_spring(20, sid, version=7)
+            self.client.force_authenticate(None)
+            flujo = self.client.get(reverse("eventos_avisos"), HTTP_ACCEPT="text/event-stream",
+                                    HTTP_AUTHORIZATION=f"Bearer {token}")
+            self.assertEqual(flujo.status_code, 200)
+            mensajes = iter(flujo.streaming_content)
+            self.addCleanup(flujo.close)
+            self.assertIn(b"event: sincronizar", next(mensajes))
+            flujos.append((sid, token, mensajes))
+
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE sesiones_renovables SET revocada_en = CURRENT_TIMESTAMP WHERE id = %s", [flujos[1][0]])
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.decidir(alta, "APROBADA").status_code, 200)
+        self.assertEqual(self.decidir(alta, "APROBADA").status_code, 200)
+        self.assertEqual(list(flujos[0][2]), [b"event: albergue-habilitado\ndata: {}\n\n"])
+        self.assertEqual(list(flujos[1][2]), [])
+        self.client.force_authenticate(None)
+        credenciales_anteriores = {"HTTP_AUTHORIZATION": f"Bearer {flujos[0][1]}"}
+        bandeja = reverse("notificacion-list")
+        self.assertEqual(self.client.get(bandeja, **credenciales_anteriores).status_code, 401)
+        self.assertEqual(self.client.get(reverse("eventos_avisos"), **credenciales_anteriores).status_code, 401)
+
+        self.client.force_authenticate(self.otro)
+        self.assertEqual(self.client.get(bandeja).data["no_leidas"], 0)
+        self.adoptante.refresh_from_db()
+        self.client.force_authenticate(self.adoptante)
+        resultado = self.client.get(bandeja).data
+        self.assertEqual(resultado["no_leidas"], 1)
+        self.assertEqual([aviso["titulo"] for aviso in resultado["results"]], ["Tu cuenta de albergue ya está habilitada"])
+        self.assertEqual(self.client.post(reverse("notificacion-leer-todas")).data, {"actualizadas": 1})
+        self.assertEqual(self.client.get(bandeja).data["no_leidas"], 0)
 
     def test_aprueba_en_la_misma_identidad_y_conserva_su_historial(self):
         refugio = Albergue.objects.create(usuario=self.otro, nombre="Refugio anterior", direccion="Lima")

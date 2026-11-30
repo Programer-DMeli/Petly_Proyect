@@ -33,6 +33,19 @@
   text-decoration: none;
 }
 .admin-shelters__review:hover { background: #c3f1df; }
+.admin-shelters__review-count {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 1.65rem;
+  min-height: 1.65rem;
+  padding-inline: 0.4rem;
+  border-radius: 999px;
+  background: var(--petly-accent);
+  color: #542900;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
 .admin-shelters__overview {
   display: flex;
   align-items: flex-start;

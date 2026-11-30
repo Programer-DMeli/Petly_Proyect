@@ -5,9 +5,12 @@ import { Link } from 'react-router-dom';
 import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
 import { django, json, errorMessage } from '../../../../services/http';
+import { observarAvisos } from '../../../../services/avisosEnVivo';
+import { INTERVALO_AVISOS_MS } from '../../../../services/notificacionesApi';
 import type { Shelter, Page } from '../../../../services/types';
 import CamposInstitucion from '../../../albergue/perfil/CamposInstitucion';
 import { institucionVacia } from '../../../albergue/perfil/datosInstitucion';
+import { rutaRevisionAlta } from '../../../albergue/perfil/altaAlbergue';
 import './albergues-admin.css';
 
 interface Account {
@@ -27,6 +30,7 @@ export default function AlberguesAdminPage() {
   const [next, setNext] = useState(false);
   const [total, setTotal] = useState(0);
   const [registeredTotal, setRegisteredTotal] = useState(0);
+  const [pendientesAlta, setPendientesAlta] = useState(0);
   const [listError, setListError] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -42,6 +46,30 @@ export default function AlberguesAdminPage() {
   const [query, setQuery] = useState('');
   const formHeading = useRef<HTMLHeadingElement>(null);
   const formTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    let consulta: AbortController | undefined;
+    function actualizar() {
+      if (document.hidden) return;
+      consulta?.abort();
+      const controller = new AbortController();
+      consulta = controller;
+      void django<{ pendientes: number }>('/api/albergues/solicitudes-alta/pendientes/', { signal: controller.signal })
+        .then(({ pendientes }) => {
+          if (!controller.signal.aborted && Number.isSafeInteger(pendientes) && pendientes >= 0) setPendientesAlta(pendientes);
+        })
+        .catch(() => { /* Conserva el conteo previo si falla la consulta. */ });
+    }
+    const dejarDeObservar = observarAvisos(actualizar);
+    const interval = window.setInterval(actualizar, INTERVALO_AVISOS_MS);
+    document.addEventListener('visibilitychange', actualizar);
+    actualizar();
+    return () => {
+      consulta?.abort();
+      dejarDeObservar();
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', actualizar);
+    };
+  }, []);
   const load = useCallback(async (signal?: AbortSignal) => {
     setBusy(true);
     setListError('');
@@ -178,8 +206,13 @@ export default function AlberguesAdminPage() {
         title="Albergues y responsables"
         description="Organiza los refugios que dan una nueva oportunidad a cada mascota."
         icon="home"
-        actions={<Link className="admin-shelters__review" to="/administracion/albergues/solicitudes-alta">
-          <PetlyIcon name="clipboard" /> Revisar solicitudes de alta <PetlyIcon name="right" />
+        actions={<Link className="admin-shelters__review" to={rutaRevisionAlta}
+          aria-description={pendientesAlta > 0 ? `${pendientesAlta} ${pendientesAlta === 1 ? 'solicitud pendiente' : 'solicitudes pendientes'}` : undefined}>
+          <PetlyIcon name="clipboard" /> Revisar solicitudes de alta
+          {pendientesAlta > 0 && <span className="admin-shelters__review-count" aria-hidden="true">
+            {pendientesAlta > 99 ? '99+' : pendientesAlta}
+          </span>}
+          <PetlyIcon name="right" />
         </Link>}
       />
 
