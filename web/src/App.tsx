@@ -6,6 +6,7 @@ import { ConfirmarMensajesNoLeidosContext, MensajesNoLeidosContext, useMensajesN
 import { HistoriasPendientesContext, historiasPendientesApi } from './services/historiasPendientes';
 import { django } from './services/http';
 import WorkspaceHeader from './components/WorkspaceHeader';
+import PetlyIcon from './components/PetlyIcon';
 import { isShelterHome } from './features/albergue/perfil/shelterHomeRoute';
 import './styles/workspace.css';
 import './features/albergue/perfil/shelter-dashboard.css';
@@ -19,8 +20,11 @@ export default function App() {
   const pathname = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const isHome = pathname === '/';
   const isLanding = isHome || pathname === '/acceso';
+  const isRegister = pathname === '/registro';
+  const isStories = pathname === '/historias-exito';
+  const showPublicHeader = isLanding || isRegister || isStories;
   const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
-  const showSidebar = !isLanding && (session !== null || restoreStatus === 'ready');
+  const showSidebar = !showPublicHeader && (session !== null || restoreStatus === 'ready');
   const adminWorkspace = showSidebar && session?.identity.rol === 'ADMIN';
   const shelterWorkspace = showSidebar && session?.identity.rol === 'ALBERGUE';
   const adopterWorkspace = showSidebar && session?.identity.rol === 'ADOPTANTE';
@@ -64,6 +68,22 @@ export default function App() {
             Saltar al contenido principal
           </a>
           {showSidebar && <WorkspaceHeader session={session} historiasPendientes={totalHistorias} />}
+          {showPublicHeader && (
+            <header className="public-topbar">
+              <nav aria-label="Navegación pública">
+                <Link className="public-topbar__brand" to="/" aria-label="Petly, ir al inicio">
+                  <PetlyIcon name="paw" /> Petly
+                </Link>
+                {isRegister ? (
+                  <Link to="/">Volver al inicio</Link>
+                ) : (
+                  <Link to="/historias-exito" aria-current={isStories ? 'page' : undefined}>
+                    Historias de adopción
+                  </Link>
+                )}
+              </nav>
+            </header>
+          )}
           <main id="contenido-principal" tabIndex={-1} className="app__main">
             {isLanding && (
               <nav aria-label="Cambiar pantalla">

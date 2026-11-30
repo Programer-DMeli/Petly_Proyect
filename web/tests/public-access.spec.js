@@ -12,7 +12,7 @@ async function mockPublicSession(page, handleLogin, handleFeatured) {
   await page.route('**/api/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    const headers = apiHeaders;
+    const headers = { ...apiHeaders, 'Access-Control-Allow-Origin': request.headers().origin ?? origin };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (path === '/api/auth/refresh') return route.fulfill({ status: 401, headers, json: {} });
     if (path === '/api/catalogo/destacadas') {
@@ -48,7 +48,7 @@ async function mockPublicSession(page, handleLogin, handleFeatured) {
         },
       });
     }
-    if (path === '/api/albergues/') {
+    if (path === '/api/albergues/' || path === '/api/contratos/casos-exito/publicados/') {
       return route.fulfill({
         headers,
         json: { results: [], count: 0, next: null, previous: null },
@@ -462,4 +462,23 @@ test('una sola mascota con foto inaccesible conserva su tarjeta y usa el marcado
     'href',
     '/acceso'
   );
+});
+
+test('Historias de adopción desde Inicio y registro sin panel lateral', async ({ page }) => {
+  await mockPublicSession(page);
+  await page.goto('/');
+  const navigation = page.getByRole('navigation', { name: 'Navegación pública' });
+  await navigation.getByRole('link', { name: 'Historias de adopción' }).click();
+  await expect(page).toHaveURL('/historias-exito');
+  await expect(page.getByRole('heading', { name: 'Una adopción, una nueva historia' })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'Historias de adopción' }))
+    .toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('link', { name: 'Quiero adoptar', exact: true }).click();
+  await expect(page).toHaveURL('/registro');
+  await expect(page.getByRole('heading', { name: 'Crear cuenta' })).toBeVisible();
+  await expect(page.locator('.app--sidebar')).toHaveCount(0);
+
+  await navigation.getByRole('link', { name: 'Volver al inicio' }).click();
+  await expect(page).toHaveURL('/');
 });

@@ -1,3 +1,40 @@
+.public-topbar {
+  background: var(--petly-surface, #fff);
+  border-bottom: 1px solid var(--petly-border);
+}
+
+.public-topbar nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  width: min(100%, 90rem);
+  margin-inline: auto;
+  padding: 0.35rem clamp(1rem, 3vw, 2.5rem);
+}
+
+.public-topbar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--petly-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.public-topbar a:hover,
+.public-topbar a[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.public-topbar__brand {
+  gap: 0.45rem;
+  font-family: var(--font-family);
+  font-size: 1.35rem;
+}
+
 .app--welcome > .app__main {
   --public-page-arrow-size: 2.75rem;
   --public-page-arrow-inset: clamp(0.375rem, 1vw, 1.5rem);
