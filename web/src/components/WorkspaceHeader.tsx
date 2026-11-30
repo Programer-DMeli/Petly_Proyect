@@ -5,6 +5,7 @@ import NotificacionesMenu from './NotificacionesMenu';
 import PetlyIcon, { type PetlyIconName } from './PetlyIcon';
 import { getShelterSection, isShelterHome, mascotasRegistradasPath, registrarMascotaPath, shelterProfilePath } from '../features/albergue/perfil/shelterHomeRoute';
 import { MensajesNoLeidosContext } from '../services/mensajesNoLeidos';
+import { rutaElegirAlbergue } from '../features/adoptante/elegir-albergue/rutas';
 import { guidePath } from '../features/adoptante/perfil/guia/guiaAdopcion';
 
 type Item = { label: string; to: string };
@@ -224,10 +225,12 @@ export default function WorkspaceHeader({
     : adopterWorkspace ? 'Navegación del adoptante' : 'Navegación pública';
   const matchesPath = (path: string) => currentPath === path || currentPath.startsWith(`${path}/`);
   const home = role ? roleHome(role) : '/';
+  const catalogoAlbergue = adopterWorkspace && matchesPath('/adoptante/albergue');
+  const puedeCambiarAlbergue = adopterWorkspace;
   const sidebarHomeCurrent = shelterWorkspace
     ? isShelterHome(location.pathname, location.search)
     : adminWorkspace ? currentPath === home
-      : matchesPath(home) || (adopterWorkspace && currentPath === '/adoptante');
+      : matchesPath(home) || catalogoAlbergue || (adopterWorkspace && currentPath === '/adoptante');
   const homeLabel = adminWorkspace ? 'Inicio'
     : adopterWorkspace ? 'Explorar mascotas' : 'Inicio';
   const homeIcon = adopterWorkspace ? 'paw' : 'home';
@@ -302,92 +305,94 @@ export default function WorkspaceHeader({
       }}
     >
       <div className="workspace-header__inner">
-        <Link to={home} className="workspace-brand" aria-label="Petly, ir al inicio">
-          <strong className="shelter-brand">
-            <PetlyIcon name="paw" /> Petly
-          </strong>
-          {role && <span>{labels[role]}</span>}
-        </Link>
-        <button
-          type="button"
-          className="workspace-mobile-toggle"
-          aria-label={mobile ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
-          aria-expanded={mobile}
-          aria-controls="workspace-navigation"
-          onClick={event => {
-            trigger.current = event.currentTarget;
-            setMobile(!mobile);
-            setOpen(null);
-          }}
-          onKeyDown={event => {
-            if (event.key !== 'ArrowDown') return;
-            event.preventDefault();
-            setMobile(true);
-            setOpen(null);
-            requestAnimationFrame(() => {
-              const nav = sidebarRef.current;
-              const current = nav?.querySelector<HTMLAnchorElement>('[aria-current="page"]');
-              (current ?? nav?.querySelector<HTMLAnchorElement>('a'))?.focus();
-            });
-          }}
-        >
-          <span aria-hidden="true">☰</span> Menú
-        </button>
-        <nav ref={sidebarRef} id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
-          aria-label={sidebarLabel}>
-          {catalogOverview && (
-            <a className="adopter-catalog-start" href="#contenido-principal">
-              <PetlyIcon name="home" /> <span>Inicio</span>
-            </a>
-          )}
-          <Link to={home} aria-current={sidebarHomeCurrent ? 'page' : undefined}
-            onClick={closeSidebar}>
-            <PetlyIcon name={homeIcon} />
-            <span>{homeLabel}</span>
+        <div className="workspace-header__navigation">
+          <Link to={home} className="workspace-brand" aria-label="Petly, ir al inicio">
+            <strong className="shelter-brand">
+              <PetlyIcon name="paw" /> Petly
+            </strong>
+            {role && <span>{labels[role]}</span>}
           </Link>
-          {role ? groups[role].map(group => (
-            <div className="shelter-sidebar__group" key={group.label} role="group" aria-label={group.label}>
-              <p aria-hidden="true">{group.label}</p>
-              {group.items.map(item => {
-                const mensajes = item.to === '/albergue/mensajes' || item.to === '/adoptante/mensajes';
-                const count = mensajes ? mensajesNoLeidos
-                  : item.to === '/albergue/casos-exito' ? historiasPendientes : null;
-                const badge = count !== null && count > 0;
-                return (
-                  <Link key={item.to} to={item.to}
-                    aria-current={(shelterWorkspace ? isShelterItemCurrent(item.to) : matchesPath(item.to)) ? 'page' : undefined}
-                    aria-description={badge ? `${count} ${mensajes ? 'sin leer' :
-                      count === 1 ? 'pendiente de revisión' : 'pendientes de revisión'}` : undefined}
-                    onClick={closeSidebar}>
-                    <PetlyIcon name={icons[item.to] ?? 'file'} />
-                    <span>{shelterLabels[item.to] ?? item.label}</span>
-                    {badge && <span className="shelter-sidebar__count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
-                  </Link>
-                );
-              })}
-            </div>
-          )) : (
-            <>
-              <Link to="/historias-exito" aria-current={matchesPath('/historias-exito') ? 'page' : undefined}
-                onClick={closeSidebar}>
-                <PetlyIcon name="book" /> <span>Historias de adopción</span>
-              </Link>
-              <Link to="/acceso" onClick={closeSidebar}>
-                <PetlyIcon name="paw" /> <span>Adopta</span>
-              </Link>
-            </>
-          )}
-          {catalogOverview && (
-            <div className="adopter-catalog-help">
-              <Link
-                to={{ pathname: currentPath, search: location.search, hash: '#ayuda-adopcion-titulo' }}
-                onClick={closeSidebar}
-              >
-                <PetlyIcon name="info" /> <span>Ayuda para adoptar</span>
-              </Link>
-            </div>
-          )}
-        </nav>
+          <button
+            type="button"
+            className="workspace-mobile-toggle"
+            aria-label={mobile ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
+            aria-expanded={mobile}
+            aria-controls="workspace-navigation"
+            onClick={event => {
+              trigger.current = event.currentTarget;
+              setMobile(!mobile);
+              setOpen(null);
+            }}
+            onKeyDown={event => {
+              if (event.key !== 'ArrowDown') return;
+              event.preventDefault();
+              setMobile(true);
+              setOpen(null);
+              requestAnimationFrame(() => {
+                const nav = sidebarRef.current;
+                const current = nav?.querySelector<HTMLAnchorElement>('[aria-current="page"]');
+                (current ?? nav?.querySelector<HTMLAnchorElement>('a'))?.focus();
+              });
+            }}
+          >
+            <span aria-hidden="true">☰</span> Menú
+          </button>
+          <nav ref={sidebarRef} id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
+            aria-label={sidebarLabel}>
+            {catalogOverview && (
+              <a className="adopter-catalog-start" href="#contenido-principal">
+                <PetlyIcon name="home" /> <span>Inicio</span>
+              </a>
+            )}
+            <Link to={home} aria-current={sidebarHomeCurrent ? 'page' : undefined}
+              onClick={closeSidebar}>
+              <PetlyIcon name={homeIcon} />
+              <span>{homeLabel}</span>
+            </Link>
+            {role ? groups[role].map(group => (
+              <div className="shelter-sidebar__group" key={group.label} role="group" aria-label={group.label}>
+                <p aria-hidden="true">{group.label}</p>
+                {group.items.map(item => {
+                  const mensajes = item.to === '/albergue/mensajes' || item.to === '/adoptante/mensajes';
+                  const count = mensajes ? mensajesNoLeidos
+                    : item.to === '/albergue/casos-exito' ? historiasPendientes : null;
+                  const badge = count !== null && count > 0;
+                  return (
+                    <Link key={item.to} to={item.to}
+                      aria-current={(shelterWorkspace ? isShelterItemCurrent(item.to) : matchesPath(item.to)) ? 'page' : undefined}
+                      aria-description={badge ? `${count} ${mensajes ? 'sin leer' :
+                        count === 1 ? 'pendiente de revisión' : 'pendientes de revisión'}` : undefined}
+                      onClick={closeSidebar}>
+                      <PetlyIcon name={icons[item.to] ?? 'file'} />
+                      <span>{shelterLabels[item.to] ?? item.label}</span>
+                      {badge && <span className="shelter-sidebar__count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            )) : (
+              <>
+                <Link to="/historias-exito" aria-current={matchesPath('/historias-exito') ? 'page' : undefined}
+                  onClick={closeSidebar}>
+                  <PetlyIcon name="book" /> <span>Historias de adopción</span>
+                </Link>
+                <Link to="/acceso" onClick={closeSidebar}>
+                  <PetlyIcon name="paw" /> <span>Adopta</span>
+                </Link>
+              </>
+            )}
+            {catalogOverview && (
+              <div className="adopter-catalog-help">
+                <Link
+                  to={{ pathname: currentPath, search: location.search, hash: '#ayuda-adopcion-titulo' }}
+                  onClick={closeSidebar}
+                >
+                  <PetlyIcon name="info" /> <span>Ayuda para adoptar</span>
+                </Link>
+              </div>
+            )}
+          </nav>
+        </div>
         {session && (
           <div className="workspace-header__tools">
             {role && (
@@ -429,6 +434,9 @@ export default function WorkspaceHeader({
                     }}
                   >
                     <PetlyIcon name="building" /> Perfil del albergue
+                  </Link>}
+                  {puedeCambiarAlbergue && <Link to={rutaElegirAlbergue} onClick={() => setOpen(null)}>
+                    <PetlyIcon name="building" /> Cambiar albergue
                   </Link>}
                   <button
                     type="button"

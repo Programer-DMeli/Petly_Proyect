@@ -1,8 +1,12 @@
+.app--adoptante-sidebar > .app__footer:has(.ayuda-adopcion) {
+  background-color: transparent;
+}
+
 .ayuda-adopcion {
   margin-block: clamp(1.5rem, 3vw, 2.5rem);
   padding: clamp(1rem, 3vw, 2rem);
   border-radius: 1.25rem;
-  background: #e8f4eb;
+  background: rgb(232 244 235 / 78%);
   color: var(--petly-text);
 }
 
