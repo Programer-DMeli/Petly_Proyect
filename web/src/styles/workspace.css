@@ -1363,6 +1363,81 @@
   line-height: 1.65;
   color: var(--petly-text-secondary);
 }
+.catalog-featured__browse-icon,
+.catalog-featured__decor { display: none; }
+
+@media (min-width: 1180px) {
+  .catalog-featured__browse,
+  .catalog-care-note {
+    padding: 1.2rem 1.35rem;
+    border: 2px solid #fff;
+    border-radius: 1.4rem;
+    background: linear-gradient(115deg, #f1f8f1, #e0f2e3);
+    box-shadow: 0 2px 10px #184a3610;
+  }
+
+  .catalog-featured__browse-heading,
+  .catalog-care-note {
+    display: flex;
+    align-items: center;
+    gap: 1.05rem;
+  }
+
+  .catalog-featured__browse .catalog-featured__browse-heading h2 {
+    color: #103b31;
+    font-size: clamp(1.55rem, 2.25vw, 2.2rem);
+    font-weight: 850;
+    line-height: 1.15;
+  }
+
+  .catalog-featured__browse .catalog-featured__browse-heading p,
+  .catalog-care-note p {
+    margin: 0.3rem 0 0;
+    color: #173f35;
+    font-size: clamp(0.95rem, 1.2vw, 1.15rem);
+    line-height: 1.4;
+  }
+
+  .catalog-featured__browse-icon,
+  .catalog-care-note > .catalog-care-note__icon {
+    display: grid;
+    flex: 0 0 auto;
+    width: clamp(3.6rem, 5.3vw, 5rem);
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 1rem;
+    background: #d7efda;
+    color: #106143;
+  }
+
+  .catalog-featured__browse-icon svg,
+  .catalog-care-note__icon svg { width: 65%; height: 65%; }
+
+  .catalog-featured__decor {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 1rem;
+    margin-inline-start: auto;
+    padding-inline-end: 1rem;
+    color: #70a52d;
+  }
+
+  .catalog-featured__decor svg { width: clamp(1.7rem, 3vw, 2.8rem); height: auto; }
+  .catalog-featured__decor svg:last-child { transform: rotate(20deg); opacity: 0.65; }
+  .catalog-care-note strong { color: #103b31; font-size: clamp(1.35rem, 1.95vw, 1.9rem); }
+
+  .catalog-featured__browse .catalog-featured__track {
+    scrollbar-color: #17684e #f7fff8;
+    scrollbar-width: thin;
+  }
+
+  .catalog-featured__browse .catalog-featured__track li {
+    flex-basis: calc((100% - 2.6rem) / 5);
+  }
+
+  .catalog-featured__browse .catalog-featured__choice { aspect-ratio: 1.24; }
+}
 .catalog-results {
   min-width: 0;
   scroll-margin-top: 125px;

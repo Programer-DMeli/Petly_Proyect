@@ -168,9 +168,14 @@ test('el catálogo reúne preguntas y cuidados de la ficha y el asistente enlaza
     }] } });
   });
 
+  await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, 'ADOPTANTE');
-  const ayuda = page.getByRole('contentinfo').getByRole('region', { name: 'Ayuda para adoptar' });
-  await expect(page.getByRole('main').getByRole('region', { name: 'Ayuda para adoptar' })).toHaveCount(0);
+  const ayuda = page.getByRole('main').getByRole('region', { name: 'Ayuda para adoptar' });
+  const menu = page.getByRole('navigation', { name: 'Navegación del adoptante' });
+  await menu.getByRole('link', { name: 'Ayuda para adoptar' }).click();
+  await expect(page).toHaveURL(/#ayuda-adopcion-titulo$/);
+  await expect(ayuda.getByRole('heading', { name: 'Proceso de adopción' })).toBeHidden();
+  await ayuda.getByText('Ver preguntas frecuentes', { exact: true }).click();
   await expect(ayuda.getByRole('heading', { name: 'Proceso de adopción' })).toBeVisible();
   expect(consultas).toHaveLength(0);
   const pregunta = ayuda.getByText('¿Cómo empiezo una adopción?', { exact: true });
@@ -179,6 +184,7 @@ test('el catálogo reúne preguntas y cuidados de la ficha y el asistente enlaza
   await pregunta.click();
   await pregunta.click();
   expect(consultas).toHaveLength(1);
+  await ayuda.getByText('Consultar cuidados', { exact: true }).click();
   await ayuda.getByLabel('Mascota del catálogo').selectOption('7');
   await expect(ayuda.getByText('Actividad para un Labrador Retriever')).toBeVisible();
 

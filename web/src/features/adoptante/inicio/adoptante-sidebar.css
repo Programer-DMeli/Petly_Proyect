@@ -225,3 +225,23 @@
     display: none;
   }
 }
+.adopter-catalog-help {
+  margin-top: 0.35rem;
+  padding-block-start: 0.5rem;
+  border-top: 1px solid currentColor;
+}
+
+.shelter-sidebar .adopter-catalog-start { display: none; }
+
+@media (min-width: 1180px) {
+  .app--adoptante-sidebar .workspace-header:has(.adopter-catalog-help) {
+    margin-block-start: 0;
+    margin-inline-start: 0;
+    border-start-start-radius: 0;
+  }
+
+  .app--adoptante-sidebar .shelter-sidebar .adopter-catalog-start { display: flex; }
+
+  .adopter-catalog-help { border-color: rgb(244 250 246 / 25%); }
+
+}

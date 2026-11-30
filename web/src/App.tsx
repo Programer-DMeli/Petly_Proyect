@@ -16,7 +16,6 @@ import './features/adoptante/inicio/adoptante-sidebar.css';
 
 export default function App() {
   const session = useSyncExternalStore(subscribe, getSession);
-  const [footerContent, setFooterContent] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const pathname = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const isHome = pathname === '/';
@@ -118,12 +117,11 @@ export default function App() {
                 </section>
               ) : (
                 <ConfirmarMensajesNoLeidosContext.Provider value={confirmarNoLeidos}>
-                  <Outlet context={footerContent} />
+                  <Outlet />
                 </ConfirmarMensajesNoLeidosContext.Provider>
               )}
           </main>
           {!altaAlbergue && <footer className="app__footer">
-            <div className="app__footer-content" ref={setFooterContent} />
             <strong>Petly</strong> · Adopción responsable <span aria-hidden="true"> · </span>
             <span>Cada encuentro merece una nueva oportunidad.</span>
           </footer>}

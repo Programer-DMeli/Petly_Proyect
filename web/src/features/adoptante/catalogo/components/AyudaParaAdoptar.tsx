@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AsistenteRespuesta from '../../../../components/AsistenteRespuesta';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { errorMessage, json, spring } from '../../../../services/http';
 import type { Pet } from '../../../../services/types';
 import './ayuda-para-adoptar.css';
@@ -11,10 +12,35 @@ type Cuidados = { mensaje: string; consejos: { categoria: string; titulo: string
 
 export default function AyudaParaAdoptar({ mascotas }: { mascotas: Pet[] }) {
   return <section className="ayuda-adopcion" aria-labelledby="ayuda-adopcion-titulo">
-    <h2 id="ayuda-adopcion-titulo">Ayuda para adoptar</h2>
+    <header className="ayuda-adopcion__encabezado">
+      <PetlyIcon name="message" />
+      <h2 id="ayuda-adopcion-titulo">Ayuda para adoptar</h2>
+      <span className="ayuda-adopcion__trazos"><PetlyIcon name="rays" /></span>
+      <p>Resuelve tus dudas y descubre cómo cuidar a tu futuro compañero.</p>
+    </header>
     <div className="ayuda-adopcion__columnas">
-      <PreguntasFrecuentes />
-      <CuidadosMascota mascotas={mascotas} />
+      <details className="ayuda-adopcion__tarjeta">
+        <summary>
+          <span className="ayuda-adopcion__icono"><PetlyIcon name="message" /></span>
+          <span className="ayuda-adopcion__texto">
+            <strong>Preguntas frecuentes</strong>
+            <span>Resuelve tus dudas sobre el proceso de adopción, las solicitudes y la compatibilidad.</span>
+            <span className="ayuda-adopcion__accion">Ver preguntas frecuentes <PetlyIcon name="forward" /></span>
+          </span>
+        </summary>
+        <PreguntasFrecuentes />
+      </details>
+      <details className="ayuda-adopcion__tarjeta">
+        <summary>
+          <span className="ayuda-adopcion__icono"><PetlyIcon name="paw" /></span>
+          <span className="ayuda-adopcion__texto">
+            <strong>Cuidados por mascota</strong>
+            <span>Conoce los cuidados que necesita tu futuro compañero.</span>
+            <span className="ayuda-adopcion__accion">Consultar cuidados <PetlyIcon name="forward" /></span>
+          </span>
+        </summary>
+        <CuidadosMascota mascotas={mascotas} />
+      </details>
     </div>
   </section>;
 }
@@ -34,7 +60,7 @@ function PreguntasFrecuentes() {
   }, [intento]);
 
   return <article className="ayuda-adopcion__articulo" aria-labelledby="ayuda-preguntas-titulo">
-    <h3 id="ayuda-preguntas-titulo">Preguntas frecuentes</h3>
+    <h3 id="ayuda-preguntas-titulo" className="ayuda-adopcion__sr-only">Preguntas frecuentes</h3>
     <Feedback error={error} />
     {error && <button type="button" className="secondary" onClick={() => setIntento(valor => valor + 1)}>Reintentar</button>}
     {!categorias && !error && <p role="status">Cargando preguntas…</p>}
@@ -108,7 +134,7 @@ function CuidadosMascota({ mascotas }: { mascotas: Pet[] }) {
   const mascota = mascotas.find(item => String(item.id) === seleccion);
 
   return <article className="ayuda-adopcion__articulo" aria-labelledby="ayuda-cuidados-titulo">
-    <h3 id="ayuda-cuidados-titulo">Cuidados por mascota</h3>
+    <h3 id="ayuda-cuidados-titulo" className="ayuda-adopcion__sr-only">Cuidados por mascota</h3>
     {mascotas.length ? <label>Mascota del catálogo
       <select value={mascota ? seleccion : ''} onChange={event => setSeleccion(event.target.value)}>
         <option value="">Selecciona una mascota</option>

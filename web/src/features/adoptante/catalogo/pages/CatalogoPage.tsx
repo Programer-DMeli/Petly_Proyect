@@ -3,9 +3,9 @@ import CatalogoResultados from '../components/CatalogoResultados';
 import FichaCompletaMascota from '../components/FichaCompletaMascota';
 import { FavoriteHeart } from '../../../../components/FavoritesProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { spring, errorMessage } from '../../../../services/http';
 import type { Pet } from '../../../../services/types';
 import { lastCatalogQuery, rememberCatalogQuery } from '../catalogCache';
@@ -71,7 +71,6 @@ export default function CatalogoPage() {
     if (restoreSearch) setRestoreSearch('');
     rememberCatalogQuery(location.search);
   }, [location.pathname, location.search, navigate, restoreSearch]);
-  const footerContent = useOutletContext<HTMLDivElement | null>();
   const filters = useMemo(() => {
     const values = { ...empty };
     for (const key of filterKeys) values[key] = appliedParams.get(key) ?? '';
@@ -307,12 +306,14 @@ export default function CatalogoPage() {
           );
         })}
         <aside className="catalog-care-note">
-          <span aria-hidden="true">♡</span>
-          <strong>Un compromiso para toda la vida</strong>
-          <p>Conoce su historia, conversa con el albergue y elige con responsabilidad.</p>
+          <span className="catalog-care-note__icon"><PetlyIcon name="heartHandshake" /></span>
+          <div>
+            <strong>Un compromiso para toda la vida</strong>
+            <p>Conoce su historia, conversa con el albergue y elige con responsabilidad.</p>
+          </div>
         </aside>
       </div>
-      {footerContent && createPortal(<AyudaParaAdoptar mascotas={helpItems} />, footerContent)}
+      <AyudaParaAdoptar mascotas={helpItems} />
     </section>
   );
 }

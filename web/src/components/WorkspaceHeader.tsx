@@ -231,6 +231,7 @@ export default function WorkspaceHeader({
   const homeLabel = adminWorkspace ? 'Inicio'
     : adopterWorkspace ? 'Explorar mascotas' : 'Inicio';
   const homeIcon = adopterWorkspace ? 'paw' : 'home';
+  const catalogOverview = adopterWorkspace && (currentPath === '/adoptante' || currentPath === home);
 
   useLayoutEffect(() => {
     setOpen(null);
@@ -334,6 +335,11 @@ export default function WorkspaceHeader({
         </button>
         <nav ref={sidebarRef} id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
           aria-label={sidebarLabel}>
+          {catalogOverview && (
+            <a className="adopter-catalog-start" href="#contenido-principal">
+              <PetlyIcon name="home" /> <span>Inicio</span>
+            </a>
+          )}
           <Link to={home} aria-current={sidebarHomeCurrent ? 'page' : undefined}
             onClick={closeSidebar}>
             <PetlyIcon name={homeIcon} />
@@ -370,6 +376,16 @@ export default function WorkspaceHeader({
                 <PetlyIcon name="paw" /> <span>Adopta</span>
               </Link>
             </>
+          )}
+          {catalogOverview && (
+            <div className="adopter-catalog-help">
+              <Link
+                to={{ pathname: currentPath, search: location.search, hash: '#ayuda-adopcion-titulo' }}
+                onClick={closeSidebar}
+              >
+                <PetlyIcon name="info" /> <span>Ayuda para adoptar</span>
+              </Link>
+            </div>
           )}
         </nav>
         {session && (

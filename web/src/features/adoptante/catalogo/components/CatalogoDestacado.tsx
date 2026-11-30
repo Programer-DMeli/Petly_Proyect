@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { FavoriteHeart } from '../../../../components/FavoritesProvider';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import SolicitarAdopcion from '../../../../components/SolicitarAdopcion';
 import { mediaUrl } from '../../../../services/http';
 import { formatAge } from '../../../../services/formatAge';
@@ -194,8 +195,12 @@ export default function CatalogoDestacado({ mascotas, seleccionada, elegir, brow
 
       <section className="catalog-featured__browse" aria-labelledby={browseId}>
         <div className="catalog-featured__browse-heading">
-          <h2 id={browseId}>Encuentra a tu compañero ideal</h2>
-          <p>Selecciona una mascota para ver su ficha.</p>
+          <span className="catalog-featured__browse-icon"><PetlyIcon name="paw" /></span>
+          <div>
+            <h2 id={browseId}>Encuentra a tu compañero ideal</h2>
+            <p>Selecciona una mascota para ver su ficha.</p>
+          </div>
+          <span className="catalog-featured__decor" aria-hidden="true"><PetlyIcon name="paw" /><PetlyIcon name="paw" /></span>
         </div>
         <div className="catalog-featured__rail">
           <button className="catalog-featured__arrow" type="button" aria-label="Mascotas anteriores"
