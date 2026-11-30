@@ -153,6 +153,43 @@
   font-size: .875rem;
 }
 
+.identity-verification__badge[data-state='PENDIENTE_REVISION'] {
+  color: #704312;
+  background: #fff0d1;
+}
+
+.identity-verification__badge[data-state='RECHAZADO_MANUAL'] {
+  color: #862b2b;
+  background: #fbe8e8;
+}
+
+.identity-verification__saved {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+}
+
+.identity-verification__saved > div {
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 14px;
+  background: var(--petly-background);
+}
+
+.identity-verification__saved dt {
+  margin-bottom: 0.25rem;
+  color: var(--petly-text-secondary);
+  font-size: 0.875rem;
+}
+
+.identity-verification__saved dd {
+  margin: 0;
+  color: var(--petly-primary-dark);
+  font-weight: 700;
+}
+
 .identity-verification__status ~ p {
   margin-top: 10px;
 }
@@ -162,7 +199,8 @@
 }
 
 @media (max-width: 640px) {
-  .identity-verification__grid {
+  .identity-verification__grid,
+  .identity-verification__saved {
     grid-template-columns: minmax(0, 1fr);
   }
 }

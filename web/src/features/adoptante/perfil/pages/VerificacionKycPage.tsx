@@ -14,17 +14,12 @@ interface VerificacionKyc extends GuideIdentity {
   nombres: string;
   apellidos: string;
   coincide: boolean | null;
-  proveedor: string;
-  referencia_reniec: string;
-  fecha_consulta: string | null;
-  ultimo_intento_en: string | null;
   error_servicio: string;
   motivo_revision: string;
-  fecha_revision: string | null;
 }
 
 interface Page<T> { results: T[] }
-interface ReniecResult { estado: string; coincide: boolean | null; fechaConsulta: string; referencia: string }
+interface ReniecResult { estado: string; coincide: boolean | null }
 interface ApiPeruDniResult { nombres: string; apellidos: string }
 
 const statusLabels: Record<string, string> = {
@@ -151,10 +146,10 @@ export default function VerificacionKycPage() {
     setBusy(true); setError(''); setSuccess('');
     try {
       const result = await spring<ReniecResult>(`/api/kyc/verificaciones/${record.id}/consultar`, { method: 'POST' });
-      const checked = { ...record, estado: result.estado, coincide: result.coincide, fecha_consulta: result.fechaConsulta, referencia_reniec: result.referencia, error_servicio: '' };
+      const checked = { ...record, estado: result.estado, coincide: result.coincide, error_servicio: '' };
       setRecord(checked);
       updateStep('verificacion-identidad', identityStatus(checked));
-      setSuccess(result.coincide ? 'Los nombres y apellidos declarados coinciden con los datos consultados en API Perú.' : 'La identidad quedó pendiente de revisión manual.');
+      setSuccess(result.coincide ? 'Comprobación completada.' : 'La identidad quedó pendiente de revisión manual.');
     } catch (e) { setError(errorMessage(e)); await load(); }
     finally { setBusy(false); }
   }
@@ -163,13 +158,14 @@ export default function VerificacionKycPage() {
   const incomplete = !!record && (!record.fecha_emision || !record.codigo_ubigeo);
   const disabled = busy || loading;
   const final = ['VERIFICADO', 'APROBADO_MANUAL', 'RECHAZADO_MANUAL'].includes(record?.estado ?? '');
+  const showSavedDetails = final || pendingReview;
 
   return <section className="identity-verification" aria-labelledby="identity-heading">
     <header className="identity-verification__intro">
       <span><PetlyIcon name="identity" /></span>
       <div>
         <h1 id="identity-heading">Verificación de identidad</h1>
-        <p>Ingresa los datos tal como aparecen en tu DNI.</p>
+        {!showSavedDetails && <p>Ingresa los datos tal como aparecen en tu DNI.</p>}
         <p className="identity-verification__privacy">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
             <rect x="5" y="10" width="14" height="11" rx="2" />
@@ -184,19 +180,27 @@ export default function VerificacionKycPage() {
       <div className="identity-verification__status">
         <div aria-live="polite">
           <h2 id="identity-status">Estado de la verificación</h2>
-          <span className="identity-verification__badge">{statusLabels[record.estado] ?? record.estado.replaceAll('_', ' ')}</span>
+          <span className="identity-verification__badge" data-state={record.estado}>
+            {statusLabels[record.estado] ?? record.estado.replaceAll('_', ' ')}
+          </span>
         </div>
         <button type="button" className="secondary" onClick={() => void load(true)} disabled={disabled}>Actualizar estado</button>
       </div>
-      {record.fecha_consulta && <p>Consultado: {new Date(record.fecha_consulta).toLocaleString('es-PE')}</p>}
-      {record.proveedor && <p>Proveedor: {record.proveedor}</p>}
-      {record.referencia_reniec && <p>Referencia: {record.referencia_reniec}</p>}
+      {showSavedDetails && <dl className="identity-verification__saved">
+        <div>
+          <dt>Nombre completo</dt>
+          <dd>{[record.nombres, record.apellidos].filter(Boolean).join(' ') || 'Sin registrar'}</dd>
+        </div>
+        <div>
+          <dt>DNI</dt>
+          <dd>{record.dni || 'Sin registrar'}</dd>
+        </div>
+      </dl>}
       {record.error_servicio && <p role="alert">{record.error_servicio}</p>}
       {pendingReview && <p>La consulta requiere revisión administrativa. No se considera verificada hasta que se resuelva.</p>}
       {record.motivo_revision && <p>Resultado de revisión: {record.motivo_revision}</p>}
-      {final && <p>La verificación está resuelta. Si necesitas corregir tus datos, comunícate con soporte.</p>}
     </section>}
-    {!final && !pendingReview && <form className="identity-verification__panel" noValidate onSubmit={event => { void handleSubmit(save)(event); }}>
+    {!showSavedDetails && <form className="identity-verification__panel" noValidate onSubmit={event => { void handleSubmit(save)(event); }}>
       <fieldset disabled={disabled}>
         <section className="identity-verification__group" aria-label="Datos del DNI">
           <div className="identity-verification__grid identity-verification__grid--dni">
