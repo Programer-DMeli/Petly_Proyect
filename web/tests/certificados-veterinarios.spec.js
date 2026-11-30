@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 const metadataPath = '/api/mascotas/1/certificados-veterinarios/';
 const pdfPath = metadataPath + 'VACUNACION/';
 
-for (const scenario of ['verificado', 'pendiente', 'sin documentos', 'sin permiso', 'error del servidor']) {
+for (const scenario of ['verificado', 'PDF no disponible', 'pendiente', 'sin documentos', 'sin permiso', 'error del servidor']) {
   test(`ficha interna de mascota: ${scenario}`, async ({ page }) => {
     if (scenario === 'verificado') await page.setViewportSize({ width: 390, height: 844 });
     const usuario = { id: '8', correo: 'albergue@example.test', rol: 'ALBERGUE' };
@@ -14,6 +14,7 @@ for (const scenario of ['verificado', 'pendiente', 'sin documentos', 'sin permis
       registros_clinicos: [{ id: 1, tipo: 'DESPARASITACION', fecha: '2025-03-12' }],
     };
     const consultas = [];
+    let fallosPdf = 0;
     await page.route('**/api/**', async route => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
@@ -31,13 +32,14 @@ for (const scenario of ['verificado', 'pendiente', 'sin documentos', 'sin permis
         expect(request.headers().authorization).toBe('Bearer prueba-8');
         expect(request.method()).toBe('GET');
         if (path === pdfPath) {
-          expect(scenario).toBe('verificado');
+          expect(['verificado', 'PDF no disponible']).toContain(scenario);
+          if (scenario === 'PDF no disponible' && fallosPdf++ === 0) return route.fulfill({ status: 503 });
           return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' });
         }
         if (scenario === 'sin permiso') return route.fulfill({ status: 404, json: { detail: 'No encontrado.' } });
         if (scenario === 'error del servidor') return route.fulfill({ status: 500 });
         const certificados = scenario === 'sin documentos' ? [] : [{
-          tipo: 'VACUNACION', validacion: scenario === 'verificado' ? 'VERIFICADO' : 'PENDIENTE',
+          tipo: 'VACUNACION', validacion: ['verificado', 'PDF no disponible'].includes(scenario) ? 'VERIFICADO' : 'PENDIENTE',
         }];
         return route.fulfill({ json: { certificados } });
       }
@@ -73,12 +75,13 @@ for (const scenario of ['verificado', 'pendiente', 'sin documentos', 'sin permis
     await expect(detalle).toBeVisible();
     await expect(detalle.getByText('Historial clínico', { exact: true })).toBeVisible();
     await expect(detalle.getByText('12/03/2025', { exact: true })).toBeVisible();
+    await expect(detalle.getByText('2 años', { exact: true })).toBeVisible();
+    await expect(detalle.getByText('Sin fotografía', { exact: true })).toBeVisible();
 
-    const ver = detalle.locator('summary').filter({ hasText: /^Ver certificados$/ });
+    const ver = detalle.locator('summary').filter({ hasText: /^\s*Ver certificados\s*$/ });
     if (['sin documentos', 'sin permiso', 'error del servidor'].includes(scenario)) {
-      if (scenario === 'error del servidor') {
-        await expect(detalle.getByRole('alert')).toHaveText('No se pudieron consultar los certificados.');
-      }
+      await expect(detalle.getByRole('alert')).toHaveCount(0);
+      await expect(detalle.locator('.feedback.error')).toHaveCount(0);
       await expect(ver).toHaveCount(0);
       expect(consultas).toEqual([metadataPath]);
       return;
@@ -94,10 +97,16 @@ for (const scenario of ['verificado', 'pendiente', 'sin documentos', 'sin permis
     }
     expect(consultas).toEqual([metadataPath]);
     await vacunacion.press('Enter');
+    if (scenario === 'PDF no disponible') {
+      await expect(detalle.getByRole('status')).toHaveText('El certificado no está disponible por el momento.');
+      await expect(detalle.getByRole('alert')).toHaveCount(0);
+      await expect(detalle.locator('iframe')).toHaveCount(0);
+      await detalle.getByRole('button', { name: 'Volver a intentar' }).click();
+    }
     await expect(detalle.locator('iframe')).toHaveAttribute('title', 'Certificado de vacunación');
     const descarga = page.waitForEvent('download');
     await detalle.getByRole('link', { name: 'Descargar PDF' }).click();
     expect((await descarga).suggestedFilename()).toBe('Certificado de vacunación.pdf');
-    expect(consultas).toEqual([metadataPath, pdfPath]);
+    expect(consultas).toEqual(scenario === 'PDF no disponible' ? [metadataPath, pdfPath, pdfPath] : [metadataPath, pdfPath]);
   });
 }

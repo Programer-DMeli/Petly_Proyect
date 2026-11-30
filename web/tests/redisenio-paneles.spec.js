@@ -729,7 +729,8 @@ for (const size of [sizes[0], sizes[2]]) {
     await page.setViewportSize(size);
     await mockApis(page, 'ALBERGUE');
     let items = [
-      { id: 1, nombre: 'Luna', foto_principal: '/media/prueba-luna.png', estado: 'DISPONIBLE', descripcion: 'Le gusta pasear.' },
+      { id: 1, nombre: 'Luna', foto_principal: '/media/prueba-luna.png', estado: 'DISPONIBLE', descripcion: 'Le gusta pasear.',
+        especie: 'PERRO', raza: 'Mestiza', edad_anos: 2, edad_meses: 9, tamanio: 'GRANDE', temperamento: 'POR_EVALUAR', energia: 'ALTA' },
       { id: 2, nombre: 'Nube', foto_principal: '/media/prueba-nube.png', estado: 'EN_PROCESO' },
     ];
     await page.route('**/media/prueba-luna.png', route =>
@@ -792,7 +793,13 @@ for (const size of [sizes[0], sizes[2]]) {
     await expect(luna.getByRole('button', { name: 'Generar afiche con IA' })).toBeEnabled();
     await expect(luna.getByRole('link', { name: 'Editar mascota' })).toHaveAttribute('href', '/albergue/mascotas/1/editar');
     await luna.getByRole('button', { name: 'Ver mascota' }).click();
-    await expect(page.getByRole('dialog', { name: 'Luna' })).toContainText('Le gusta pasear.');
+    const detalle = page.getByRole('dialog', { name: 'Luna' });
+    await expect(detalle).toContainText('Le gusta pasear.');
+    await expect(detalle.getByText('2 años y 9 meses', { exact: true })).toBeVisible();
+    const fotoDetalle = detalle.getByRole('img', { name: 'Fotografía de Luna' });
+    await expect.poll(() => fotoDetalle.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
+    expect(await detalle.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await detalle.screenshot({ path: testInfo.outputPath('detalle-mascota.png') });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Luna' })).toHaveCount(0);
     page.on('dialog', dialog => dialog.accept());

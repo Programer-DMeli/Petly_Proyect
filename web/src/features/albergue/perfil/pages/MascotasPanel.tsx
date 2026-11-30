@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
-import PetlyIcon from '../../../../components/PetlyIcon';
+import PetlyIcon, { type PetlyIconName } from '../../../../components/PetlyIcon';
 import { contactoAfiche, crearPublicacion } from '../../../../services/afichesApi';
 import { django, errorMessage, json, mediaUrl } from '../../../../services/http';
+import { formatAge } from '../../../../services/formatAge';
 import type { AdminPet, Page, Shelter, TipoRegistroClinico } from '../../../../services/types';
 import {
   mascotasRegistradasPath,
@@ -281,7 +282,7 @@ function MascotasRegistradas({ guardada }: { guardada: boolean }) {
           Actualizar mascotas
         </button>
       </div>
-      {detail && <DetalleMascota detail={detail} onClose={() => setDetail(null)} />}
+      {detail && <DetalleMascota key={detail.id} detail={detail} onClose={() => setDetail(null)} />}
       {posterPet && shelter && (
         <PosterMascota
           key={posterPet.id}
@@ -366,8 +367,27 @@ function MascotaVolteante({ pet, children }: { pet: AdminPet; children: ReactNod
   );
 }
 
+function etiquetaMascota(valor?: string) {
+  if (!valor || valor === 'POR_EVAL') return 'Por evaluar';
+  const texto = valor.replaceAll('_', ' ').toLocaleLowerCase('es');
+  return texto.charAt(0).toLocaleUpperCase('es') + texto.slice(1);
+}
+
 function DetalleMascota({ detail, onClose }: { detail: AdminPet; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [fotoFallida, setFotoFallida] = useState(false);
+  const foto = mediaUrl(detail.foto_principal);
+  const edadEnMeses = detail.edad_anos == null && detail.edad_meses == null
+    ? null : (detail.edad_anos ?? 0) * 12 + (detail.edad_meses ?? 0);
+  const datos: { etiqueta: string; valor: string; icono: PetlyIconName }[] = [
+    { etiqueta: 'Especie', valor: etiquetaMascota(detail.especie), icono: 'paw' },
+    { etiqueta: 'Edad', valor: formatAge(edadEnMeses), icono: 'calendar' },
+    { etiqueta: 'Tamaño', valor: etiquetaMascota(detail.tamanio), icono: 'ruler' },
+    { etiqueta: 'Temperamento', valor: etiquetaMascota(detail.temperamento), icono: 'heart' },
+    { etiqueta: 'Energía', valor: etiquetaMascota(detail.energia), icono: 'sparkle' },
+  ];
+  if (detail.raza?.trim()) datos.push({ etiqueta: 'Raza', valor: detail.raza, icono: 'identity' });
+
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
@@ -380,36 +400,53 @@ function DetalleMascota({ detail, onClose }: { detail: AdminPet; onClose: () => 
       onClose={onClose}
     >
       <div className="shelter-pet-detail__content">
-        <h2 id="shelter-pet-detail">{detail.nombre}</h2>
-        {detail.foto_principal && (
-          <img className="detail-photo" src={mediaUrl(detail.foto_principal)} alt={detail.nombre} />
-        )}
-        <p>{detail.descripcion}</p>
-        <p>
-          {detail.especie} · {detail.tamanio} · {detail.temperamento} · {detail.energia}
-        </p>
-        <p>
-          Edad: {detail.edad_anos ?? 'Desconocida'} años, {detail.edad_meses ?? 'Desconocidos'}{' '}
-          meses
-        </p>
-        <p>{detail.estado}</p>
+        <header className="shelter-pet-detail__header">
+          <div>
+            <h2 id="shelter-pet-detail">{detail.nombre}</h2>
+            <span className="shelter-pet-detail__status" data-estado={detail.estado}>
+              <PetlyIcon name="paw" /> {etiquetaMascota(detail.estado)}
+            </span>
+          </div>
+          <button type="button" className="secondary shelter-pet-detail__close" onClick={() => dialog.current?.close()}>
+            Cerrar detalle
+          </button>
+        </header>
+        <div className="shelter-pet-detail__profile">
+          <div className="shelter-pet-detail__photo">
+            {foto && !fotoFallida ? (
+              <img src={foto} alt={`Fotografía de ${detail.nombre}`} onError={() => setFotoFallida(true)} />
+            ) : (
+              <span><PetlyIcon name="paw" /> Sin fotografía</span>
+            )}
+          </div>
+          <div className="shelter-pet-detail__about">
+            {detail.descripcion?.trim() && <p>{detail.descripcion}</p>}
+            <dl className="shelter-pet-detail__facts">
+              {datos.map(dato => (
+                <div key={dato.etiqueta}>
+                  <dt><PetlyIcon name={dato.icono} /> {dato.etiqueta}</dt>
+                  <dd>{dato.valor}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
         {!!detail.registros_clinicos?.length && (
-          <>
-            <h4>Historial clínico</h4>
+          <section className="shelter-pet-detail__history" aria-labelledby="shelter-pet-history">
+            <h3 id="shelter-pet-history"><PetlyIcon name="pulse" /> Historial clínico</h3>
             <ul>
               {detail.registros_clinicos.map(registro => (
                 <li key={registro.id}>
-                  {tiposClinicos[registro.tipo]} ·{' '}
+                  <span>{tiposClinicos[registro.tipo]}</span>
                   <time dateTime={registro.fecha}>
                     {registro.fecha.split('-').reverse().join('/')}
                   </time>
                 </li>
               ))}
             </ul>
-          </>
+          </section>
         )}
         <CertificadosVeterinarios key={detail.id} mascotaId={detail.id} />
-        <button onClick={() => dialog.current?.close()}>Cerrar detalle</button>
       </div>
     </dialog>
   );

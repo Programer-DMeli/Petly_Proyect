@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import Feedback from '../../../../components/Feedback';
-import { ApiError, django, errorMessage, fetchDjangoFile } from '../../../../services/http';
+import PetlyIcon from '../../../../components/PetlyIcon';
+import { django, fetchDjangoFile } from '../../../../services/http';
 
 const tipos = {
   VACUNACION: 'Vacunación',
@@ -11,35 +11,46 @@ type Certificado = { tipo: Tipo; validacion: 'PENDIENTE' | 'VERIFICADO' };
 
 function VisorCertificado({ ruta, titulo }: { ruta: string; titulo: string }) {
   const [url, setUrl] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     let urlTemporal = '';
     void fetchDjangoFile(ruta, { signal: controller.signal, cache: 'no-store' })
       .then(response => response.blob())
-      .then(blob => {
+      .then(async blob => {
+        if (blob.type !== 'application/pdf' || !(await blob.slice(0, 5).text()).startsWith('%PDF-')) {
+          throw new Error('El archivo recibido no es un PDF.');
+        }
         if (controller.signal.aborted) return;
-        if (blob.type !== 'application/pdf') throw new Error('El archivo recibido no es un PDF.');
         urlTemporal = URL.createObjectURL(blob);
         setUrl(urlTemporal);
       })
-      .catch(reason => {
-        if (!controller.signal.aborted) setError(errorMessage(reason));
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
       });
     return () => {
       controller.abort();
       if (urlTemporal) URL.revokeObjectURL(urlTemporal);
     };
-  }, [ruta]);
+  }, [ruta, intento]);
 
-  if (error) return <Feedback error={error} />;
+  if (error) return (
+    <div className="shelter-pet-certificates__unavailable">
+      <p role="status">El certificado no está disponible por el momento.</p>
+      <button type="button" className="secondary" onClick={() => {
+        setError(false);
+        setIntento(actual => actual + 1);
+      }}>Volver a intentar</button>
+    </div>
+  );
   if (!url) return <p role="status">Abriendo certificado…</p>;
   return (
     <>
       <iframe src={url} title={titulo} width="100%" height={420} />
-      <a href={url} download={`${titulo}.pdf`}>
-        Descargar PDF
+      <a className="button secondary" href={url} download={`${titulo}.pdf`}>
+        <PetlyIcon name="download" /> Descargar PDF
       </a>
     </>
   );
@@ -65,7 +76,6 @@ function CertificadoAdjunto({ certificado, base }: { certificado: Certificado; b
 
 export default function CertificadosVeterinarios({ mascotaId }: { mascotaId: number }) {
   const [certificados, setCertificados] = useState<Certificado[]>([]);
-  const [error, setError] = useState('');
   const base = `/api/mascotas/${mascotaId}/certificados-veterinarios/`;
 
   useEffect(() => {
@@ -73,22 +83,18 @@ export default function CertificadosVeterinarios({ mascotaId }: { mascotaId: num
     void django<{ certificados: Certificado[] }>(base, { signal: controller.signal, cache: 'no-store' })
       .then(respuesta => {
         if (controller.signal.aborted) return;
-        if (!Array.isArray(respuesta.certificados)) throw new Error();
+        if (!Array.isArray(respuesta.certificados)) return;
         setCertificados(respuesta.certificados.filter(certificado => Object.hasOwn(tipos, certificado.tipo)));
       })
-      .catch(reason => {
-        if (controller.signal.aborted || (reason instanceof ApiError && [403, 404].includes(reason.status))) return;
-        setError('No se pudieron consultar los certificados.');
-      });
+      .catch(() => { /* La ficha es utilizable aunque la sección de certificados no esté disponible. */ });
     return () => controller.abort();
   }, [base]);
 
-  if (error) return <Feedback error={error} />;
   if (certificados.length === 0) return null;
 
   return (
     <details className="shelter-pet-certificates">
-      <summary>Ver certificados</summary>
+      <summary><PetlyIcon name="shield" /> Ver certificados</summary>
       <div className="shelter-pet-certificates__documents">
         {certificados.map(certificado => (
           <CertificadoAdjunto key={certificado.tipo} certificado={certificado} base={base} />
