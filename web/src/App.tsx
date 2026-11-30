@@ -23,10 +23,11 @@ export default function App() {
   const isLanding = isHome || pathname === '/acceso';
   const isRegister = pathname === '/registro';
   const isStories = pathname === '/historias-exito';
+  const perfilPublicoAlbergue = pathname.startsWith('/albergues/');
   const altaAlbergue = pathname === rutaAltaAlbergue;
   const isPublicFlow = isLanding || isRegister || isStories
     || pathname === '/recuperacion' || pathname === '/cuenta-eliminada'
-    || pathname.startsWith('/albergues/');
+    || (perfilPublicoAlbergue && session?.identity.rol !== 'ADOPTANTE');
   const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
   const elegirAlbergue = pathname === rutaElegirAlbergue;
   const showSidebar = !elegirAlbergue && !isPublicFlow && !altaAlbergue

@@ -1,7 +1,11 @@
 import { ApiError, django, spring } from '../../../services/http';
-import type { Pet } from '../../../services/types';
+import { consultarResenasAlbergue, type ResumenResenasAlbergue } from '../../../services/resenasAlbergue';
 
 interface AlbergueActivo { id: number; nombre: string }
+interface AlbergueConConteos extends AlbergueActivo {
+  mascotas_disponibles: number;
+  mascotas_en_albergue: number;
+}
 
 export interface PerfilPublicoAlbergue extends AlbergueActivo {
   descripcion: string;
@@ -10,12 +14,11 @@ export interface PerfilPublicoAlbergue extends AlbergueActivo {
   foto_perfil_url?: string | null;
 }
 
-interface Resenas { promedio: number; total: number }
-
 export interface TarjetaAlbergue {
   perfil: PerfilPublicoAlbergue;
   disponibles: number | null;
-  resenas: Resenas | null;
+  total: number | null;
+  resenas: Pick<ResumenResenasAlbergue, 'promedio' | 'total'> | null;
 }
 
 const instituciones = ['patitas y sonrisas', 'refugio miscorazones'];
@@ -29,18 +32,15 @@ export function consultaMascotas(id: number, params: URLSearchParams) {
 }
 
 export async function alberguesDelSelector(signal: AbortSignal) {
-  const activos = await spring<AlbergueActivo[]>('/api/catalogo/albergues', { signal });
+  const activos = await spring<AlbergueConConteos[]>('/api/catalogo/albergues?incluirConteos=true', { signal, cache: 'no-store' });
   const elegidos = instituciones.flatMap(nombre => {
     const albergue = activos.find(item => item.nombre.toLocaleLowerCase('es-PE').trim() === nombre);
     return albergue ? [albergue] : [];
   });
-  return Promise.all(elegidos.map(async ({ id }): Promise<TarjetaAlbergue | null> => {
-    const [perfil, catalogo, resenas] = await Promise.allSettled([
+  return Promise.all(elegidos.map(async ({ id, mascotas_disponibles, mascotas_en_albergue }): Promise<TarjetaAlbergue | null> => {
+    const [perfil, resenas] = await Promise.allSettled([
       perfilPublico(id, signal),
-      spring<{ items: Pet[]; total: number }>(
-        consultaMascotas(id, new URLSearchParams({ pageSize: '1' })), { signal },
-      ),
-      spring<Resenas>(`/api/albergues/${id}/resenas`, { signal }),
+      consultarResenasAlbergue(id, signal),
     ]);
     if (perfil.status === 'rejected') {
       const error: unknown = perfil.reason;
@@ -49,9 +49,8 @@ export async function alberguesDelSelector(signal: AbortSignal) {
     }
     return {
       perfil: perfil.value,
-      disponibles: catalogo.status === 'fulfilled' &&
-        catalogo.value.items.every(pet => pet.albergueId === id && pet.estado === 'Disponible')
-        ? catalogo.value.total : null,
+      disponibles: mascotas_disponibles ?? null,
+      total: mascotas_en_albergue ?? null,
       resenas: resenas.status === 'fulfilled' ? resenas.value : null,
     };
   })).then(tarjetas => tarjetas.filter(tarjeta => tarjeta !== null));

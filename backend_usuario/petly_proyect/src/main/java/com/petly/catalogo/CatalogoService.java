@@ -126,5 +126,19 @@ public class CatalogoService {
   }
   return media + "/" + UriUtils.encodePath(ruta, StandardCharsets.UTF_8);
  }
- public List<Map<String,Object>> shelters() {return db.queryForList("SELECT id,nombre,direccion FROM albergues WHERE activo=TRUE ORDER BY nombre,id");}
+ public List<Map<String,Object>> shelters(boolean incluirConteos) {
+  if (!incluirConteos) {
+   return db.queryForList("SELECT id,nombre,direccion FROM albergues WHERE activo=TRUE ORDER BY nombre,id");
+  }
+  return db.queryForList("""
+      SELECT a.id, a.nombre, a.direccion,
+             COUNT(CASE WHEN m.estado = 'DISPONIBLE' THEN 1 END) AS mascotas_disponibles,
+             COUNT(m.id) AS mascotas_en_albergue
+      FROM albergues a
+      LEFT JOIN mascotas_mascota m ON m.albergue_id = a.id AND m.estado IN ('DISPONIBLE', 'EN_PROCESO')
+      WHERE a.activo = TRUE
+      GROUP BY a.id, a.nombre, a.direccion
+      ORDER BY a.nombre, a.id
+      """);
+ }
 }

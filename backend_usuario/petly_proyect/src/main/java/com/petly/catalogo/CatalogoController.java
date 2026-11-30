@@ -42,5 +42,8 @@ public class CatalogoController {
    return compatibilidad.detalle(Long.parseLong(claims.getSubject()), id);
   return service.detail(id);
  }
- @GetMapping("/albergues") public List<Map<String,Object>> shelters(){return service.shelters();}
+ @GetMapping("/albergues")
+ public List<Map<String,Object>> shelters(@RequestParam(defaultValue = "false") boolean incluirConteos) {
+  return service.shelters(incluirConteos);
+ }
 }

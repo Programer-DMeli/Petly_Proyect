@@ -256,18 +256,22 @@
   gap: clamp(0.4rem, 1.6vw, 1.4rem);
 }
 
-.choose-shelter-card__numbers p {
+.choose-shelter-card__numbers > p,
+.choose-shelter-card__counts {
+  min-width: 0;
+  margin: 0;
+  border-radius: 0.9rem;
+  background: #fcf2db;
+}
+
+.choose-shelter-card__numbers > p {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 0.28em 0.5em;
   flex-wrap: wrap;
-  min-width: 0;
   min-height: 3.4em;
-  margin: 0;
   padding: 0.3em;
-  border-radius: 0.9rem;
-  background: #fcf2db;
   font-size: clamp(0.9rem, 1.9vw, 1.7rem);
   font-weight: 900;
   line-height: 1.12;
@@ -279,6 +283,33 @@
   font-size: clamp(1.8rem, 5.1vw, 4.5rem);
   font-weight: 900;
   line-height: 1.03;
+}
+
+.choose-shelter-card__counts {
+  display: grid;
+  align-content: center;
+  padding: 0.55rem clamp(0.55rem, 1.1vw, 1rem);
+}
+
+.choose-shelter-card__counts p {
+  display: grid;
+  grid-template-columns: minmax(1.65rem, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-size: clamp(0.84rem, 1.35vw, 1.3rem);
+  font-weight: 800;
+  line-height: 1.18;
+}
+
+.choose-shelter-card__counts p + p {
+  margin-top: 0.38rem;
+  padding-top: 0.38rem;
+  border-top: 1px solid rgb(168 76 0 / 22%);
+}
+
+.choose-shelter-card__counts strong {
+  font-size: clamp(1.35rem, 2.7vw, 2.6rem);
 }
 
 .choose-shelter-card__stars {
@@ -389,7 +420,7 @@
     transform: scaleX(-1);
   }
 
-  .choose-shelter-card__numbers p:has(strong) {
+  .choose-shelter-card__numbers > p:has(strong) {
     display: grid;
     grid-template-columns: max-content minmax(0, auto);
     text-align: start;

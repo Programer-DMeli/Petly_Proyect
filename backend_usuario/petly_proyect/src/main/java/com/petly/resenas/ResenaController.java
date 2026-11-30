@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,19 +32,23 @@ public class ResenaController {
 
     @GetMapping("/mi-resena")
     public ResponseEntity<ResenaService.EstadoResena> estadoPropio(
-            @PathVariable long albergueId, Authentication authentication) {
+            @PathVariable long albergueId,
+            @RequestParam(defaultValue = "false") boolean consultarElegibilidad,
+            @RequestParam(defaultValue = "ADOPCION") TipoResena tipo,
+            Authentication authentication) {
         long adoptanteId = Long.parseLong(((Claims) authentication.getPrincipal()).getSubject());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(service.estadoPropio(adoptanteId, albergueId));
+                .body(service.estadoPropio(adoptanteId, albergueId, consultarElegibilidad, tipo));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ResumenResenasResponse crear(
             @PathVariable long albergueId,
+            @RequestParam(defaultValue = "ADOPCION") TipoResena tipo,
             @Valid @RequestBody CrearResenaRequest request,
             Authentication authentication) {
         long adoptanteId = Long.parseLong(((Claims) authentication.getPrincipal()).getSubject());
-        return service.crear(adoptanteId, albergueId, request);
+        return service.crear(adoptanteId, albergueId, request, tipo);
     }
 }

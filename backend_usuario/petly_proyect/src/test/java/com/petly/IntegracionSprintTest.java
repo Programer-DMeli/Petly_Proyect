@@ -97,6 +97,26 @@ class IntegracionSprintTest {
       .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
   mvc.perform(get("/api/catalogo/albergues/100/mascotas")).andExpect(status().isUnauthorized());
  }
+ @Test void selectorCuentaMascotasPresentesYDisponiblesSoloCuandoSeSolicita() throws Exception {
+  String auth = "Bearer " + token("ADOPTANTE");
+  db.update("INSERT INTO albergues VALUES (101,'Z Refugio vacío','Lima',100,TRUE)");
+  db.update("INSERT INTO albergues VALUES (102,'Refugio inactivo','Lima',100,FALSE)");
+  db.update("UPDATE mascotas_mascota SET estado='EN_PROCESO' WHERE id=2");
+  db.update("UPDATE mascotas_mascota SET estado='ADOPTADO' WHERE id=3");
+  db.update("UPDATE mascotas_mascota SET albergue_id=102 WHERE id=4");
+
+  mvc.perform(get("/api/catalogo/albergues").param("incluirConteos", "true").header("Authorization", auth))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+      .andExpect(jsonPath("$[0].id").value(100))
+      .andExpect(jsonPath("$[0].mascotas_disponibles").value(1))
+      .andExpect(jsonPath("$[0].mascotas_en_albergue").value(2))
+      .andExpect(jsonPath("$[1].id").value(101))
+      .andExpect(jsonPath("$[1].mascotas_disponibles").value(0))
+      .andExpect(jsonPath("$[1].mascotas_en_albergue").value(0));
+  mvc.perform(get("/api/catalogo/albergues").header("Authorization", auth))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$[0].mascotas_en_albergue").doesNotExist());
+ }
  @Test void portadaPublicaSoloExponeTarjetasDisponiblesDeAlberguesActivos() throws Exception {
   db.update("UPDATE mascotas_mascota SET estado='EN_PROCESO' WHERE id=2");
   db.update("UPDATE mascotas_mascota SET estado='ADOPTADO' WHERE id=3");
