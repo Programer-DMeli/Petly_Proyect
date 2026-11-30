@@ -72,23 +72,37 @@ export default function HistoriasExitoPublicasPage() {
     <header className="success-stories-heading">
       <div className="success-stories-intro">
         <p className="eyebrow">Historias que unen</p>
-        <h1>Una adopción,<br /> una nueva historia</h1>
+        <h1>Una adopción,<br /> una nueva historia<span className="success-stories-title-heart"><PetlyIcon name="heart" /></span></h1>
         <p>Conoce las experiencias de adoptantes y albergues que comparten con la comunidad Petly.</p>
         <Link className="button" to="/registro">Quiero adoptar <PetlyIcon name="forward" /></Link>
+        <ul className="success-stories-benefits">
+          <li><PetlyIcon name="heart" /><span>Experiencias reales <small>de nuestra comunidad</small></span></li>
+          <li><PetlyIcon name="users" /><span>Adopciones responsables</span></li>
+          <li><PetlyIcon name="paw" /><span>Historias que inspiran</span></li>
+        </ul>
       </div>
-      <img className="success-stories-cover" src="/images/mascotas-portada.webp" alt="" />
+      <span className="success-stories-paws" aria-hidden="true">
+        <PetlyIcon name="paw" /><PetlyIcon name="paw" /><PetlyIcon name="paw" />
+      </span>
+      <div className="success-stories-cover">
+        <img src="/images/historias-adopcion-referencia.png" alt="Una adoptante abraza a su perro" />
+      </div>
     </header>
 
     <section className="success-stories-content" aria-labelledby="success-stories-title">
       <div className="success-stories-section-heading">
-        <h2 id="success-stories-title">Historias que dejan huella</h2>
+        <h2 id="success-stories-title">
+          <PetlyIcon name="rays" />
+          <span>Historias que dejan huella</span>
+          <PetlyIcon name="rays" />
+        </h2>
         <p>Pequeños encuentros que transforman grandes vidas.</p>
       </div>
       <Feedback error={error} />
       {loading ? <p role="status">Cargando historias…</p>
         : historias.length === 0 ? !error && <div className="success-stories-empty">
           <span className="success-stories-empty-icon"><PetlyIcon name="book" /><PetlyIcon name="heart" /></span>
-          <div>
+          <div className="success-stories-empty-copy">
             <h3>Las grandes historias están por comenzar</h3>
             <p>Pronto podrás conocer las experiencias de nuestra comunidad de adoptantes.</p>
           </div>

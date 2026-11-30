@@ -190,7 +190,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 320, height: 720 },
 ]) {
-  test(`ambos laterales conectan Bienvenida y el acceso en ${viewport.width}px`, async ({ page }) => {
+  test(`las flechas conectan Inicio, Acceso e Historias en ${viewport.width}px`, async ({ page }) => {
     await mockPublicSession(page, undefined, () => ({ json: featured }));
     await page.setViewportSize(viewport);
     await page.goto('/');
@@ -198,15 +198,17 @@ for (const viewport of [
     const switcher = page.getByRole('navigation', { name: 'Cambiar pantalla' });
     const forward = switcher.getByRole('link', { name: 'Ir a iniciar sesión' });
     const back = switcher.getByRole('link', { name: 'Volver a Bienvenida' });
+    const stories = switcher.getByRole('link', { name: 'Historias de adopción' });
     const header = page.getByRole('banner');
 
     async function expectCenteredPair(links, content) {
       await expect(links).toHaveCount(2);
+      const center = viewport.height / 2 + (viewport.width <= 760 ? 56 : 0);
       const [left, right] = await Promise.all(
         [links.first(), links.last()].map(async link => {
           await expect(link).toBeInViewport();
           const box = await link.boundingBox();
-          expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
+          expect(box.y + box.height / 2).toBeCloseTo(center, 0);
           expect(box.width).toBeGreaterThanOrEqual(44);
           expect(box.height).toBeGreaterThanOrEqual(44);
           return box;
@@ -220,20 +222,30 @@ for (const viewport of [
       await noHorizontalOverflow(page);
     }
 
-    await expect(header).toHaveCount(0);
-    await expectCenteredPair(forward, page.getByRole('article'));
+    await expect(header.getByRole('link', { name: 'Historias de adopción' })).toHaveCount(0);
+    await expectCenteredPair(switcher.getByRole('link'), page.getByRole('article'));
 
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Saltar al contenido principal' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await expect(forward.first()).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL('/acceso');
     const access = page.getByRole('region', { name: 'Inicia sesión' });
-    await expect(header).toHaveCount(0);
-    await expectCenteredPair(back, access);
+    await expect(header.getByRole('link', { name: 'Historias de adopción' })).toHaveCount(0);
+    await expectCenteredPair(switcher.getByRole('link'), access);
+    await expect(stories.getByText('Historias de adopción')).toHaveCount(0);
 
-    await back.last().click();
+    await stories.click();
+    await expect(page).toHaveURL('/historias-exito');
+    await expect(header.getByRole('link', { name: 'Volver al inicio' })).toHaveCount(0);
+    await switcher.getByRole('link', { name: 'Ir a iniciar sesión' }).click();
+    await expect(page).toHaveURL('/acceso');
+    await stories.click();
+    await expect(page).toHaveURL('/historias-exito');
+    await back.click();
     await expect(page).toHaveURL('/');
     await forward.last().click();
     await expect(page).toHaveURL('/acceso');
@@ -537,19 +549,20 @@ test('una sola mascota con foto inaccesible conserva su tarjeta y usa el marcado
 test('Historias de adopción desde Inicio y registro sin panel lateral', async ({ page }) => {
   await mockPublicSession(page);
   await page.goto('/');
-  const navigation = page.getByRole('navigation', { name: 'Navegación pública' });
-  await navigation.getByRole('link', { name: 'Historias de adopción' }).click();
+  const brand = page.getByRole('link', { name: 'Petly, ir al inicio' });
+  const switcher = page.getByRole('navigation', { name: 'Cambiar pantalla' });
+  await switcher.getByRole('link', { name: 'Historias de adopción' }).click();
   await expect(page).toHaveURL('/historias-exito');
   await expect(page.getByRole('heading', { name: 'Una adopción, una nueva historia' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Las grandes historias están por comenzar' })).toBeVisible();
-  await expect(navigation.getByRole('link', { name: 'Historias de adopción' }))
-    .toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Navegación pública' })).toHaveCount(0);
+  await expect(brand).toBeVisible();
 
   await page.getByRole('link', { name: 'Quiero adoptar', exact: true }).click();
   await expect(page).toHaveURL('/registro');
   await expect(page.getByRole('heading', { name: 'Crear cuenta' })).toBeVisible();
   await expect(page.locator('.app--sidebar')).toHaveCount(0);
 
-  await navigation.getByRole('link', { name: 'Volver al inicio' }).click();
+  await brand.click();
   await expect(page).toHaveURL('/');
 });
