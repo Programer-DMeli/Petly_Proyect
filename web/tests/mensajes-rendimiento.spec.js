@@ -1,5 +1,67 @@
 import { expect, test } from '@playwright/test';
 
+test('el adoptante consulta información, prepara adjuntos y reporta solo tras confirmación', async ({ page }) => {
+  const base = '/api/mensajeria/conversaciones/';
+  const session = { token: 'prueba', expiresIn: 3600, user: { id: '7', correo: 'prueba@example.test', rol: 'ADOPTANTE' } };
+  const chat = { id: 42, solicitud_id: 26, mascota_id: 8, mascota: 'Nube', nombre_contacto: 'Refugio', no_leidos: 0,
+    promedio_respuesta_horas: 2, ultimo_mensaje: null, bloqueada: false, bloqueada_por_mi: false, puede_enviar: true };
+  let reports = 0;
+  let blocks = 0;
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    const send = (json, status = 200) => route.fulfill({ json, status });
+    if (path === '/api/auth/refresh') return send(session);
+    if (path === base) return send([chat]);
+    if (path === base + '42/') return send({ conversacion: chat, mensajes: [] });
+    if (path === base + '42/mensajes/') return send({ mensajes: [], leidos_hasta_id: null });
+    if (path === base + '42/reportar/') { reports++; return reports === 1 ? send({ detail: 'Error al reportar' }, 500) : send({}); }
+    if (path === base + '42/bloquear/') { blocks++; return send({}); }
+    if (path === '/api/catalogo/8') return send({ fotografiaUrl: '/images/acceso/gato.webp' });
+    return send({ results: [], no_leidas: 0, no_leidos: 0 });
+  });
+  await page.goto('/adoptante/mensajes/42');
+  const draft = page.getByLabel('Mensaje', { exact: true });
+  await draft.fill('Consulta pendiente');
+  await page.getByRole('button', { name: 'Elegir emoji' }).click();
+  await page.getByRole('button', { name: 'Insertar 🐾' }).click();
+  await expect(draft).toHaveValue('Consulta pendiente🐾');
+  await page.getByRole('button', { name: 'Información de la conversación' }).click();
+  await expect(page.getByRole('complementary', { name: 'Información de la conversación' })).toContainText('Nube');
+  await page.getByRole('button', { name: 'Cerrar información' }).click();
+  await expect(draft).toHaveValue('Consulta pendiente🐾');
+  const fileInput = page.locator('.chat-directo-compose input[type=file]');
+  await fileInput.setInputFiles({ name: 'archivo.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await expect(page.getByRole('alert').filter({ hasText: 'JPG, PNG o PDF' })).toBeVisible();
+  await fileInput.setInputFiles({ name: 'documento.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await expect(page.getByText('documento.pdf')).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar archivo' }).click();
+  await expect(page.getByText('documento.pdf')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Opciones de conversación' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Reportar conversación' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Opciones de conversación' }).click();
+  await page.getByRole('button', { name: 'Reportar conversación' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reportar conversación' });
+  await dialog.getByLabel('Contenido inapropiado').check();
+  await dialog.getByRole('button', { name: 'Enviar reporte' }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(page.getByText('El reporte quedó registrado para revisión.')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Enviar reporte' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('El reporte quedó registrado para revisión.')).toBeVisible();
+  await expect(draft).toHaveValue('Consulta pendiente🐾');
+  await page.getByRole('button', { name: 'Opciones de conversación' }).click();
+  await page.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  const blockDialog = page.getByRole('dialog', { name: 'Bloquear conversación' });
+  await blockDialog.getByRole('button', { name: 'Cancelar' }).click();
+  expect(blocks).toBe(0);
+  await page.getByRole('button', { name: 'Opciones de conversación' }).click();
+  await page.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  await blockDialog.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  await expect.poll(() => blocks).toBe(1);
+  await expect(blockDialog).toHaveCount(0);
+});
+
 test('Mensajes recupera el hilo sin volver a cargar la lista en cada sondeo', async ({ page }) => {
   const base = '/api/mensajeria/conversaciones/';
   const reply = { token: 'sesion-sintetica', expiresIn: 3600, user: { id: '7', correo: 'prueba@example.test', rol: 'ADOPTANTE' } };
