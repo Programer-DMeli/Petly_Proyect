@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon from '../../../../components/PetlyIcon';
-import { errorMessage, spring } from '../../../../services/http';
+import { django, errorMessage, spring } from '../../../../services/http';
 import { avisosConectados, observarAvisos } from '../../../../services/avisosEnVivo';
 import { INTERVALO_AVISOS_MS } from '../../../../services/notificacionesApi';
-import type { SeguimientoSolicitud } from '../../../../services/types';
+import type { ContratoAdopcion, SeguimientoSolicitud } from '../../../../services/types';
 import OpinionesAlbergue from '../../../shared/OpinionesAlbergue';
+import FirmaContratoPanel from '../../../contratos/components/FirmaContratoPanel';
 import './seguimiento-solicitud.css';
 
 const estadoLabel: Record<string, string> = {
@@ -45,6 +46,9 @@ export default function SeguimientoSolicitudPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
+  const [contrato, setContrato] = useState<ContratoAdopcion | null>(null);
+  const [contratoLoading, setContratoLoading] = useState(false);
+  const [contratoError, setContratoError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -107,6 +111,37 @@ export default function SeguimientoSolicitudPage() {
       document.removeEventListener('visibilitychange', alVolver);
     };
   }, [solicitudId, refresh]);
+
+  const contratoRegistrado = Boolean(seguimiento?.eventos.some(evento =>
+    ['CONTRATO_GENERADO', 'CONTRATO_ENVIADO', 'CONTRATO_FIRMADO'].includes(evento.tipo),
+  ));
+  useEffect(() => {
+    const id = Number(solicitudId);
+    if (!contratoRegistrado || !Number.isSafeInteger(id) || id < 1) {
+      setContrato(null);
+      setContratoError('');
+      return;
+    }
+    const controller = new AbortController();
+    setContratoLoading(true);
+    setContratoError('');
+    void django<{ results: ContratoAdopcion[] } | ContratoAdopcion[]>(`/api/contratos/?solicitud_id=${id}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    }).then(resultado => {
+      if (controller.signal.aborted) return;
+      const contratos = Array.isArray(resultado) ? resultado : resultado.results;
+      setContrato(contratos.find(item => item.solicitud_id === id) ?? null);
+    }).catch(reason => {
+      if (!controller.signal.aborted) {
+        setContrato(null);
+        setContratoError(errorMessage(reason));
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setContratoLoading(false);
+    });
+    return () => controller.abort();
+  }, [solicitudId, contratoRegistrado, refresh]);
 
   const eventos = [...(seguimiento?.eventos ?? [])]
     .sort((first, second) => Date.parse(first.ocurrido_en) - Date.parse(second.ocurrido_en));
@@ -190,6 +225,25 @@ export default function SeguimientoSolicitudPage() {
                         <time className="tracking-timeline__date" dateTime={evento.ocurrido_en}>{formatDate(evento.ocurrido_en)}</time>
                         <strong>{evento.tipo_display || estadoLabel[evento.estado_nuevo ?? ''] || evento.tipo}</strong>
                         {evento.descripcion && <p className="tracking-timeline__reason">{evento.descripcion}</p>}
+                        {evento.tipo === 'CONTRATO_GENERADO' && <div className="tracking-contract-action">
+                          {contratoLoading ? <p role="status">Cargando la previsualización del contrato…</p>
+                            : contratoError ? <div role="alert"><p>No se pudo cargar el contrato: {contratoError}</p>
+                              <button type="button" className="secondary" onClick={actualizarHistorial}>Volver a intentar</button></div>
+                            : contrato?.modo_firma === 'CODIGO'
+                              ? <FirmaContratoPanel
+                                contrato={contrato}
+                                role="ADOPTANTE"
+                                buttonLabel="Firmar contrato"
+                                onChange={actualizado => setContrato(actualizado)}
+                              />
+                              : contrato?.url_firma
+                                ? <a className="button" href={contrato.url_firma} target="_blank" rel="noreferrer">Firmar contrato</a>
+                                : <><p>El contrato se está preparando. Vuelve a consultar en un momento.</p>
+                                  <button type="button" className="secondary" onClick={actualizarHistorial}>Actualizar contrato</button></>}
+                          {!contratoLoading && !contratoError && contrato?.modo_firma === 'CODIGO'
+                            && !contrato.firmas?.some(firma => firma.rol === 'ADOPTANTE' && firma.firmado)
+                            && <p className="tracking-contract-action__hint">Revisa la versión vigente y solicita tu código privado para firmar. Lo recibirás en Notificaciones.</p>}
+                        </div>}
                       </div>
                     </li>
                   ))}

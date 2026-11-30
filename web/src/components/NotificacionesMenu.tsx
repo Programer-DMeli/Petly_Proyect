@@ -19,7 +19,7 @@ import PetlyIcon from './PetlyIcon';
 
 type AvisoBandeja = Pick<AvisoAdoptante, 'id' | 'solicitud_id' | 'mascota_id' | 'mascota_nombre' |
   'tipo' | 'titulo' | 'mensaje' | 'ocurrido_en' | 'leido_en' | 'seguimiento_id' | 'evento_adopcion_id' | 'publicacion_afiche_id' | 'programado_para' | 'fecha_limite'> &
-  Partial<Pick<AvisoAdoptante, 'albergue_nombre' | 'solicitud_alta_id'>>;
+  Partial<Pick<AvisoAdoptante, 'albergue_nombre' | 'solicitud_alta_id' | 'codigo_firma' | 'codigo_firma_vence_en' | 'codigo_firma_version'>>;
 
 type Props = {
   role: 'ADOPTANTE' | 'ALBERGUE' | 'ADMIN';
@@ -184,6 +184,7 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                     const publicacion = role === 'ALBERGUE' && aviso.tipo === 'PUBLICACION_LISTA';
                     const alta = role === 'ADMIN' && aviso.tipo === 'ALTA_ALBERGUE_RECIBIDA' && aviso.solicitud_alta_id;
                     const habilitacion = aviso.tipo === 'ALTA_ALBERGUE_APROBADA';
+                    const codigoFirma = aviso.tipo === 'CODIGO_FIRMA' && aviso.codigo_firma;
                     const destino = habilitacion ? roleHome('ALBERGUE') : alta
                       ? `${rutaRevisionAlta}?solicitud=${alta}`
                       : publicacion && aviso.publicacion_afiche_id
@@ -204,6 +205,11 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                       {aviso.mascota_nombre && aviso.tipo !== 'COMPATIBILIDAD' && <span>Mascota: {aviso.mascota_nombre}</span>}
                       {(nuevaMascota || nuevoEvento) && aviso.albergue_nombre && <span>Albergue: {aviso.albergue_nombre}</span>}
                       {nuevoEvento && <span>Ver evento</span>}
+                      {codigoFirma && <><strong className="workspace-notifications__sign-code">{aviso.codigo_firma}</strong>
+                        {aviso.codigo_firma_version && <span>Versión: {aviso.codigo_firma_version.slice(0, 16)}</span>}
+                        {aviso.codigo_firma_vence_en && <span>Vence: {fecha(aviso.codigo_firma_vence_en)}</span>}
+                        <button type="button" className="secondary" onClick={event => { event.stopPropagation(); void navigator.clipboard?.writeText(aviso.codigo_firma!); }}>Copiar código</button>
+                      </>}
                       {publicacion && <span>Ver publicación</span>}
                       {!!alta && <span>Revisar solicitud de alta</span>}
                       {habilitacion && <span>{role === 'ADOPTANTE' ? 'Iniciar sesión' : 'Abrir panel del albergue'}</span>}
@@ -211,6 +217,9 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                         : aviso.fecha_limite && <span>Fecha límite: {fechaSeguimiento(aviso.fecha_limite)} (Lima)</span>}
                       <time dateTime={aviso.ocurrido_en}>{fecha(aviso.ocurrido_en)}</time>
                     </>;
+                    if (codigoFirma) return <article className={`${clase} workspace-notifications__item--action`} key={`${aviso.tipo}-${aviso.id}`}>
+                      {contenido}<Link to={role === 'ALBERGUE' ? `/albergue/solicitudes?solicitud=${aviso.solicitud_id}` : '/adoptante/solicitudes'}>Abrir contrato en Petly</Link>
+                    </article>;
                     return destino ? <button type="button" className={`${clase} workspace-notifications__item--action`}
                       key={`${aviso.tipo}-${aviso.id}`}
                       onClick={() => {

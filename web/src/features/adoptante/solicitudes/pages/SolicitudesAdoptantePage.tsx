@@ -7,6 +7,7 @@ import { formatAge } from '../../../../services/formatAge';
 import type { ContratoAdopcion, EstadoSolicitudAdopcion, Pet, SolicitudAdopcion } from '../../../../services/types';
 import AlertaClinicaAdoptante from './AlertaClinicaAdoptante';
 import OpinionesAlbergue from '../../../shared/OpinionesAlbergue';
+import FirmaContratoPanel from '../../../contratos/components/FirmaContratoPanel';
 import './solicitudes-adoptante.css';
 
 type Page<T> = T[] | { results: T[] };
@@ -182,6 +183,7 @@ export default function SolicitudesAdoptantePage() {
           <p>Contrato: {contract.estado_display}</p>
           {contract.url_firma && <a href={contract.url_firma} target="_blank" rel="noreferrer">Abrir firma electrónica</a>}
           {contract.documento_disponible && <button className="secondary" onClick={() => void downloadContract(contract)}>Descargar contrato firmado</button>}
+          {contract.modo_firma === 'CODIGO' && <FirmaContratoPanel contrato={contract} role="ADOPTANTE" onChange={actualizado => setContracts(current => current.map(item => item.public_id === actualizado.public_id ? actualizado : item))} />}
         </div>)}
         {item.estado === 'ENTREGADA' && <>
           {item.albergue && <OpinionesAlbergue key={item.albergue} albergueId={item.albergue} permitirPublicar={false} />}

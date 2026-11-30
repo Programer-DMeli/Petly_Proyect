@@ -8,7 +8,8 @@ import Feedback from '../../../../components/Feedback';
 import FotosHogar from '../../../../components/FotosHogar';
 import { django, errorMessage, json } from '../../../../services/http';
 import { seccionesFormularioAdopcion } from '../../../../services/formularioAdopcion';
-import type { EstadoSolicitudAdopcion, SolicitudAdopcion } from '../../../../services/types';
+import type { ContratoAdopcion, EstadoSolicitudAdopcion, Page, SolicitudAdopcion } from '../../../../services/types';
+import FirmaContratoPanel from '../../../contratos/components/FirmaContratoPanel';
 
 export type SolicitudAlbergue = SolicitudAdopcion & {
   mascota: number;
@@ -103,6 +104,9 @@ export default function RevisionSolicitudDialog({
   const operacion = useRef(false);
   const controlVeterinario = useRef<HTMLButtonElement>(null);
   const [solicitud, setSolicitud] = useState<DetalleSolicitud | null>(null);
+  const [contrato, setContrato] = useState<ContratoAdopcion | null>(null);
+  const [errorContrato, setErrorContrato] = useState('');
+  const [cargandoContrato, setCargandoContrato] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
@@ -119,6 +123,7 @@ export default function RevisionSolicitudDialog({
   const [satisfaccion, setSatisfaccion] = useState('5');
   const [notasEntrega, setNotasEntrega] = useState('');
   const [confirmada, setConfirmada] = useState(false);
+  const [refrescarContrato, setRefrescarContrato] = useState(0);
   const ruta = `/api/acceso/solicitudes/${id}/`;
 
   useEffect(() => {
@@ -138,6 +143,29 @@ export default function RevisionSolicitudDialog({
       });
     return () => controller.abort();
   }, [ruta, intento]);
+
+  const puedeGestionarContrato = solicitud?.estado === 'APROBADA'
+    && solicitud.estado_revision_veterinaria === 'APTA'
+    && Boolean(solicitud.fecha_recojo_programado);
+
+  useEffect(() => {
+    if (!puedeGestionarContrato) return;
+    const controller = new AbortController();
+    setCargandoContrato(true);
+    void django<Page<ContratoAdopcion> | ContratoAdopcion[]>('/api/contratos/?page_size=100', { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return;
+        const contratos = Array.isArray(result) ? result : result.results;
+        setContrato(contratos.find(item => item.solicitud_id === id) ?? null);
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) setErrorContrato(errorMessage(cause));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCargandoContrato(false);
+      });
+    return () => controller.abort();
+  }, [id, puedeGestionarContrato, refrescarContrato]);
 
   useEffect(() => {
     if (decisionVeterinaria) setFocus('nota');
@@ -179,11 +207,41 @@ export default function RevisionSolicitudDialog({
     setUltimoHito(accion);
     setGuardando(true); setError(''); setExito('');
     try {
-      const actualizada = await django<DetalleSolicitud>(ruta + accion + '/', { method: 'POST', body: json(body) });
+      const entrega = accion === 'confirmar-entrega';
+      const resultado = await django<DetalleSolicitud | { solicitudId: number }>(
+        entrega ? `/api/contratos/solicitudes/${id}/entrega/` : ruta + accion + '/',
+        { method: 'POST', body: json(body) },
+      );
+      const actualizada = entrega
+        ? await django<DetalleSolicitud>(ruta, { cache: 'no-store' })
+        : resultado as DetalleSolicitud;
       setSolicitud(actualizada); setExito(mensaje); onDecision(actualizada);
       return true;
     } catch (cause) { setError(errorMessage(cause)); return false; }
     finally { operacion.current = false; setGuardando(false); }
+  }
+
+  async function generarContrato() {
+    if (operacion.current) return;
+    operacion.current = true;
+    setGuardando(true);
+    setError(''); setExito(''); setErrorContrato(''); setUltimoHito(null);
+    try {
+      const generado = await django<ContratoAdopcion>(`/api/contratos/solicitudes/${id}/generar/`, {
+        method: 'POST',
+        body: json({ modo_firma: 'CODIGO' }),
+      });
+      setContrato(generado);
+      setErrorContrato('');
+      setExito('Contrato generado. Continúa con las firmas indicadas.');
+    } catch (cause) {
+      setErrorContrato(errorMessage(cause));
+      // El servidor puede guardar el borrador aunque falte configuración de firma.
+      setRefrescarContrato(value => value + 1);
+    } finally {
+      operacion.current = false;
+      setGuardando(false);
+    }
   }
 
   function cerrarObservaciones() {
@@ -334,12 +392,33 @@ export default function RevisionSolicitudDialog({
             {ultimoHito === 'confirmar-entrega' && <Feedback error={error} success={exito} />}
             {solicitud.estado === 'APROBADA' && solicitud.estado_revision_veterinaria === 'APTA' && solicitud.fecha_recojo_programado && <section className="adoption-section shelter-form-panel">
               <h3 className="shelter-inline-title"><PetlyIcon name="check" /> Confirmar entrega</h3>
+              <div className="shelter-contract-status" aria-live="polite">
+                <h4>Contrato de adopción</h4>
+                {errorContrato && <Feedback error={errorContrato} />}
+                {cargandoContrato ? <p role="status">Consultando el contrato…</p> : contrato
+                  ? <p>Estado: <strong>{contrato.estado_display}</strong></p>
+                  : <p>No hay un contrato generado para esta solicitud.</p>}
+                {contrato?.url_firma && <a href={contrato.url_firma} target="_blank" rel="noreferrer">Abrir firma electrónica</a>}
+                {contrato?.modo_firma === 'CODIGO' && <FirmaContratoPanel contrato={contrato} role="ALBERGUE" onChange={actualizado => {
+                  setContrato(actualizado);
+                  setRefrescarContrato(value => value + 1);
+                }} />}
+                {contrato && <button type="button" className="secondary" disabled={guardando || cargandoContrato}
+                  onClick={() => setRefrescarContrato(value => value + 1)}>Actualizar estado del contrato</button>}
+                {(!contrato || contrato.estado === 'BORRADOR' || contrato.estado === 'ERROR') && <button
+                  type="button" className="secondary" disabled={guardando || cargandoContrato}
+                  onClick={() => void generarContrato()}
+                >{cargandoContrato ? 'Consultando…' : guardando ? 'Procesando…' : contrato ? 'Reintentar envío de firma' : 'Generar contrato'}</button>}
+                {contrato?.estado === 'FIRMADO' && !contrato.documento_disponible && <p className="muted">El proveedor confirmó la firma, pero el documento final aún no está disponible.</p>}
+              </div>
               {solicitud.entrega_satisfaccion ? <p>Entrega registrada · satisfacción {solicitud.entrega_satisfaccion}/5</p> : <>
                 <label className="shelter-form-short">Satisfacción con la adopción<select value={satisfaccion} disabled={guardando} onChange={e => setSatisfaccion(e.target.value)}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n}/5</option>)}</select></label>
                 <label>Comentario breve (opcional)<textarea maxLength={1000} value={notasEntrega} disabled={guardando} onChange={e => setNotasEntrega(e.target.value)} /></label>
                 <label><input type="checkbox" checked={confirmada} disabled={guardando} onChange={e => setConfirmada(e.target.checked)} /> Confirmo que la entrega se realizó y la adopción fue exitosa.</label>
-                <p className="muted">Se requiere el contrato firmado con su documento final.</p>
-                <button type="button" disabled={guardando || !confirmada} onClick={() => void actualizarHito('confirmar-entrega', { confirma_entrega: true, satisfaccion_entrega: Number(satisfaccion), entrega_observaciones: notasEntrega }, 'Entrega confirmada. El expediente ya está disponible en Seguimiento.')}>Confirmar entrega y cerrar adopción</button>
+                {!contrato || contrato.estado !== 'FIRMADO' || !contrato.documento_disponible
+                  ? <p className="muted">Para confirmar la entrega se requiere que el contrato esté firmado y su documento final disponible.</p>
+                  : <p className="muted">Contrato firmado y documento final disponible.</p>}
+                <button type="button" disabled={guardando || !confirmada || contrato?.estado !== 'FIRMADO' || !contrato.documento_disponible} onClick={() => void actualizarHito('confirmar-entrega', { confirma_entrega: true, satisfaccion_entrega: Number(satisfaccion), entrega_observaciones: notasEntrega }, 'Entrega confirmada. El expediente ya está disponible en Seguimiento.')}>Confirmar entrega y cerrar adopción</button>
               </>}
             </section>}
             <div className="actions">

@@ -67,6 +67,11 @@ export interface ContratoAdopcion {
   generado_en: string;
   firmado_en: string | null;
   error_integracion: string;
+  modo_firma?: 'CODIGO' | 'PROVEEDOR';
+  version_hash?: string;
+  contenido_html?: string;
+  snapshot?: Record<string, string>;
+  firmas?: { rol: 'ADOPTANTE' | 'ALBERGUE'; parte: string; firmado: boolean; firmante: string; consentido_en: string | null }[];
 }
 
 /** Estados de una solicitud de adopción (US-06). */
@@ -216,6 +221,9 @@ export interface AvisoAdoptante {
   estado_actual: string;
   ocurrido_en: string;
   leido_en: string | null;
+  codigo_firma?: string | null;
+  codigo_firma_vence_en?: string | null;
+  codigo_firma_version?: string | null;
 }
 
 export interface BandejaAvisosAdoptante extends Page<AvisoAdoptante> {

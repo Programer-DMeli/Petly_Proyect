@@ -205,6 +205,12 @@
 .solicitud-tracking .tracking-timeline__date { display: block; line-height: 1.35; }
 .solicitud-tracking .tracking-timeline__event strong { display: block; color: var(--tracking-ink); overflow-wrap: anywhere; }
 .solicitud-tracking .tracking-timeline__reason { color: var(--petly-text-secondary); }
+.tracking-contract-action { display: grid; justify-items: start; gap: .45rem; margin-top: .65rem; }
+.tracking-contract-action > p,
+.tracking-contract-action__hint { color: var(--petly-text-secondary); font-size: .9rem; }
+.tracking-contract-action .contract-signature { width: min(100%, 34rem); margin: 0; }
+.tracking-contract-action [role="alert"] { display: grid; justify-items: start; gap: .5rem; color: #922f2b; }
+.tracking-contract-action .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .45rem 1rem; border-radius: 999px; }
 .solicitud-tracking .tracking-empty { padding: .8rem; border-radius: .75rem; }
 
 .solicitud-tracking__photos {
