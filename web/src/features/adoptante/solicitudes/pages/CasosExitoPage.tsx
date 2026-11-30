@@ -5,6 +5,7 @@ import PetlyIcon from '../../../../components/PetlyIcon';
 import { django, errorMessage } from '../../../../services/http';
 import { useMaxImagenMb } from '../../../../services/useMaxImagenMb';
 import FotoCasoExitoPrivada, { type FotoCasoExito } from '../../../shared/FotoCasoExitoPrivada';
+import AdopcionEncabezado from '../components/AdopcionEncabezado';
 import './casos-exito-adoptante.css';
 
 type AdopcionDisponible = {
@@ -145,25 +146,14 @@ export default function CasosExitoPage() {
 
   const canShare = loaded && adopciones.length > 0;
   return <section className="adopter-stories" aria-labelledby="adopter-stories-title">
-    <header className="adopter-stories__intro">
-      <div>
-        <div className="adopter-stories__heading">
-          <span className="adopter-stories__heading-icon"><PetlyIcon name="book" /></span>
-          <div>
-            <p className="adopter-stories__eyebrow">Comunidad Petly</p>
-            <h1 id="adopter-stories-title">Comparte tu historia de adopción</h1>
-            <p>Cuéntale a la comunidad cómo es tu vida con tu nuevo compañero.<br />Las historias se revisan antes de publicarse.</p>
-          </div>
-        </div>
-        <div className="adopter-stories__actions">
-          {canShare && <a href="#caso-exito-adopcion" className="button">Contar mi historia</a>}
-          <Link className={canShare ? 'button secondary' : 'button'} to="/historias-exito">Ver historias de la comunidad</Link>
-        </div>
+    <AdopcionEncabezado id="adopter-stories-title" titulo="Comparte tu historia de adopción" icono="book"
+      etiqueta="Comunidad Petly"
+      descripcion={<>Cuéntale a la comunidad cómo es tu vida con tu nuevo compañero.<br />Las historias se revisan antes de publicarse.</>}>
+      <div className="adopter-stories__actions">
+        {canShare && <a href="#caso-exito-adopcion" className="button">Contar mi historia</a>}
+        <Link className={canShare ? 'button secondary' : 'button'} to="/historias-exito">Ver historias de la comunidad</Link>
       </div>
-      <div className="adopter-stories__art" aria-hidden="true">
-        <img src="/images/historia-adopcion-mascotas.png" alt="" />
-      </div>
-    </header>
+    </AdopcionEncabezado>
 
     <Feedback error={error} success={success} />
     {loading ? <p role="status">Cargando tus adopciones…</p>

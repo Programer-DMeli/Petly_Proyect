@@ -30,6 +30,52 @@ async function entrar(page, role, path) {
   await expect(page).toHaveURL(path);
 }
 
+test('el formulario muestra los requisitos pendientes con el encabezado de adopción', async ({ page }) => {
+  const correo = 'adoptante@example.test';
+  const photo = '/images/mascotas-portada.webp';
+  let favoritos = [];
+  await page.route('**/api/**', route => {
+    const { pathname } = new URL(route.request().url());
+    const send = (json, status = 200) => route.fulfill({ json, status });
+    if (pathname === '/api/auth/refresh') return send({}, 401);
+    if (pathname === '/api/auth/login') return send({ token: 'prueba', expiresIn: 3600,
+      user: { id: '1', correo, rol: 'ADOPTANTE' } });
+    if (pathname === '/api/auth/me') return send({ id: '1', correo, rol: 'ADOPTANTE' });
+    if (pathname === '/api/catalogo/12') return send({ ...pet, fotografiaUrl: photo });
+    if (pathname === '/api/perfil') return send({ finalizado: false });
+    if (pathname === '/api/perfil/favoritos') return send(favoritos);
+    if (pathname === '/api/perfil/favoritos/12' && route.request().method() === 'PUT') {
+      favoritos = [pet];
+      return route.fulfill({ status: 204 });
+    }
+    return send([]);
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await entrar(page, 'ADOPTANTE', detalle + '/solicitud');
+  const formulario = page.getByRole('region', { name: 'Formulario de adopción' });
+  await expect(formulario.locator('header img')).toHaveAttribute('src', '/images/historia-adopcion-mascotas.png');
+  await expect(formulario.getByRole('link', { name: 'Volver al detalle' })).toHaveAttribute('href', detalle);
+  await expect(formulario.getByRole('img', { name: pet.nombre })).toBeVisible();
+  await expect(formulario.getByText('Pendiente de completar', { exact: true })).toBeVisible();
+  await expect(formulario.getByText(pet.descripcion, { exact: true })).toBeVisible();
+  await expect(formulario.getByRole('link', { name: 'Completar perfil' })).toHaveAttribute('href', '/adoptante/mi-perfil/cuestionario');
+  await expect(formulario.getByRole('link', { name: 'Gestionar autorización' })).toHaveAttribute('href', '/adoptante/mi-perfil/autorizaciones');
+  await expect(formulario.locator('form')).toHaveCount(0);
+
+  const favorito = formulario.getByRole('button', { name: 'Guardar Luna en favoritos' });
+  await expect(favorito).toBeEnabled();
+  await favorito.press('Enter');
+  await expect(formulario.getByRole('button', { name: 'Quitar Luna de favoritos' })).toHaveAttribute('aria-pressed', 'true');
+
+  const estado = formulario.locator('.adoption-application__status');
+  const foto = formulario.locator('.adoption-application__photo');
+  expect((await estado.boundingBox()).x).toBeGreaterThan((await foto.boundingBox()).x);
+  await page.setViewportSize({ width: 390, height: 850 });
+  expect((await estado.boundingBox()).y).toBeGreaterThan((await foto.boundingBox()).y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('envía las respuestas desde el detalle y refleja la decisión del albergue sin recargar', async ({
   browser,
   baseURL,

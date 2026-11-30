@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
+import { FavoriteHeart } from '../../../../components/FavoritesProvider';
 import { django, errorMessage, json, mediaUrl, spring } from '../../../../services/http';
 import type { RespuestasAdopcion } from '../../../../services/formularioAdopcion';
 import type {
@@ -10,6 +12,7 @@ import type {
   SolicitudAdopcion,
 } from '../../../../services/types';
 import FormularioAdopcion from '../components/FormularioAdopcion';
+import AdopcionEncabezado from '../components/AdopcionEncabezado';
 import './formulario-adopcion.css';
 
 type AccesoFormulario =
@@ -98,6 +101,7 @@ function SolicitudParaMascota({ id }: { id: number }) {
   }, [id, idValido, intento]);
 
   const puedeEnviar = acceso?.disponible && acceso.perfilFinalizado && acceso.autorizacionActiva;
+  const estadoSolicitud = !acceso?.disponible ? 'no-disponible' : puedeEnviar ? 'lista' : 'pendiente';
 
   async function enviar(respuestas: RespuestasAdopcion) {
     if (!puedeEnviar || envioActivo.current) return;
@@ -127,65 +131,82 @@ function SolicitudParaMascota({ id }: { id: number }) {
   }
 
   return (
-    <section className="card adoption-application">
-      <Link to={idValido ? detalle : '/adoptante/catalogo'}>
-        {idValido ? 'Volver al detalle' : 'Volver al catálogo'}
-      </Link>
-      <h1>Formulario de adopción</h1>
-      <p>Completa tus datos para solicitar la adopción de tu futuro compañero.</p>
-      {!idValido && <Feedback error="La mascota indicada no es válida." />}
-      {cargando && <p role="status">Cargando formulario…</p>}
-      {errorCarga && (
-        <>
+    <section className="adoption-application" aria-labelledby="adoption-application-title">
+      <AdopcionEncabezado id="adoption-application-title" titulo="Formulario de adopción" icono="clipboard"
+        descripcion="Completa tus datos para solicitar la adopción de tu futuro compañero."
+        enlace={<Link className="adoption-application__back" to={idValido ? detalle : '/adoptante/catalogo'}>
+          <PetlyIcon name="left" /> {idValido ? 'Volver al detalle' : 'Volver al catálogo'}
+        </Link>} />
+      <div className="adoption-application__content">
+        {!idValido && <Feedback error="La mascota indicada no es válida." />}
+        {cargando && <p role="status">Cargando formulario…</p>}
+        {errorCarga && <div className="adoption-application__retry">
           <Feedback error={errorCarga} />
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setIntento(actual => actual + 1)}
-          >
+          <button type="button" className="secondary" onClick={() => setIntento(actual => actual + 1)}>
             Reintentar
           </button>
-        </>
-      )}
-      {acceso && (
-        <>
-          {!puedeEnviar && <div className="adoption-pet">
-            {acceso.pet.fotografiaUrl && <img src={mediaUrl(acceso.pet.fotografiaUrl)} alt="" />}
-            <div>
-              <h2>{acceso.pet.nombre}</h2>
-              <p>{acceso.pet.albergue}</p>
-            </div>
-          </div>}
-          {!acceso.disponible && (
-            <p role="status">Esta mascota no está disponible para solicitudes.</p>
-          )}
-          {acceso.disponible && !acceso.perfilFinalizado && (
-            <p>
-              Finaliza tu cuestionario de perfil antes de enviar la solicitud.{' '}
-              <Link to="/adoptante/mi-perfil/cuestionario">Completar perfil</Link>
-            </p>
-          )}
-          {acceso.disponible && !acceso.autorizacionActiva && (
-            <p>
-              Para compartir tus respuestas, autoriza a este albergue.{' '}
-              <Link to="/adoptante/mi-perfil/autorizaciones">Gestionar autorización</Link>
-            </p>
-          )}
-          {puedeEnviar && (
-            <>
+        </div>}
+        {acceso && (
+          <>
+            <section className="adoption-application__summary" aria-labelledby="adoption-application-pet">
+              <div className="adoption-application__photo">
+                {acceso.pet.fotografiaUrl
+                  ? <img src={mediaUrl(acceso.pet.fotografiaUrl)} alt={acceso.pet.nombre} />
+                  : <span className="adoption-application__placeholder"><PetlyIcon name="paw" /></span>}
+                <FavoriteHeart pet={acceso.pet} />
+              </div>
+              <div className="adoption-application__pet">
+                {acceso.pet.albergue && <span className="adoption-application__shelter"><PetlyIcon name="home" /> Refugio</span>}
+                <h2 id="adoption-application-pet">{acceso.pet.nombre}</h2>
+                {acceso.pet.albergue && <p className="adoption-application__shelter-name">{acceso.pet.albergue}</p>}
+                {acceso.pet.descripcion && <p className="adoption-application__pet-description">
+                  <PetlyIcon name="paw" /> {acceso.pet.descripcion}
+                </p>}
+              </div>
+              <div className="adoption-application__status" data-status={estadoSolicitud}>
+                <PetlyIcon name="paw" />
+                <p>{acceso.disponible ? 'Tu solicitud de adopción' : 'Esta mascota no está disponible para solicitudes.'}</p>
+                <strong>
+                  <PetlyIcon name={estadoSolicitud === 'lista' ? 'file' : estadoSolicitud === 'pendiente' ? 'clock' : 'info'} />
+                  {estadoSolicitud === 'lista' ? 'Lista para completar' : estadoSolicitud === 'pendiente' ? 'Pendiente de completar' : 'No disponible'}
+                </strong>
+              </div>
+            </section>
+            {acceso.disponible && !acceso.perfilFinalizado && (
+              <aside className="adoption-application__next" aria-labelledby="adoption-application-next">
+                <span className="adoption-application__next-icon"><PetlyIcon name="info" /></span>
+                <div>
+                  <h2 id="adoption-application-next">¿Qué sigue ahora?</h2>
+                  <p>Finaliza tu cuestionario de perfil antes de enviar la solicitud.</p>
+                </div>
+                <Link className="button" to="/adoptante/mi-perfil/cuestionario">
+                  <PetlyIcon name="clipboard" /> Completar perfil <PetlyIcon name="right" />
+                </Link>
+              </aside>
+            )}
+            {acceso.disponible && !acceso.autorizacionActiva && (
+              <div className="adoption-application__authorization">
+                <PetlyIcon name="shield" />
+                <p>
+                  Para compartir tus respuestas, autoriza a este albergue.{' '}
+                  <Link to="/adoptante/mi-perfil/autorizaciones">Gestionar autorización</Link>
+                </p>
+              </div>
+            )}
+            {puedeEnviar && (
               <FormularioAdopcion
                 detalle={detalle}
-                mascota={acceso.pet}
+                albergue={acceso.pet.albergue}
                 iniciales={iniciales}
                 onDirty={() => { cambios.current = true; }}
                 enviando={enviando}
                 error={errorEnvio}
                 onEnviar={respuestas => void enviar(respuestas)}
               />
-            </>
-          )}
-        </>
-      )}
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }
