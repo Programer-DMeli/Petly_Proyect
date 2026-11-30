@@ -7,10 +7,11 @@ import secrets
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from time import sleep
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import OperationalError, connection, transaction
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import permissions, serializers, status
@@ -482,12 +483,29 @@ class ExportarDatosAdoptanteInternoView(APIView):
         serializer = serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         User = get_user_model()
-        usuario = User.objects.filter(
-            usuario_spring_id=serializer.validated_data["usuario_spring_id"], is_active=True,
-        ).first()
-        if not usuario or usuario.rol != User.Rol.ADOPTANTE:
-            return Response({"detail": "No se encontró una cuenta adoptante activa."}, status=status.HTTP_404_NOT_FOUND)
-        datos = _exportar_datos(usuario, incluir_archivos=not en_pdf)
+        for intento in range(2):
+            try:
+                usuario = User.objects.filter(
+                    usuario_spring_id=serializer.validated_data["usuario_spring_id"], is_active=True,
+                ).first()
+                if not usuario or usuario.rol != User.Rol.ADOPTANTE:
+                    return Response(
+                        {"detail": "No se encontró una cuenta adoptante activa."},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
+                datos = _exportar_datos(usuario, incluir_archivos=not en_pdf)
+                break
+            except OperationalError as error:
+                if not error.args or error.args[0] not in {2002, 2003, 2006, 2013}:
+                    raise
+                connection.close()
+                if intento == 1:
+                    return Response(
+                        {"detail": "No se pudo conectar a la base de datos para preparar la exportación."},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        headers={"Cache-Control": "no-store"},
+                    )
+                sleep(0.25)
         if en_pdf:
             archivo = generar_pdf_privacidad({
                 "operacion_id": serializer.validated_data["operacion_id"],

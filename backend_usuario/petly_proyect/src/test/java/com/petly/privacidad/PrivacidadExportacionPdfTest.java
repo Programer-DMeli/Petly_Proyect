@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.petly.auth.RecuperacionTokenRepository;
 import com.petly.auth.SesionRenovableService;
+import com.petly.common.exception.ApiException;
 import com.petly.usuarios.Usuario;
 import com.petly.usuarios.UsuarioRepository;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -24,6 +27,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServiceUnavailable;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class PrivacidadExportacionPdfTest {
@@ -54,6 +58,13 @@ class PrivacidadExportacionPdfTest {
                 .andRespond(withSuccess(pdf, MediaType.APPLICATION_PDF));
 
         assertArrayEquals(pdf, servicio.exportarPdf(41L, operacion));
+        servidor.verify();
+
+        servidor.reset();
+        servidor.expect(requestTo("http://django.test/api/acceso/interno/privacidad/exportacion/pdf/"))
+                .andRespond(withServiceUnavailable());
+        var error = assertThrows(ApiException.class, () -> servicio.exportarPdf(41L, UUID.randomUUID()));
+        assertEquals(503, error.status);
         servidor.verify();
     }
 }

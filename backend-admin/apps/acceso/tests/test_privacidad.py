@@ -1,8 +1,10 @@
 from io import BytesIO
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import OperationalError
 from django.test import TestCase
 from pypdf import PdfReader
 from rest_framework.test import APIClient
@@ -40,6 +42,31 @@ class PrivacidadInternaTest(TestCase):
         texto = " ".join(pagina.extract_text() for pagina in lector.pages)
         for valor in ("Mis datos en Petly", "García", "adoptante@example.test", "Disponible para coordinar.", "Conservación de datos"):
             self.assertIn(valor, texto)
+
+    def test_exportacion_reintenta_una_vez_ante_perdida_de_conexion(self):
+        ruta = "/api/acceso/interno/privacidad/exportacion/pdf/"
+        datos = {"usuario_spring_id": 821, "operacion_id": str(uuid4()), "spring_boot": {}}
+        timeout = OperationalError(2003, "Conexión temporalmente no disponible")
+        with (
+            patch("apps.acceso.privacidad.connection.close") as cerrar,
+            patch("apps.acceso.privacidad.sleep"),
+            patch("apps.acceso.privacidad._exportar_datos", side_effect=[timeout, {}]) as exportar,
+        ):
+            respuesta = self.client.post(ruta, datos, format="json", **self.credencial)
+            self.addCleanup(respuesta.close)
+            self.assertEqual(respuesta.status_code, 200)
+            self.assertEqual(respuesta["Content-Type"], "application/pdf")
+            self.assertEqual(exportar.call_count, 2)
+            cerrar.assert_called_once()
+
+        with (
+            patch("apps.acceso.privacidad.connection.close"),
+            patch("apps.acceso.privacidad.sleep"),
+            patch("apps.acceso.privacidad._exportar_datos", side_effect=timeout) as exportar,
+        ):
+            respuesta = self.client.post(ruta, datos, format="json", **self.credencial)
+            self.assertEqual(respuesta.status_code, 503)
+            self.assertEqual(exportar.call_count, 2)
 
     def test_portabilidad_y_baja_confirmada_del_adoptante(self):
         ruta_exportar = "/api/acceso/interno/privacidad/exportacion/"

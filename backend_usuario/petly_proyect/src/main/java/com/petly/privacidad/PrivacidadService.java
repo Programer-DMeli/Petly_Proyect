@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -104,6 +105,9 @@ public class PrivacidadService {
         } catch (HttpStatusCodeException ex) {
             operacion.marcarError("Django respondió HTTP " + ex.getStatusCode().value() + " al exportar.");
             operaciones.save(operacion);
+            if (ex.getStatusCode().value() == HttpStatus.SERVICE_UNAVAILABLE.value()) {
+                throw new ApiException(503, "El servicio de datos no está disponible. Intenta nuevamente.");
+            }
             throw new ApiException(502, "No se pudo preparar la exportación de datos.");
         } catch (ResourceAccessException ex) {
             operacion.marcarError("Django no está disponible para exportar.");
