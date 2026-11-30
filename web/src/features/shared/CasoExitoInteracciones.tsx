@@ -119,6 +119,7 @@ export default function CasoExitoInteracciones({ casoId }: { casoId: number }) {
       </div>
 
       {datos.comentarios.length > 0 && <div className="case-interactions__comments" aria-live="polite">
+        <h4 className="case-interactions__comments-title">Comentarios</h4>
         {datos.comentarios.map(item => <article className="case-interactions__comment" key={item.id}>
           <div className="case-interactions__comment-heading">
             <strong>{item.autor}</strong>

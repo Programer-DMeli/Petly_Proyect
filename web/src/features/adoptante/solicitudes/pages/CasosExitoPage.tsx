@@ -199,17 +199,26 @@ export default function CasosExitoPage() {
           <h3>Aún no has enviado una historia de adopción</h3>
           <p>Cuando compartas tu experiencia, aparecerá aquí.</p>
         </div> : <div className="list-stack">
-          {historias.map(caso => <article className="card" key={caso.id}>
-            <h3>{caso.mascota_nombre}</h3>
-            <p className="muted">Adopción con {caso.albergue_nombre} · enviada {new Date(caso.creado_en).toLocaleDateString('es-PE')}</p>
-            <p><strong>Estado:</strong> {caso.estado_display}</p>
-            <p>{caso.historia}</p>
-            <p>{caso.fotos.length} {caso.fotos.length === 1 ? 'foto adjunta' : 'fotos adjuntas'}</p>
-            {caso.estado === 'RECHAZADO' && caso.motivo_revision &&
-              <p className="feedback error"><strong>Motivo:</strong> {caso.motivo_revision}</p>}
-            <div className="case-story-photos">
-              {caso.fotos.map(foto => <FotoCasoExitoPrivada key={foto.id} foto={foto}
-                alt={`Foto privada de tu historia de ${caso.mascota_nombre}`} />)}
+          {historias.map(caso => <article className="card story-entry" key={caso.id}
+            aria-labelledby={`historia-enviada-${caso.id}`}>
+            <div className="story-entry__body">
+              <div className="story-entry__content">
+                <h3 id={`historia-enviada-${caso.id}`}>{caso.mascota_nombre}</h3>
+                <p className="muted">Adopción con {caso.albergue_nombre} · enviada <time dateTime={caso.creado_en}>
+                  {new Date(caso.creado_en).toLocaleDateString('es-PE')}
+                </time></p>
+                <p className="story-entry__status" data-state={caso.estado}>{caso.estado_display}</p>
+                <p className="case-story">{caso.historia}</p>
+                {caso.estado === 'RECHAZADO' && caso.motivo_revision &&
+                  <p className="feedback error"><strong>Motivo:</strong> {caso.motivo_revision}</p>}
+              </div>
+              {caso.fotos.length > 0 && <div className="story-entry__media">
+                <p>{caso.fotos.length} {caso.fotos.length === 1 ? 'foto adjunta' : 'fotos adjuntas'}</p>
+                <div className="case-story-photos">
+                  {caso.fotos.map((foto, index) => <FotoCasoExitoPrivada key={foto.id} foto={foto}
+                    alt={`Foto ${index + 1} de tu historia de ${caso.mascota_nombre}`} />)}
+                </div>
+              </div>}
             </div>
           </article>)}
         </div>}
