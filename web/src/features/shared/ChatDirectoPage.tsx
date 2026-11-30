@@ -521,7 +521,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                     <small>
                       {message.bienvenida_automatica ? 'Bienvenida automática · ' : ''}
                       {new Date(message.creado_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
-                      {shelter && message.propio && message.leido ? ' · Leído' : ''}
+                      {message.propio && message.leido ? ' · Leído' : ''}
                     </small>
                   </article>
                 ))}
