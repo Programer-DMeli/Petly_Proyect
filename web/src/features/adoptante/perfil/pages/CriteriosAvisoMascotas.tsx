@@ -7,6 +7,8 @@ import {
   type CriteriosAviso,
 } from '../../../../services/notificacionesApi';
 
+import { useGuideDirty } from '../guia/guiaAdopcion';
+
 const filtros = [
   { campo: 'especie', etiqueta: 'Especie', opciones: [
     ['PERRO', 'Perro'], ['GATO', 'Gato'], ['OTRO', 'Otro'],
@@ -30,6 +32,8 @@ export default function CriteriosAvisoMascotas() {
   const [criterios, setCriterios] = useState<CriteriosAviso | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [dirty, setDirty] = useState(false);
+  useGuideDirty(dirty);
   const [busy, setBusy] = useState(false);
   const [intento, setIntento] = useState(0);
 
@@ -44,6 +48,7 @@ export default function CriteriosAvisoMascotas() {
   }, [intento]);
 
   function editar(cambios: Partial<CriteriosAviso>) {
+    setDirty(true);
     setCriterios(actual => actual && { ...actual, ...cambios });
     setError('');
     setSuccess('');
@@ -63,6 +68,7 @@ export default function CriteriosAvisoMascotas() {
     try {
       const guardados = await guardarCriteriosAviso(criterios);
       setCriterios(guardados);
+      setDirty(false);
       setSuccess(guardados.activo ? 'Avisos activados en web y Android.' : 'Criterios guardados con los avisos desactivados.');
     } catch (causa) {
       setError(errorMessage(causa));

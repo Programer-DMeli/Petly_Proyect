@@ -58,17 +58,19 @@
 
 @media (min-width: 1180px) {
   .app--adoptante-sidebar .workspace-header {
-    margin: 0;
+    --adopter-panel-background: #0f5132;
+    --adopter-panel-label: #f4faf6;
+    --adopter-panel-green: #166653;
+    margin: 0.3rem 0.55rem 0 0.65rem;
     border: 0;
-    border-inline-end: 1px solid #cfe4db;
-    border-radius: 0;
-    background: #f7fbf9;
+    border-radius: 1.6rem 1.6rem 0 0;
+    background: var(--adopter-panel-background);
     box-shadow: none;
   }
 
   .app--adoptante-sidebar .workspace-header__inner {
     display: flex;
-    height: 100dvh;
+    height: calc(100dvh - 0.3rem);
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
@@ -80,44 +82,41 @@
     margin: 0 0 0.65rem;
     padding: 0.35rem 0.65rem 0.4rem;
     background: transparent;
-    color: #166653;
+    color: var(--adopter-panel-label);
   }
 
   .app--adoptante-sidebar .workspace-brand > span {
-    color: #183a30;
+    color: var(--adopter-panel-label);
   }
 
-
-  .app--adoptante-sidebar .shelter-sidebar {
-    --adopter-panel-green: #166653;
-    --adopter-panel-ink: #183a30;
-    gap: 0.6rem;
+  .app--adoptante-sidebar .workspace-brand:focus-visible {
+    outline-color: #c9eedf;
   }
 
   .app--adoptante-sidebar .shelter-sidebar__group {
     padding-block-start: 0.45rem;
-    border-top: 1px solid #cfe4db;
+    border-top: 1px solid rgb(244 250 246 / 20%);
   }
 
   .app--adoptante-sidebar .shelter-sidebar__group p {
-    color: #4b6258;
+    color: var(--adopter-panel-label);
   }
 
   .app--adoptante-sidebar .shelter-sidebar a {
     padding-inline: 0.7rem;
     border-radius: 0.75rem;
-    color: var(--adopter-panel-ink);
+    color: var(--adopter-panel-label);
     font-weight: 700;
   }
 
   .app--adoptante-sidebar .shelter-sidebar a svg {
     width: 1.2rem;
     height: 1.2rem;
-    color: var(--adopter-panel-green);
+    color: inherit;
   }
 
   .app--adoptante-sidebar .shelter-sidebar a:not([aria-current='page']):hover {
-    background: #e3faf1;
+    background: rgb(244 250 246 / 13%);
   }
 
   .app--adoptante-sidebar .shelter-sidebar a[aria-current='page'] {
@@ -137,7 +136,7 @@
   }
 
   .app--adoptante-sidebar .shelter-sidebar a:focus-visible {
-    outline-color: var(--adopter-panel-green);
+    outline-color: #c9eedf;
     box-shadow: none;
   }
 
@@ -148,6 +147,7 @@
 
   .app--adoptante-sidebar .shelter-sidebar {
     position: static;
+    gap: 0.6rem;
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
@@ -155,6 +155,10 @@
     padding: 0.2rem 0.25rem 0.5rem;
   }
 
+  .app--adoptante-sidebar .shelter-sidebar__count {
+    background: #c9eedf;
+    color: var(--adopter-panel-background);
+  }
 
   .app--adoptante-sidebar .workspace-account__trigger {
     padding-inline: 0.35rem 0.7rem;

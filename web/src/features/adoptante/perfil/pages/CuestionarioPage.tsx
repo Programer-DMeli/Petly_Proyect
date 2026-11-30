@@ -5,7 +5,7 @@ import PetlyIcon from '../../../../components/PetlyIcon';
 import { spring, json, errorMessage } from '../../../../services/http';
 import { invalidateCatalogResults } from '../../catalogo/catalogCache';
 import type { Profile } from '../../../../services/types';
-import { useGuide } from '../guia/guiaAdopcion';
+import { useGuide, useGuideDirty } from '../guia/guiaAdopcion';
 import './cuestionario.css';
 
 type QuestionnaireGuide = { campo: string; pregunta: string; orientacion: string; orden: number };
@@ -69,6 +69,7 @@ export default function CuestionarioPage() {
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  useGuideDirty(dirty);
   const [stepErrors, setStepErrors] = useState<Partial<Record<GuideField, string>>>({});
   const [reviewFields, setReviewFields] = useState<GuideField[]>([]);
   const [guides, setGuides] = useState<QuestionnaireGuide[]>([]);

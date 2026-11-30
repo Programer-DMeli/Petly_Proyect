@@ -124,7 +124,7 @@ export default function PrivacidadPage() {
     <section className="privacy-page" aria-labelledby="privacy-title">
       <header className="privacy-page__header">
         <p className="eyebrow">Tu cuenta</p>
-        <h1 id="privacy-title">Privacidad y datos personales</h1>
+        <h1 id="privacy-title" className="adoption-guide__form-title"><PetlyIcon name="lock" />Privacidad y datos personales</h1>
         <p>Descarga una copia de tu información o solicita la baja de tu cuenta.</p>
       </header>
 

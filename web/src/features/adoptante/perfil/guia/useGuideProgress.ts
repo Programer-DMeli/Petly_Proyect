@@ -16,9 +16,9 @@ export function useGuideProgress() {
   const sequence = useRef(0);
   const request = useRef<AbortController | null>(null);
 
-  const updateStep = useCallback<GuideContext['updateStep']>((step, status, options) => {
+  const updateStep = useCallback<GuideContext['updateStep']>((step, status) => {
     revisions.current[step] = (revisions.current[step] ?? 0) + 1;
-    if (isStepComplete(status) && (!isStepComplete(current.current[step]) || (status === 'saved' && options?.celebrateSaved))) {
+    if (isStepComplete(status) && !isStepComplete(current.current[step])) {
       setCelebration({ step, id: ++sequence.current });
     }
     current.current = { ...current.current, [step]: status };

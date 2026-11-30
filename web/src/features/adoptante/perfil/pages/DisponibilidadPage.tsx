@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { spring, json, errorMessage } from '../../../../services/http';
 import Feedback from '../../../../components/Feedback';
-import { useGuide } from '../guia/guiaAdopcion';
+import { useGuide, useGuideDirty } from '../guia/guiaAdopcion';
 import PetlyIcon from '../../../../components/PetlyIcon';
 import './disponibilidad.css';
 type Franja = {
@@ -27,6 +27,14 @@ export default function DisponibilidadPage() {
     horaFin: '10:00',
     descripcion: '',
   });
+  const original = editing === null ? undefined : rows[editing];
+  useGuideDirty(formOpen && (
+    draft.diaSemana !== (original?.diaSemana ?? 'Lunes')
+    || draft.horaInicio !== (original?.horaInicio ?? '09:00')
+    || draft.horaFin !== (original?.horaFin ?? '10:00')
+    || draft.descripcion !== (original?.descripcion ?? '')
+  ));
+
   async function load() {
     setBusy(true);
     try {
@@ -72,7 +80,11 @@ export default function DisponibilidadPage() {
     setEditing(index);
     setFormOpen(true);
     window.requestAnimationFrame(() => {
-      document.getElementById('availability-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById('availability-form')?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
       document.querySelector<HTMLInputElement>('#availability-days input:checked')?.focus();
     });
   }

@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent } from 'react';
+import { Link, Outlet, useBlocker, useLocation, useNavigate } from 'react-router-dom';
 import PetlyIcon from '../../../../components/PetlyIcon';
 import { guidePath, isStepComplete, steps, type Step, type StepStatus } from './guiaAdopcion';
 import { useGuideProgress } from './useGuideProgress';
@@ -23,214 +23,216 @@ export default function GuiaAdopcionPage() {
   const { statuses, updateStep, celebration, dismissCelebration, loading, loadError, load } = useGuideProgress();
   const location = useLocation();
   const navigate = useNavigate();
-  const path = location.pathname.replace(/\/$/, '');
-  const active = steps.find(step => path === `${guidePath}/${step.id}`);
-  const activeId = active?.id;
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const celebrationTitle = useRef<HTMLHeadingElement>(null);
-  const restoreFormFocus = useRef(false);
-  const stations = useRef<Partial<Record<Step, HTMLAnchorElement | null>>>({});
-  const previousPanel = useRef<Step | undefined>(undefined);
-  const entry = location.state as { fromGuide?: boolean } | null;
-  const enteredFromGuide = entry?.fromGuide === true;
+  const active = steps.find(step => location.pathname.replace(/\/$/, '') === `${guidePath}/${step.id}`);
+  const heading = useRef<HTMLDivElement>(null);
+  const map = useRef<HTMLDivElement>(null);
+  const motion = useRef<Animation | null>(null);
+  const returnFocus = useRef<Step | null>(null);
+  const drafts = useRef(new Set<string>());
+  const markDirty = useCallback((id: string, dirty: boolean) => {
+    if (dirty) drafts.current.add(id);
+    else drafts.current.delete(id);
+  }, []);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    drafts.current.size > 0 && currentLocation.pathname !== nextLocation.pathname);
   const openedCount = steps.filter(step => isStepComplete(statuses[step.id])).length;
-  const next = steps.find(step => statuses[step.id] === 'pending')
-    ?? steps.find(step => statuses[step.id] === 'attention');
-  const completed = steps.find(step => step.id === celebration?.step && (!activeId || step.id === activeId));
-  const followup = completed && steps[steps.indexOf(completed) + 1];
-  const activeFollowup = active && isStepComplete(statuses[active.id]) && steps[steps.indexOf(active) + 1];
-  const recommended = completed ? followup : next;
-  const allComplete = openedCount === steps.length;
-  const panelKey = activeId ?? completed?.id;
-  const mascotStep = (completed && (followup?.id ?? completed.id)) ?? activeId ?? next?.id
+  const next = steps.find(step => {
+    const status = statuses[step.id];
+    return status === 'pending' || status === 'attention' || status === 'saved';
+  });
+  const completed = steps.find(step => step.id === celebration?.step);
+  const mascotStep = completed?.id ?? next?.id
     ?? steps.find(step => statuses[step.id] === 'review')?.id ?? steps[0].id;
 
-  function close() {
-    dismissCelebration();
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (window.confirm('Tienes cambios sin guardar. ¿Quieres salir de esta estación?')) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+
+  useEffect(() => {
     if (!active) return;
-    if (enteredFromGuide) void navigate(-1);
-    else void navigate(guidePath, { replace: true });
-  }
-
-  function dismissPanel() {
-    if (!completed) return close();
-    restoreFormFocus.current = !!active;
-    dismissCelebration();
-  }
-
-  useLayoutEffect(dismissCelebration, [location.key, dismissCelebration]);
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (!drafts.current.size) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, [active]);
 
   useLayoutEffect(() => {
-    if (!panelKey) {
-      if (previousPanel.current) stations.current[previousPanel.current]?.focus();
-      previousPanel.current = undefined;
+    return () => {
+      motion.current?.cancel();
+      motion.current = null;
+    };
+  }, [location.key]);
+
+  useLayoutEffect(() => {
+    if (active) {
+      returnFocus.current = active.id;
+      heading.current?.scrollIntoView({ block: 'start' });
+      heading.current?.querySelector('button')?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      map.current?.closest('.adoption-guide')?.scrollIntoView({ block: 'start' });
+      const target = map.current?.querySelector<HTMLAnchorElement>(`[data-step="${returnFocus.current}"]`);
+      target?.focus({ preventScroll: true });
+      returnFocus.current = null;
+    }
+  }, [active]);
+
+  useEffect(() => {
+    if (!celebration) return;
+    if (active?.id === celebration.step && !drafts.current.size) {
+      if ((location.state as { fromGuide?: boolean } | null)?.fromGuide) void navigate(-1);
+      else void navigate(guidePath, { replace: true });
       return;
     }
-    previousPanel.current = panelKey;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const compact = window.matchMedia('(max-width: 760px)');
-    const syncDialog = () => {
-      if (dialog.open) dialog.close();
-      if (compact.matches) dialog.showModal();
-      else dialog.show();
-      (celebrationTitle.current ?? closeRef.current)?.focus({ preventScroll: true });
-    };
-    syncDialog();
-    compact.addEventListener('change', syncDialog);
-    return () => {
-      compact.removeEventListener('change', syncDialog);
-      if (dialog.open) dialog.close();
-    };
-  }, [panelKey]);
+    const timeout = window.setTimeout(dismissCelebration, active ? 800 : 4000);
+    return () => window.clearTimeout(timeout);
+  }, [active, celebration, dismissCelebration, location.state, navigate]);
 
-  useLayoutEffect(() => {
-    if (completed) celebrationTitle.current?.focus();
-    else if (restoreFormFocus.current) {
-      restoreFormFocus.current = false;
-      closeRef.current?.focus();
+  function enter(event: MouseEvent<HTMLAnchorElement>, step: Step) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    motion.current?.cancel();
+    const dog = map.current?.querySelector('.adoption-guide__mascot');
+    const source = dog?.closest('.adoption-guide__stone');
+    const target = map.current?.querySelector(`[data-step="${step}"] .adoption-guide__stone`);
+    if (!dog || !source || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      dismissCelebration();
+      return;
     }
-  }, [completed]);
+    event.preventDefault();
+    const from = source.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const x = to.left + to.width / 2 - (from.left + from.width / 2);
+    const y = to.top + to.height / 2 - (from.top + from.height / 2);
+    const animation = dog.animate([
+      { transform: 'translate(0, 0)' },
+      { transform: `translate(${x / 2}px, ${y / 2 - 14}px)` },
+      { transform: `translate(${x}px, ${y}px)` },
+    ], { duration: 240, easing: 'ease-in-out', fill: 'forwards' });
+    motion.current = animation;
+    animation.onfinish = () => {
+      dismissCelebration();
+      void navigate(`${guidePath}/${step}`, { state: { fromGuide: true } });
+    };
+  }
 
-  return <section className="adoption-guide" aria-labelledby="adoption-guide-title">
-    {active || completed ? (
-      <dialog
-        ref={dialogRef}
-        className={`adoption-guide__panel adoption-guide__panel--${panelKey}`}
-        aria-label={completed ? undefined : active?.label}
-        aria-labelledby={completed ? 'guide-celebration-title' : undefined}
-        onCancel={event => {
-          event.preventDefault();
-          if (!dialogRef.current?.querySelector('[role="dialog"][aria-modal="true"]')) dismissPanel();
-        }}
-        onKeyDown={event => {
-          // Non-modal panels have no native Escape action. A nested confirmation handles its own dismissal.
-          if (event.key === 'Escape' && !event.currentTarget.matches(':modal')
-            && !event.currentTarget.querySelector('[role="dialog"][aria-modal="true"]')) {
-            event.preventDefault();
-            dismissPanel();
-          }
-        }}
-      >
-        {active && <>
-          <div className="adoption-guide__panel-bar" hidden={!!completed}>
-            <button ref={closeRef} type="button" className="adoption-guide__back secondary" onClick={close}>
-              <PetlyIcon name="left" /> Volver a la guía
-            </button>
-            <span className="adoption-guide__panel-badge" data-status={statuses[active.id]} aria-live="polite">
-              {statusLabels[statuses[active.id] ?? 'pending']}
-            </span>
-          </div>
-          <div className="adoption-guide__panel-content" key={active.id} hidden={!!completed}>
-            <span className="adoption-guide__panel-companion"><Mascot /></span>
-            <span className="adoption-guide__panel-icon" aria-hidden="true"><PetlyIcon name={active.icon} /></span>
-            <Outlet context={{ statuses, updateStep }} />
-            {activeFollowup && <div className="adoption-guide__step-actions">
-              <Link className="button" to={`${guidePath}/${activeFollowup.id}`}
-                replace state={{ fromGuide: enteredFromGuide }}>
-                Continuar a {activeFollowup.label} <PetlyIcon name="forward" />
-              </Link>
-            </div>}
-          </div>
+  if (active) {
+    const status = statuses[active.id];
+    const position = steps.indexOf(active) + 1;
+    return <div className="adoption-guide adoption-guide--task">
+      <div className="adoption-guide__toolbar" ref={heading} role="group"
+        aria-label={`Estación ${position} de ${steps.length}: ${active.label}`}>
+        <button type="button" className="secondary adoption-guide__back" onClick={() => {
+          if ((location.state as { fromGuide?: boolean } | null)?.fromGuide) void navigate(-1);
+          else void navigate(guidePath, { replace: true });
+        }}><PetlyIcon name="left" /> Volver a la guía</button>
+        <span className="adoption-guide__panel-badge" data-status={status} aria-live="polite">
+          {status === 'review' && <PetlyIcon name="clock" />}
+          {status ? statusLabels[status] : 'Por consultar'}{('optional' in active) && ' · Opcional'}
+        </span>
+        <span className="adoption-guide__count">
+          {openedCount} de {steps.length}<span className="adoption-guide__sr-only"> pasos completados</span>
+        </span>
+      </div>
+      <div className="adoption-guide__compact-progress">
+        <div className="adoption-guide__segments" role="group" aria-label="Progreso por estación">
+          {steps.map(step => <span key={step.id} data-status={statuses[step.id]}
+            aria-current={step.id === active.id ? 'step' : undefined}>
+            {isStepComplete(statuses[step.id]) && <PetlyIcon name="check" />}
+            <span className="adoption-guide__sr-only">{step.label}, {statuses[step.id] ? statusLabels[statuses[step.id]!] : 'Por consultar'}</span>
+          </span>)}
+        </div>
+      </div>
+      {!loading && loadError && <button type="button" className="secondary adoption-guide__retry" onClick={() => void load()}>
+        Reintentar cargar el progreso
+      </button>}
+      <div className="adoption-guide__task-content" key={active.id}>
+        <Outlet context={{ statuses, updateStep, markDirty }} />
+      </div>
+    </div>;
+  }
+
+  return <>
+    <section className="adoption-guide adoption-guide--overview" aria-labelledby="adoption-guide-title">
+      <header className="adoption-guide__profile-header">
+        <span className="adoption-guide__profile-icon"><PetlyIcon name="user" /></span>
+        <div>
+          <h1 id="adoption-guide-title">Mi perfil</h1>
+          <p>Completa tu perfil y prepárate para adoptar.</p>
+        </div>
+      </header>
+      <div className="adoption-guide__feedback" role="status">
+        {completed && <>
+          <span className="adoption-guide__feedback-icon"><PetlyIcon name="check" /></span>
+          <strong>Guardado exitoso</strong>
+          <p>{openedCount === steps.length
+          ? '¡Completaste la guía!' : `Completaste «${completed.label}».`}</p>
+          <button type="button" className="adoption-guide__dismiss secondary" aria-label="Cerrar confirmación"
+            onClick={dismissCelebration}>×</button>
         </>}
-        {completed && <div className="adoption-guide__panel-content adoption-guide__celebration-scroll">
-          <section className="adoption-guide__celebration" key={celebration?.id}>
-            <div className="adoption-guide__celebration-art" aria-hidden="true">
-              <PetlyIcon name="sparkle" /><Mascot jumping /><PetlyIcon name="heart" />
+      </div>
+      <div className="adoption-guide__map-frame">
+        <div className="adoption-guide__map" ref={map}>
+          <div className="adoption-guide__summary">
+            <h2>Guía de adopción</h2>
+            <div className="adoption-guide__progress" role="progressbar" aria-label="Progreso de la guía"
+              aria-valuenow={openedCount} aria-valuemin={0} aria-valuemax={steps.length}>
+              <span key={celebration?.id} data-celebrating={!!celebration}
+                style={{
+                  width: `${openedCount / steps.length * 100}%`,
+                  '--guide-previous-fill': openedCount ? (openedCount - 1) / openedCount : 0,
+                } as CSSProperties} />
             </div>
-            <div className="adoption-guide__celebration-copy">
-              <span className="adoption-guide__celebration-stamp"><PetlyIcon name="check" /> {openedCount} de {steps.length} pasos</span>
-              <h2 id="guide-celebration-title" ref={celebrationTitle} tabIndex={-1}>
-                {allComplete ? '¡Completaste la guía!' : '¡Felicidades, completaste este paso!'}
-              </h2>
-              {statuses[completed.id] === 'saved'
-                ? <p>Guardaste tus datos del DNI. Puedes continuar y volver a esta estación para comprobarlos.</p>
-                : <p>Terminaste el paso <strong>«{completed.label}»</strong>.</p>}
-              {followup && <div className="adoption-guide__celebration-next">
-                <span className="adoption-guide__celebration-icon"><PetlyIcon name={followup.icon} /></span>
-                <div>
-                  <span>Siguiente estación</span>
-                  <strong>{followup.label}</strong>
-                </div>
-              </div>}
-              <div className="adoption-guide__celebration-actions">
-                {followup && <Link className="button" to={`${guidePath}/${followup.id}`}
-                  replace={!!active} state={{ fromGuide: !active || enteredFromGuide }}
-                  onClick={dismissCelebration}>
-                  Ir al siguiente paso <PetlyIcon name="forward" />
-                </Link>}
-                {allComplete && !followup && <Link className="button" to="/adoptante/catalogo">
-                  Explorar mascotas <PetlyIcon name="forward" />
-                </Link>}
-                <button type="button" className="secondary" onClick={close}>Volver al mapa</button>
-              </div>
-            </div>
-          </section>
-        </div>}
-      </dialog>
-    ) : (
-      <div className="adoption-guide__welcome">
-        <div className="adoption-guide__welcome-copy">
-          <p>Mi perfil</p>
-          <h2>Un hogar empieza<br />con un primer paso.</h2>
-          <p>Prepara tu perfil para darle la bienvenida a tu próximo compañero.</p>
-          {next && <Link className="button" to={`${guidePath}/${next.id}`} state={{ fromGuide: true }}>
-            Continuar con {next.label.toLocaleLowerCase('es-PE')} <PetlyIcon name="forward" />
-          </Link>}
+            <p role="status">{loading ? 'Cargando tu progreso…' : `${openedCount} de ${steps.length} pasos completados`}</p>
+            {!loading && (loadError || statuses['verificacion-identidad'] === 'review') && (
+              <button type="button" className="secondary" onClick={() => void load()}>
+                {loadError ? 'Reintentar cargar el progreso' : 'Actualizar progreso'}
+              </button>
+            )}
+          </div>
+          <div className="adoption-guide__preview" aria-hidden="true">
+            {steps.map(step => <span className="adoption-guide__marker" key={step.id}
+              data-status={statuses[step.id]} data-highlighted={next?.id === step.id} />)}
+          </div>
+          <ol className="adoption-guide__stations" aria-label="Pasos de la guía">
+            {steps.map((step, index) => {
+              const status = statuses[step.id];
+              const highlighted = next?.id === step.id;
+              return <li key={step.id} className="adoption-guide__station" data-status={status} data-highlighted={highlighted} data-celebrating={completed?.id === step.id}>
+                <Link
+                  data-step={step.id} to={`${guidePath}/${step.id}`}
+                  state={{ fromGuide: true }}
+                  onClick={event => enter(event, step.id)}
+                >
+                  <span className="adoption-guide__stone">
+                    <PetlyIcon name={isStepComplete(status) ? 'check' : status === 'review' ? 'clock' : step.icon} />
+                    {mascotStep === step.id && <Mascot key={celebration?.id} jumping={!!celebration} />}
+                  </span>
+                  <span className="adoption-guide__step-copy">
+                    <strong>{index + 1}. {step.label}</strong>
+                    <small>{status ? statusLabels[status] : 'Por consultar'}{('optional' in step) && ' · Opcional'}</small>
+                  </span>
+                </Link>
+              </li>;
+            })}
+          </ol>
+        </div>
+        <div className="adoption-guide__map-actions">
+          {next && <Link className="button" to={`${guidePath}/${next.id}`} state={{ fromGuide: true }}
+            onClick={event => enter(event, next.id)}>Continuar mi perfil <PetlyIcon name="forward" /></Link>}
           {openedCount === steps.length && <Link className="button" to="/adoptante/catalogo">
             Explorar mascotas <PetlyIcon name="forward" />
           </Link>}
-          <Link className="button secondary" to="/adoptante/registro-albergue">
-            <PetlyIcon name="home" /> Registrar un albergue
-          </Link>
         </div>
-        <span className="adoption-guide__welcome-art" aria-hidden="true">
-          <PetlyIcon name="heart" /><Mascot /><PetlyIcon name="paw" />
-        </span>
       </div>
-    )}
-
-    <div className="adoption-guide__map">
-      <div className="adoption-guide__summary">
-        <h1 id="adoption-guide-title">Guía de adopción</h1>
-        <progress value={openedCount} max={steps.length} aria-label="Progreso de la guía" />
-        <p role="status">{loading ? 'Cargando tu progreso…' : `${openedCount} de ${steps.length} pasos completados`}</p>
-        {!loading && (loadError || statuses['verificacion-identidad'] === 'review') && (
-          <button type="button" className="secondary" onClick={() => void load()}>
-            {loadError ? 'Reintentar cargar el progreso' : 'Actualizar progreso'}
-          </button>
-        )}
-      </div>
-      <div className="adoption-guide__preview" aria-hidden="true">
-        {steps.map(step => <span className="adoption-guide__marker" key={step.id}
-          data-status={statuses[step.id]} data-highlighted={recommended?.id === step.id} />)}
-      </div>
-      <ol className="adoption-guide__stations" aria-label="Pasos de la guía">
-        {steps.map((step, index) => {
-          const status = statuses[step.id];
-          const highlighted = (!completed && activeId === step.id) || recommended?.id === step.id;
-          return <li key={step.id} className="adoption-guide__station" data-status={status} data-highlighted={highlighted}>
-            <Link
-              ref={node => { stations.current[step.id] = node; }}
-              to={`${guidePath}/${step.id}`}
-              state={{ fromGuide: !activeId || enteredFromGuide }}
-              replace={!!activeId}
-              onClick={dismissCelebration}
-              aria-current={activeId === step.id ? 'step' : undefined}
-            >
-              <span className="adoption-guide__stone">
-                <PetlyIcon name={isStepComplete(status) ? 'check' : step.icon} />
-                {mascotStep === step.id && <Mascot />}
-              </span>
-              <span className="adoption-guide__step-copy">
-                <strong>{index + 1}. {step.label}</strong>
-                <small>{status ? statusLabels[status] : 'Por consultar'}</small>
-              </span>
-            </Link>
-          </li>;
-        })}
-      </ol>
+    </section>
+    <div className="adoption-guide__secondary-action">
+      <Link className="button secondary" to="/adoptante/registro-albergue">
+        <PetlyIcon name="home" /> Registrar un albergue
+      </Link>
     </div>
-  </section>;
+  </>;
 }

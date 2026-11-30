@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
 import { errorMessage } from '../../../../services/http';
 import {
@@ -7,7 +8,7 @@ import {
 } from '../../../../services/notificacionesApi';
 import type { PreferenciasNotificacion } from '../../../../services/types';
 import CriteriosAvisoMascotas from './CriteriosAvisoMascotas';
-import { useGuide } from '../guia/guiaAdopcion';
+import { useGuide, useGuideDirty } from '../guia/guiaAdopcion';
 import './preferencias-notificacion.css';
 
 const canales = [
@@ -21,6 +22,8 @@ export default function PreferenciasNotificacionPage() {
   const [preferencias, setPreferencias] = useState<PreferenciasNotificacion | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [dirty, setDirty] = useState(false);
+  useGuideDirty(dirty);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -45,6 +48,7 @@ export default function PreferenciasNotificacionPage() {
     setSuccess('');
     try {
       setPreferencias(await guardarPreferenciasNotificacion(preferencias));
+      setDirty(false);
       updateStep('preferencias-notificacion', 'complete');
       setSuccess('Preferencias guardadas.');
     } catch (e) {
@@ -57,7 +61,7 @@ export default function PreferenciasNotificacionPage() {
   return (
     <section className="notification-settings" aria-labelledby="notification-settings-title">
       <header className="notification-settings__intro">
-        <h1 id="notification-settings-title">Preferencias de notificación</h1>
+        <h1 id="notification-settings-title" className="adoption-guide__form-title"><PetlyIcon name="bell" />Preferencias de notificación</h1>
         <p>Elige qué avisos quieres recibir y por dónde.</p>
       </header>
       <CriteriosAvisoMascotas />
@@ -77,7 +81,10 @@ export default function PreferenciasNotificacionPage() {
                     <input
                       type="checkbox"
                       checked={preferencias[clave]}
-                      onChange={e => setPreferencias({ ...preferencias, [clave]: e.target.checked })}
+                      onChange={e => {
+                        setDirty(true);
+                        setPreferencias({ ...preferencias, [clave]: e.target.checked });
+                      }}
                     />
                   </label>
                 ))}

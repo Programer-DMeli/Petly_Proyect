@@ -2,10 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
 import { django, errorMessage, spring } from '../../../../services/http';
 import './verificacion-kyc.css';
-import { identityStatus, useGuide, type GuideIdentity } from '../guia/guiaAdopcion';
+import { identityStatus, useGuide, useGuideDirty, type GuideIdentity } from '../guia/guiaAdopcion';
 
 interface VerificacionKyc extends GuideIdentity {
   id: number;
@@ -60,6 +61,7 @@ export default function VerificacionKycPage() {
   const [record, setRecord] = useState<VerificacionKyc | null>(null);
   const { control, register, reset, setValue, handleSubmit, formState: { errors, isDirty } } =
     useForm<IdentityFields>({ resolver: zodResolver(identitySchema), defaultValues: emptyIdentity });
+  useGuideDirty(isDirty);
   const dni = useWatch({ control, name: 'dni' });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -134,7 +136,7 @@ export default function VerificacionKycPage() {
       });
       lastLookupDni.current = saved.dni;
       setRecord(saved);
-      updateStep('verificacion-identidad', identityStatus(saved), { celebrateSaved: true });
+      updateStep('verificacion-identidad', identityStatus(saved));
       reset(savedIdentity(saved));
       setSuccess('Datos guardados. Ya puedes comprobar tus nombres y DNI.');
     } catch (e) { setError(errorMessage(e)); }
@@ -164,15 +166,18 @@ export default function VerificacionKycPage() {
 
   return <section className="identity-verification" aria-labelledby="identity-heading">
     <header className="identity-verification__intro">
-      <h1 id="identity-heading">Verificación de identidad</h1>
-      <p>Ingresa los datos tal como aparecen en tu DNI.</p>
-      <p className="identity-verification__privacy">
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <rect x="5" y="10" width="14" height="11" rx="2" />
-          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
-        </svg>
-        Tus datos de verificación se mantienen privados.
-      </p>
+      <span><PetlyIcon name="identity" /></span>
+      <div>
+        <h1 id="identity-heading">Verificación de identidad</h1>
+        <p>Ingresa los datos tal como aparecen en tu DNI.</p>
+        <p className="identity-verification__privacy">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <rect x="5" y="10" width="14" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+          </svg>
+          Tus datos de verificación se mantienen privados.
+        </p>
+      </div>
     </header>
     <Feedback error={error} success={success} />
     {record && <section className="identity-verification__panel" aria-labelledby="identity-status">
@@ -193,19 +198,11 @@ export default function VerificacionKycPage() {
     </section>}
     {!final && !pendingReview && <form className="identity-verification__panel" noValidate onSubmit={event => { void handleSubmit(save)(event); }}>
       <fieldset disabled={disabled}>
-        <section className="identity-verification__group" aria-labelledby="identity-data">
-          <h2 id="identity-data" className="identity-verification__group-heading">
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <circle cx="8.5" cy="10" r="1.5" />
-              <path d="M6 15a2.5 2.5 0 0 1 5 0m3-5h4m-4 4h4" />
-            </svg>
-            Datos del DNI
-          </h2>
-          <div className="identity-verification__grid">
+        <section className="identity-verification__group" aria-label="Datos del DNI">
+          <div className="identity-verification__grid identity-verification__grid--dni">
             <div>
               <label htmlFor="identity-dni">Número de DNI</label>
-              <input id="identity-dni" required inputMode="numeric" maxLength={8}
+              <input id="identity-dni" placeholder="Ingresa los 8 dígitos" required inputMode="numeric" maxLength={8}
                 aria-describedby={errors.dni ? 'identity-dni-help identity-dni-error' : 'identity-dni-help'}
                 aria-invalid={!!errors.dni}
                 {...register('dni', { onChange: (event: { target: HTMLInputElement }) => {
@@ -234,13 +231,13 @@ export default function VerificacionKycPage() {
           <div className="identity-verification__grid">
             <div>
               <label htmlFor="identity-names">Nombres como aparecen en el DNI</label>
-              <input id="identity-names" required maxLength={100} aria-invalid={!!errors.nombres}
+              <input id="identity-names" placeholder="Ingresa tus nombres" required maxLength={100} aria-invalid={!!errors.nombres}
                 aria-describedby={errors.nombres ? 'identity-names-error' : undefined} {...register('nombres')} />
               {errors.nombres && <p id="identity-names-error" role="alert">{errors.nombres.message}</p>}
             </div>
             <div>
               <label htmlFor="identity-surnames">Apellidos como aparecen en el DNI</label>
-              <input id="identity-surnames" required maxLength={100} aria-invalid={!!errors.apellidos}
+              <input id="identity-surnames" placeholder="Ingresa tus apellidos" required maxLength={100} aria-invalid={!!errors.apellidos}
                 aria-describedby={errors.apellidos ? 'identity-surnames-error' : undefined} {...register('apellidos')} />
               {errors.apellidos && <p id="identity-surnames-error" role="alert">{errors.apellidos.message}</p>}
             </div>
