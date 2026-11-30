@@ -243,6 +243,42 @@ class SesionRenovableTest {
     }
 
     @Test
+    void listadoYResumenDeUsuariosExcluyenLasBajas() throws Exception {
+        String alias = UUID.randomUUID().toString();
+        Usuario admin = usuarios.saveAndFlush(
+                new Usuario(alias, alias + "@petly.test", passwords.encode(PASSWORD), Usuario.Rol.ADMIN));
+        String autorizacion = "Bearer " + sesiones.iniciar(admin).acceso().getToken();
+        String ruta = "/api/admin/usuarios/resumen";
+        var inicial = mvc.perform(get(ruta).header("Authorization", autorizacion))
+                .andExpect(status().isOk()).andReturn();
+        long totalInicial = json.readTree(inicial.getResponse().getContentAsByteArray()).get("total").asLong();
+
+        Usuario activa = usuario();
+        Usuario suspendida = usuario();
+        suspendida.setCuentaSuspendida(true);
+        usuarios.saveAndFlush(suspendida);
+        Usuario baja = usuario();
+        baja.setCuentaEliminada(true);
+        usuarios.saveAndFlush(baja);
+
+        mvc.perform(get(ruta).header("Authorization", autorizacion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(totalInicial + 2))
+                .andExpect(jsonPath("$.recientes[0].id").value(suspendida.getId()))
+                .andExpect(jsonPath("$.recientes[1].id").value(activa.getId()));
+        mvc.perform(get("/api/admin/usuarios").header("Authorization", autorizacion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(totalInicial + 2))
+                .andExpect(jsonPath("$[?(@.id == " + activa.getId() + " && @.cuentaSuspendida == false)]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == " + suspendida.getId() + " && @.cuentaSuspendida == true)]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == " + baja.getId() + ")]").isEmpty());
+        mvc.perform(get(ruta).param("pagina", "1000000").header("Authorization", autorizacion))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(totalInicial + 2))
+                .andExpect(jsonPath("$.recientes").isEmpty());
+    }
+
+    @Test
     void configuracionAdminSeReflejaEnLaConsultaDeImagenYEnSesionesNuevas() throws Exception {
         String alias = UUID.randomUUID().toString();
         Usuario admin = usuarios.saveAndFlush(

@@ -1,12 +1,7 @@
 package com.petly.usuarios;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,30 +21,21 @@ public class AdministracionUsuariosService {
     private final SincronizarRolDjango sincronizadorDjango;
     private final AuditoriaService auditoria;
     private final SesionRenovableService sesiones;
-    private final Set<String> correosVisibles;
 
     public AdministracionUsuariosService(
             UsuarioRepository usuarios,
             SincronizarRolDjango sincronizadorDjango,
             AuditoriaService auditoria,
-            SesionRenovableService sesiones,
-            @Value("${PETLY_ADMIN_CORREOS_VISIBLES:}") String correosVisibles) {
+            SesionRenovableService sesiones) {
         this.usuarios = usuarios;
         this.sincronizadorDjango = sincronizadorDjango;
         this.auditoria = auditoria;
         this.sesiones = sesiones;
-        this.correosVisibles = Arrays.stream(correosVisibles.split(","))
-                .map(String::strip)
-                .filter(correo -> !correo.isEmpty())
-                .map(correo -> correo.toLowerCase(Locale.ROOT))
-                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Transactional(readOnly = true)
     public List<UsuarioAdministracionResponse> listar() {
-        return usuarios.findAllByOrderByIdAsc().stream()
-                .filter(usuario -> correosVisibles.isEmpty()
-                        || correosVisibles.contains(usuario.getCorreo().toLowerCase(Locale.ROOT)))
+        return usuarios.findByCuentaEliminadaFalseOrderByIdAsc().stream()
                 .map(UsuarioAdministracionResponse::desde)
                 .toList();
     }
@@ -60,7 +46,8 @@ public class AdministracionUsuariosService {
             throw new ApiException(400, "El número de página no es válido.");
         }
         int tamano = 3;
-        var recientes = usuarios.findByOrderByCreatedAtDescIdDesc(PageRequest.of(pagina - 1, tamano)).stream()
+        var cuentas = usuarios.findByCuentaEliminadaFalseOrderByCreatedAtDescIdDesc(PageRequest.of(pagina - 1, tamano));
+        var recientes = cuentas.stream()
                 .map(usuario -> {
                     String nombres = usuario.getFirstName() == null ? "" : usuario.getFirstName();
                     String apellidos = usuario.getLastName() == null ? "" : usuario.getLastName();
@@ -68,7 +55,7 @@ public class AdministracionUsuariosService {
                     return new ResumenUsuariosResponse.UsuarioReciente(usuario.getId(), nombre, usuario.getCreatedAt());
                 })
                 .toList();
-        return new ResumenUsuariosResponse(usuarios.count(), recientes);
+        return new ResumenUsuariosResponse(cuentas.getTotalElements(), recientes);
     }
 
     @Transactional
