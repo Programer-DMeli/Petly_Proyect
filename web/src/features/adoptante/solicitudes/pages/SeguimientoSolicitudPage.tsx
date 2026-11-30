@@ -2,6 +2,7 @@ import FotosHogar from '../../../../components/FotosHogar';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import { errorMessage, spring } from '../../../../services/http';
 import { avisosConectados, observarAvisos } from '../../../../services/avisosEnVivo';
 import { INTERVALO_AVISOS_MS } from '../../../../services/notificacionesApi';
@@ -18,12 +19,22 @@ const estadoLabel: Record<string, string> = {
   ENTREGADA: 'Entregada',
 };
 
+const estadoDescripcion: Record<string, string> = {
+  PENDIENTE: 'En espera de que el albergue revise tu solicitud.',
+  OBSERVADA: 'El albergue dejó observaciones. Puedes consultarlas en el historial.',
+  APROBADA: 'El albergue aprobó tu solicitud.',
+  RECHAZADA: 'El albergue rechazó tu solicitud. Consulta el motivo en el historial.',
+  CANCELADA: 'Esta solicitud quedó cancelada.',
+  ENTREGADA: 'La entrega de la mascota quedó registrada.',
+};
+
 function formatDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat('es-PE', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'America/Lima',
   }).format(date);
 }
 
@@ -97,36 +108,105 @@ export default function SeguimientoSolicitudPage() {
     };
   }, [solicitudId, refresh]);
 
+  const eventos = [...(seguimiento?.eventos ?? [])]
+    .sort((first, second) => Date.parse(first.ocurrido_en) - Date.parse(second.ocurrido_en));
+  const fechaSolicitud = seguimiento?.fechasClave?.solicitudCreada
+    ?? eventos.find(evento => evento.tipo === 'SOLICITUD_CREADA')?.ocurrido_en;
+  const actualizarHistorial = () => setRefresh(value => value + 1);
+
   return (
-    <section className="card">
-      <header className="request-tracking__header">
-        <Link className="request-tracking__back" to="/adoptante/solicitudes" aria-label="Volver a Mis solicitudes">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 12H4m7-7-7 7 7 7" />
-          </svg>
-          Mis solicitudes
-        </Link>
-        <h1>Seguimiento de solicitud</h1>
+    <section className="solicitud-tracking" aria-labelledby="solicitud-tracking-title">
+      <header className="solicitud-tracking__hero">
+        <img src="/images/admin-inicio-adopciones.png" width="2172" height="724" alt="" />
+        <div className="solicitud-tracking__hero-copy">
+          <nav aria-label="Ubicación de la solicitud" className="solicitud-tracking__breadcrumb">
+            <Link to="/adoptante/solicitudes"><PetlyIcon name="home" /> Mis solicitudes</Link>
+            <PetlyIcon name="right" />
+            <span aria-current="page">Seguimiento de solicitud</span>
+          </nav>
+          <h1 id="solicitud-tracking-title">Seguimiento de solicitud</h1>
+          <p>Consulta el estado y el historial de cambios de tu solicitud.</p>
+        </div>
       </header>
+
       {state?.recienEnviada === true && <Feedback success="Solicitud enviada al albergue." />}
-      {loading && <p role="status">Cargando el historial de tu solicitud…</p>}
+      {loading && <p className="solicitud-tracking__feedback" role="status">Cargando el historial de tu solicitud…</p>}
       {error && (
-        <>
+        <div className="solicitud-tracking__feedback">
           <p className="feedback error" role="alert">{error}</p>
-          <button type="button" onClick={() => setRefresh(value => value + 1)}>
-            Reintentar
-          </button>
-        </>
+          <button type="button" className="secondary" onClick={actualizarHistorial}>Reintentar</button>
+        </div>
       )}
+
       {seguimiento && (
         <>
-          <p className="muted">Solicitud #{seguimiento.solicitudId}</p>
-          <p className="tracking-current">
-            Estado actual{' '}
-            <span className="tracking-badge" aria-live="polite">
-              {estadoLabel[seguimiento.estadoActual] ?? seguimiento.estadoActual}
-            </span>
-          </p>
+          <section className="solicitud-tracking__summary" aria-labelledby="solicitud-tracking-summary">
+            <div className="solicitud-tracking__identity">
+              <span className="solicitud-tracking__request-icon" aria-hidden="true">
+                <PetlyIcon name="file" />
+                <PetlyIcon name="paw" />
+              </span>
+              <div>
+                <h2 id="solicitud-tracking-summary">Solicitud #{seguimiento.solicitudId}</h2>
+                <div className="solicitud-tracking__status" aria-live="polite">
+                  <span className="visually-hidden">Estado actual</span>
+                  <span className="tracking-badge" data-status={seguimiento.estadoActual}>
+                    <PetlyIcon name={seguimiento.estadoActual === 'PENDIENTE' ? 'clock' : 'info'} />
+                    {estadoLabel[seguimiento.estadoActual] ?? seguimiento.estadoActual}
+                  </span>
+                  {estadoDescripcion[seguimiento.estadoActual] && <p>{estadoDescripcion[seguimiento.estadoActual]}</p>}
+                </div>
+              </div>
+            </div>
+            <div className="solicitud-tracking__date">
+              <PetlyIcon name="calendar" />
+              <div>
+                <span>Fecha de solicitud</span>
+                {fechaSolicitud ? <time dateTime={fechaSolicitud}>{formatDate(fechaSolicitud)}</time>
+                  : <span>Sin fecha registrada</span>}
+              </div>
+            </div>
+          </section>
+
+          <section className="solicitud-tracking__history" aria-labelledby="solicitud-tracking-history">
+            <h2 id="solicitud-tracking-history"><PetlyIcon name="clock" /> Historial de cambios</h2>
+            <div className="solicitud-tracking__history-body">
+              {eventos.length === 0 ? (
+                <p className="tracking-empty">
+                  Aún no hay eventos registrados para esta solicitud. Vuelve a consultar más tarde para ver si el albergue actualizó su estado.
+                </p>
+              ) : (
+                <ol className="tracking-timeline">
+                  {eventos.map((evento, index) => (
+                    <li
+                      className={`tracking-timeline__event${index === eventos.length - 1 ? ' tracking-timeline__event--latest' : ''}`}
+                      key={evento.id}
+                    >
+                      <span className="tracking-timeline__marker" aria-hidden="true" />
+                      <span className="solicitud-tracking__event-icon">
+                        <PetlyIcon name={evento.tipo === 'SOLICITUD_CREADA' ? 'user' : 'settings'} />
+                      </span>
+                      <div>
+                        <time className="tracking-timeline__date" dateTime={evento.ocurrido_en}>{formatDate(evento.ocurrido_en)}</time>
+                        <strong>{evento.tipo_display || estadoLabel[evento.estado_nuevo ?? ''] || evento.tipo}</strong>
+                        {evento.descripcion && <p className="tracking-timeline__reason">{evento.descripcion}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+
+              <section className="solicitud-tracking__photos" aria-labelledby="solicitud-tracking-photos">
+                <h3 id="solicitud-tracking-photos"><PetlyIcon name="lock" /> Fotos privadas del hogar</h3>
+                <p>Consulta las fotos que adjuntaste a esta solicitud.</p>
+                <span className="solicitud-tracking__photos-decoration" aria-hidden="true"><PetlyIcon name="home" /></span>
+                <FotosHogar key={seguimiento.solicitudId} solicitudId={seguimiento.solicitudId}>
+                  <PetlyIcon name="image" /> Consultar fotos
+                </FotosHogar>
+              </section>
+            </div>
+          </section>
+
           {seguimiento.estadoActual === 'ENTREGADA' && (
             <div className="feedback success">
               <strong>{seguimiento.cerradoEn ? 'Cierre de adopción validado' : 'Expediente de adopción abierto'}</strong>
@@ -136,43 +216,19 @@ export default function SeguimientoSolicitudPage() {
           )}
           {seguimiento.estadoActual === 'ENTREGADA' && seguimiento.cerradoEn && seguimiento.albergueId > 0 &&
             <OpinionesAlbergue key={seguimiento.albergueId} albergueId={seguimiento.albergueId} />}
-          <FotosHogar solicitudId={seguimiento.solicitudId}/>
-          <h2>Historial de cambios</h2>
-          {seguimiento.eventos.length === 0 ? (
-            <p className="feedback tracking-empty">
-              Aún no hay eventos registrados para esta solicitud. Vuelve a consultar más tarde para ver si el albergue actualizó su estado.
-            </p>
-          ) : (
-            <ol className="tracking-timeline">
-              {[...seguimiento.eventos]
-                .sort((first, second) => Date.parse(first.ocurrido_en) - Date.parse(second.ocurrido_en))
-                .map((evento, index, eventos) => (
-                  <li
-                    className={`tracking-timeline__event${index === eventos.length - 1 ? ' tracking-timeline__event--latest' : ''}`}
-                    key={`${evento.id}-${index}`}
-                  >
-                    <span className="tracking-timeline__marker" aria-hidden="true" />
-                    <div>
-                      <p className="tracking-timeline__date">{formatDate(evento.ocurrido_en)}</p>
-                      <strong>{evento.tipo_display || estadoLabel[evento.estado_nuevo ?? ''] || evento.tipo}</strong>
-                      {evento.descripcion && <p className="tracking-timeline__reason">{evento.descripcion}</p>}
-                    </div>
-                  </li>
-                ))}
-            </ol>
-          )}
-          <div className="actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={loading}
-              onClick={() => setRefresh(value => value + 1)}
-            >
-              Actualizar historial
-            </button>
-          </div>
         </>
       )}
+
+      <footer className="solicitud-tracking__footer">
+        <Link className="button secondary" to="/adoptante/solicitudes">
+          <PetlyIcon name="left" /> Volver a Mis solicitudes
+        </Link>
+        {seguimiento && (
+          <button type="button" disabled={loading} onClick={actualizarHistorial}>
+            <PetlyIcon name="refresh" /> Actualizar historial
+          </button>
+        )}
+      </footer>
     </section>
   );
 }

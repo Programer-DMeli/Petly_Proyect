@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { django, downloadDjango, errorMessage } from '../services/http';
-export default function FotosHogar({ solicitudId }: { solicitudId: number }) {
+export default function FotosHogar({ solicitudId, children }: { solicitudId: number; children?: ReactNode }) {
   const [rows, setRows] = useState<Array<{ id: number; url: string; tipo: string }> | null>(null),
     [error, setError] = useState('');
   return (
     <section>
       <button
+        type="button"
+        aria-label="Consultar fotos privadas del hogar"
         onClick={() => {
           setError('');
           void django<Array<{ id: number; url: string; tipo: string }>>(
@@ -18,12 +20,13 @@ export default function FotosHogar({ solicitudId }: { solicitudId: number }) {
             });
         }}
       >
-        Consultar fotos privadas del hogar
+        {children ?? 'Consultar fotos privadas del hogar'}
       </button>
       {error && <p role="alert">{error}</p>}
       {rows?.length === 0 && <p>Sin fotos del hogar.</p>}
       {rows?.map((f, i) => (
         <button
+          type="button"
           key={f.id}
           onClick={() =>
             void downloadDjango(f.url, `hogar-${i + 1}.${f.tipo === 'PNG' ? 'png' : 'jpg'}`).catch(

@@ -166,6 +166,12 @@ test('el seguimiento ordena los eventos y actualiza el estado y el evento más r
     return route.fulfill({ json: payload });
   });
 
+  let consultasFotos = 0;
+  await page.route('**/api/acceso/solicitudes/42/fotos-hogar/', route => {
+    consultasFotos++;
+    return route.fulfill({ json: [] });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await loginAsAdopter(page);
 
   const timeline = page.locator('ol.tracking-timeline');
@@ -173,6 +179,23 @@ test('el seguimiento ordena los eventos y actualiza el estado y el evento más r
     'Solicitud creada',
     'Solicitud observada',
   ]);
+  const pagina = page.getByRole('region', { name: 'Seguimiento de solicitud' });
+  const hero = pagina.locator('header img');
+  await expect(hero).toBeVisible();
+  await expect.poll(() => hero.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const resumen = pagina.getByRole('region', { name: 'Solicitud #42' });
+  await expect(resumen.locator('time')).toHaveAttribute('datetime', '2026-10-24T09:00:00Z');
+  const fotos = pagina.getByRole('region', { name: 'Fotos privadas del hogar' });
+  expect((await fotos.boundingBox()).x).toBeGreaterThan((await timeline.boundingBox()).x);
+  expect(consultasFotos).toBe(0);
+  await fotos.getByRole('button', { name: 'Consultar fotos privadas del hogar' }).press('Enter');
+  await expect(fotos.getByText('Sin fotos del hogar.')).toBeVisible();
+  expect(consultasFotos).toBe(1);
+
+  await page.setViewportSize({ width: 390, height: 850 });
+  expect((await fotos.boundingBox()).y).toBeGreaterThan((await timeline.boundingBox()).y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
   const initialRequests = requests;
   updated = true;
   await page.getByRole('button', { name: 'Actualizar historial', exact: true }).click();

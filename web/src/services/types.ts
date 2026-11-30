@@ -115,6 +115,7 @@ export interface SeguimientoSolicitud {
   estadoActual: EstadoSolicitudAdopcion;
   albergueId: number;
   cerradoEn: string | null;
+  fechasClave?: { solicitudCreada?: string | null };
   eventos: EventoSeguimientoSolicitud[];
 }
 
