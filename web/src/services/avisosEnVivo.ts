@@ -1,6 +1,7 @@
 import { fetchDjangoFile } from './http';
+import { avisarHabilitacionAlbergue } from './session';
 
-type EventoAvisos = { tipo: 'sincronizar' } | { tipo: 'avisos'; solicitudes: number[] };
+type EventoAvisos = { tipo: 'sincronizar' } | { tipo: 'avisos'; solicitudes: number[] } | { tipo: 'albergue-habilitado' };
 const suscriptores = new Set<(evento: EventoAvisos) => void>();
 let conectado = false;
 
@@ -16,6 +17,11 @@ export function observarAvisos(fn: (evento: EventoAvisos) => void) {
 function publicar(trama: string) {
   const lineas = trama.split('\n');
   const evento = lineas.find(linea => linea.startsWith('event: '))?.slice(7);
+  if (evento === 'albergue-habilitado' && conectado) {
+    avisarHabilitacionAlbergue();
+    suscriptores.forEach(fn => fn({ tipo: 'albergue-habilitado' }));
+    return true;
+  }
   if (evento === 'sincronizar') {
     conectado = true;
     suscriptores.forEach(fn => fn({ tipo: 'sincronizar' }));
@@ -39,7 +45,7 @@ async function recibir(signal: AbortSignal, alRecibir: () => void) {
   if (!respuesta.ok || !respuesta.body ||
       !respuesta.headers.get('Content-Type')?.startsWith('text/event-stream')) {
     await respuesta.body?.cancel();
-    return;
+    return false;
   }
 
   const lector = respuesta.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -52,7 +58,7 @@ async function recibir(signal: AbortSignal, alRecibir: () => void) {
       pendiente += value;
       let fin = pendiente.indexOf('\n\n');
       while (fin >= 0) {
-        publicar(pendiente.slice(0, fin));
+        if (publicar(pendiente.slice(0, fin))) return true;
         pendiente = pendiente.slice(fin + 2);
         fin = pendiente.indexOf('\n\n');
       }
@@ -62,6 +68,7 @@ async function recibir(signal: AbortSignal, alRecibir: () => void) {
     try { await lector.cancel(); } catch { /* El transporte ya puede estar cerrado. */ }
     lector.releaseLock();
   }
+  return false;
 }
 
 export function conectarAvisos() {
@@ -78,16 +85,19 @@ export function conectarAvisos() {
     const vigilar = window.setInterval(() => {
       if (Date.now() - ultimoDato > 25_000) conexion.abort();
     }, 1000);
+    let finalizada = false;
     try {
-      await recibir(conexion.signal, () => { ultimoDato = Date.now(); });
+      finalizada = await recibir(conexion.signal, () => { ultimoDato = Date.now(); });
     } catch {
       // Las consultas REST siguen actualizando las pantallas hasta reconectar.
     } finally {
       window.clearInterval(vigilar);
-      if (!cerrado) {
+      if (!cerrado && !finalizada) {
         demora = conectado ? 1000 : Math.min(demora * 2, 5000);
         conectado = false;
         reintento = window.setTimeout(() => void conectar(), demora);
+      } else if (finalizada) {
+        conectado = false;
       }
     }
   }

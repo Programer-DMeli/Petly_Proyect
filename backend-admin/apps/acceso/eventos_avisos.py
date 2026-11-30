@@ -5,7 +5,7 @@ import time
 
 from asgiref.sync import sync_to_async
 from django.core.handlers.asgi import ASGIRequest
-from django.db import transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.http import StreamingHttpResponse
@@ -24,26 +24,35 @@ MAX_CAMBIOS = 64
 INTERVALO = 0.25
 LATIDO = 15
 DURACION_MAXIMA = 600
+HABILITACION_ALBERGUE = "albergue-habilitado"
 
 
 @receiver(post_save, sender=SolicitudEvento, dispatch_uid="registrar_cambio_avisos")
 def registrar_cambio_avisos(sender, instance, created, raw=False, using=None, **kwargs):
-    if not created or raw or not instance.visible_adoptante or instance.tipo not in MENSAJES:
+    if not created or raw:
         return
-    if instance.tipo in TIPOS_AVISO_DIRECTO:
-        adoptante_id = instance.destinatario_id
+    marca = instance.solicitud_id
+    if instance.tipo == SolicitudEvento.Tipo.ALTA_ALBERGUE_APROBADA:
+        destinatario_id = instance.destinatario_id
+        marca = HABILITACION_ALBERGUE
+    elif instance.tipo == SolicitudEvento.Tipo.ALTA_ALBERGUE_RECIBIDA:
+        destinatario_id = instance.destinatario_id
+    elif not instance.visible_adoptante or instance.tipo not in MENSAJES:
+        return
+    elif instance.tipo in TIPOS_AVISO_DIRECTO:
+        destinatario_id = instance.destinatario_id
     elif instance.solicitud_id:
-        adoptante_id = instance.solicitud.adoptante_id
+        destinatario_id = instance.solicitud.adoptante_id
     else:
         return
-    if not adoptante_id:
+    if not destinatario_id:
         return
 
     # La fila del canal serializa cambios concurrentes del mismo destinatario.
     # El lector solo ve revisiones confirmadas por la transacción.
     with transaction.atomic(using=using):
-        canal, _ = CanalAvisos.objects.using(using).select_for_update().get_or_create(adoptante_id=adoptante_id)
-        canal.solicitudes = [*canal.solicitudes, instance.solicitud_id][-MAX_CAMBIOS:]
+        canal, _ = CanalAvisos.objects.using(using).select_for_update().get_or_create(adoptante_id=destinatario_id)
+        canal.solicitudes = [*canal.solicitudes, marca][-MAX_CAMBIOS:]
         canal.revision += 1
         canal.save(using=using, update_fields=["solicitudes", "revision"])
 
@@ -53,8 +62,8 @@ def mensaje(tipo, datos=None):
 
 
 class FlujoAvisos:
-    def __init__(self, adoptante_id, exp, auth=None):
-        self.canal = CanalAvisos.objects.filter(pk=adoptante_id).values_list("revision", "solicitudes")
+    def __init__(self, destinatario_id, exp, auth=None):
+        self.canal = CanalAvisos.objects.filter(pk=destinatario_id).values_list("revision", "solicitudes")
         self.revision = None
         self.vencimiento = min(exp, time.time() + DURACION_MAXIMA)
         self.ultimo_envio = time.monotonic()
@@ -70,9 +79,12 @@ class FlujoAvisos:
         if diferencia:
             self.revision = revision
             self.ultimo_envio = time.monotonic()
+            cambios = solicitudes[-diferencia:] if diferencia > 0 else []
+            if HABILITACION_ALBERGUE in cambios and self.auth and self.auth.get("rol") == User.Rol.ADOPTANTE:
+                return mensaje(HABILITACION_ALBERGUE)
             if diferencia < 0 or diferencia > len(solicitudes):
                 return mensaje("sincronizar")
-            afectadas = sorted({pk for pk in solicitudes[-diferencia:] if pk is not None})
+            afectadas = sorted({pk for pk in cambios if type(pk) is int})
             return mensaje("avisos", {"solicitudes": afectadas})
         if time.monotonic() - self.ultimo_envio >= LATIDO:
             self.ultimo_envio = time.monotonic()
@@ -89,10 +101,33 @@ class FlujoAvisos:
             return False
         return True
 
+    def puede_avisar_habilitacion(self):
+        # Solo la conexión abierta antes del cambio recibe esta señal sin datos privados.
+        # La promoción invalida el JWT para todas las operaciones, incluido el inicio de un flujo nuevo.
+        auth = self.auth
+        if not auth or not auth.get("sid") or type(auth.get("version")) is not int:
+            return False
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT 1 FROM sesiones_renovables s JOIN usuarios u ON u.id = s.usuario_id
+                       WHERE s.id = %s AND u.id = %s AND s.token_version = %s
+                         AND s.revocada_en IS NULL AND u.token_version = s.token_version + 1
+                         AND u.rol = %s AND u.cuenta_eliminada = FALSE AND u.cuenta_suspendida = FALSE""",
+                    [auth["sid"], auth["sub"], auth["version"], User.Rol.ALBERGUE],
+                )
+                return cursor.fetchone() is not None
+        except DatabaseError:
+            return False
+
     def iterar(self):
         while time.time() < self.vencimiento:
             trama = self.trama(self.canal.first())
             if trama:
+                if trama == mensaje(HABILITACION_ALBERGUE):
+                    if self.puede_avisar_habilitacion():
+                        yield trama
+                    return
                 if not self.sesion_vigente():
                     return
                 yield trama
@@ -100,9 +135,14 @@ class FlujoAvisos:
 
     async def iterar_async(self):
         sesion_vigente = sync_to_async(self.sesion_vigente)
+        puede_avisar_habilitacion = sync_to_async(self.puede_avisar_habilitacion)
         while time.time() < self.vencimiento:
             trama = self.trama(await self.canal.afirst())
             if trama:
+                if trama == mensaje(HABILITACION_ALBERGUE):
+                    if await puede_avisar_habilitacion():
+                        yield trama
+                    return
                 if not await sesion_vigente():
                     return
                 yield trama
@@ -119,7 +159,7 @@ class EventStreamRenderer(JSONRenderer):
 @permission_classes([IsAuthenticated])
 @renderer_classes([JSONRenderer, EventStreamRenderer])
 def eventos_avisos(request):
-    if request.user.rol != User.Rol.ADOPTANTE or not request.user.is_active:
+    if request.user.rol not in (User.Rol.ADOPTANTE, User.Rol.ADMIN) or not request.user.is_active:
         raise PermissionDenied()
     flujo = FlujoAvisos(request.user.pk, request.auth["exp"], request.auth)
     iterador = flujo.iterar_async() if isinstance(request._request, ASGIRequest) else flujo.iterar()

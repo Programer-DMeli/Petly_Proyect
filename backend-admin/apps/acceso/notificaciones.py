@@ -69,8 +69,11 @@ MENSAJES_ALBERGUE = {
 }
 
 
-def campo_lectura(usuario):
-    return "leido_albergue_en" if usuario.rol == User.Rol.ALBERGUE else "leido_en"
+ALTA_APROBADA = SolicitudEvento.Tipo.ALTA_ALBERGUE_APROBADA
+
+
+def campo_lectura(usuario, tipo=None):
+    return "leido_albergue_en" if usuario.rol == User.Rol.ALBERGUE and tipo != ALTA_APROBADA else "leido_en"
 
 
 class NotificacionSerializer(serializers.ModelSerializer):
@@ -78,6 +81,7 @@ class NotificacionSerializer(serializers.ModelSerializer):
     seguimiento_id = serializers.IntegerField(read_only=True)
     evento_adopcion_id = serializers.IntegerField(read_only=True)
     publicacion_afiche_id = serializers.IntegerField(read_only=True)
+    solicitud_alta_id = serializers.IntegerField(read_only=True)
     programado_para = serializers.DateTimeField(source="seguimiento.programado_para", read_only=True, default=None)
     fecha_limite = serializers.DateTimeField(source="seguimiento.programado_para", read_only=True, default=None)
     mascota_id = serializers.SerializerMethodField()
@@ -90,21 +94,23 @@ class NotificacionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SolicitudEvento
-        fields = ["id", "solicitud_id", "seguimiento_id", "evento_adopcion_id", "publicacion_afiche_id", "programado_para", "fecha_limite", "mascota_id", "mascota_nombre", "albergue_nombre",
+        fields = ["id", "solicitud_id", "seguimiento_id", "evento_adopcion_id", "publicacion_afiche_id", "solicitud_alta_id", "programado_para", "fecha_limite", "mascota_id", "mascota_nombre", "albergue_nombre",
                   "tipo", "titulo", "mensaje", "descripcion", "estado_nuevo", "estado_actual",
                   "ocurrido_en", "leido_en"]
 
     def get_mascota_id(self, evento):
-        if evento.evento_adopcion_id or evento.publicacion_afiche_id:
+        if evento.evento_adopcion_id or evento.publicacion_afiche_id or evento.solicitud_alta_id:
             return None
         return evento.mascota_coincidente_id or evento.solicitud.mascota_id
 
     def get_mascota_nombre(self, evento):
-        if evento.evento_adopcion_id or evento.publicacion_afiche_id:
+        if evento.evento_adopcion_id or evento.publicacion_afiche_id or evento.solicitud_alta_id:
             return ""
         return (evento.mascota_coincidente or evento.solicitud.mascota).nombre
 
     def get_albergue_nombre(self, evento):
+        if evento.solicitud_alta_id:
+            return evento.solicitud_alta.datos.get("nombre", "")
         if evento.publicacion_afiche_id:
             return evento.publicacion_afiche.albergue.nombre
         if evento.evento_adopcion_id:
@@ -112,6 +118,8 @@ class NotificacionSerializer(serializers.ModelSerializer):
         return (evento.mascota_coincidente.albergue if evento.mascota_coincidente_id else evento.solicitud.albergue).nombre
 
     def get_estado_actual(self, evento):
+        if evento.solicitud_alta_id:
+            return evento.solicitud_alta.estado
         if evento.publicacion_afiche_id:
             return "LISTO"
         if evento.evento_adopcion_id:
@@ -125,6 +133,10 @@ class NotificacionSerializer(serializers.ModelSerializer):
         return evento.mascota_coincidente.estado if evento.mascota_coincidente_id else evento.solicitud.estado
 
     def get_mensaje(self, evento):
+        if evento.tipo == ALTA_APROBADA:
+            return "Inicia sesión con tu cuenta de Petly para ingresar al panel de tu albergue."
+        if evento.solicitud_alta_id:
+            return f"{self.get_albergue_nombre(evento)} envió una solicitud de alta. Revisa los datos del albergue."
         if evento.publicacion_afiche_id:
             return evento.publicacion_afiche.texto_publicacion.get("titulo") or MENSAJES_ALBERGUE[evento.tipo]
         if evento.evento_adopcion_id:
@@ -134,7 +146,7 @@ class NotificacionSerializer(serializers.ModelSerializer):
         return mensajes[evento.tipo]
 
     def get_leido_en(self, evento):
-        valor = getattr(evento, campo_lectura(self.context["request"].user))
+        valor = getattr(evento, campo_lectura(self.context["request"].user, evento.tipo))
         return serializers.DateTimeField().to_representation(valor)
 
 
@@ -213,13 +225,19 @@ class NotificacionViewSet(viewsets.GenericViewSet):
     def get_queryset(self):
         qs = SolicitudEvento.objects.select_related(
             "solicitud__mascota", "solicitud__albergue", "mascota_coincidente__albergue",
-            "seguimiento", "evento_adopcion__albergue", "publicacion_afiche__albergue",
+            "seguimiento", "evento_adopcion__albergue", "publicacion_afiche__albergue", "solicitud_alta",
         )
         usuario = self.request.user
+        alta_propia = Q(destinatario=usuario, solicitud_alta__solicitante=usuario, tipo=ALTA_APROBADA)
+        if usuario.rol == User.Rol.ADMIN:
+            return SolicitudEvento.objects.filter(
+                destinatario=usuario, tipo=SolicitudEvento.Tipo.ALTA_ALBERGUE_RECIBIDA,
+                solicitud_alta__isnull=False,
+            ).select_related("solicitud_alta").order_by("-ocurrido_en", "-id")
         if usuario.rol == User.Rol.ALBERGUE:
             return qs.filter(
-                Q(solicitud__albergue__usuario=usuario) | Q(publicacion_afiche__albergue__usuario=usuario),
-                tipo__in=MENSAJES_ALBERGUE,
+                alta_propia | (Q(tipo__in=MENSAJES_ALBERGUE) &
+                    (Q(solicitud__albergue__usuario=usuario) | Q(publicacion_afiche__albergue__usuario=usuario))),
             ).order_by("-ocurrido_en", "-id")
         if usuario.rol != User.Rol.ADOPTANTE:
             return qs.none()
@@ -238,14 +256,14 @@ class NotificacionViewSet(viewsets.GenericViewSet):
         ventana_un_dia = ventana_recordatorio & Q(
             seguimiento__programado_para__lte=ahora + timedelta(hours=24),
         )
-        return qs.filter(
-            ~Q(tipo=SolicitudEvento.Tipo.RECORDATORIO_REPORTE) | ventana_tres_dias,
-            ~Q(tipo=SolicitudEvento.Tipo.REPORTE_1_DIA) | ventana_un_dia,
-            Q(solicitud__adoptante=usuario) | Q(destinatario=usuario, tipo__in=TIPOS_AVISO_DIRECTO),
-            Q(evento_adopcion__isnull=True) | Q(evento_adopcion__albergue__activo=True),
-            visible_adoptante=True,
-            tipo__in=MENSAJES,
-        ).order_by("-ocurrido_en", "-id")
+        avisos_adopcion = (
+            Q(visible_adoptante=True, tipo__in=MENSAJES)
+            & (Q(solicitud__adoptante=usuario) | Q(destinatario=usuario, tipo__in=TIPOS_AVISO_DIRECTO))
+            & (Q(evento_adopcion__isnull=True) | Q(evento_adopcion__albergue__activo=True))
+            & (~Q(tipo=SolicitudEvento.Tipo.RECORDATORIO_REPORTE) | ventana_tres_dias)
+            & (~Q(tipo=SolicitudEvento.Tipo.REPORTE_1_DIA) | ventana_un_dia)
+        )
+        return qs.filter(alta_propia | avisos_adopcion).order_by("-ocurrido_en", "-id")
 
     @action(detail=False, methods=["get", "put"], url_path="criterios")
     def criterios(self, request):
@@ -270,8 +288,10 @@ class NotificacionViewSet(viewsets.GenericViewSet):
         return response
 
     def sin_leer(self, qs):
-        campo = campo_lectura(self.request.user)
-        return qs.filter(**{f"{campo}__isnull": True})
+        if self.request.user.rol == User.Rol.ALBERGUE:
+            return qs.filter(Q(tipo=ALTA_APROBADA, leido_en__isnull=True)
+                             | (~Q(tipo=ALTA_APROBADA) & Q(leido_albergue_en__isnull=True)))
+        return qs.filter(leido_en__isnull=True)
 
     @action(detail=False, methods=["get"], url_path="no-leidas")
     def no_leidas(self, request):
@@ -283,13 +303,20 @@ class NotificacionViewSet(viewsets.GenericViewSet):
     def leer(self, request, pk=None):
         evento = self.get_object()
         # Reintentar conserva la fecha de la primera lectura.
-        campo = campo_lectura(request.user)
+        campo = campo_lectura(request.user, evento.tipo)
         self.sin_leer(self.get_queryset()).filter(pk=evento.pk).update(**{campo: timezone.now()})
         evento.refresh_from_db()
         return Response(self.get_serializer(evento).data)
 
     @action(detail=False, methods=["post"], url_path="leer-todas")
     def leer_todas(self, request):
-        campo = campo_lectura(request.user)
-        actualizadas = self.sin_leer(self.get_queryset()).update(**{campo: timezone.now()})
+        sin_leer = self.sin_leer(self.get_queryset())
+        ahora = timezone.now()
+        if request.user.rol == User.Rol.ALBERGUE:
+            actualizadas = sin_leer.filter(tipo=ALTA_APROBADA, leido_en__isnull=True).update(leido_en=ahora)
+            actualizadas += sin_leer.exclude(tipo=ALTA_APROBADA).filter(leido_albergue_en__isnull=True).update(
+                leido_albergue_en=ahora,
+            )
+        else:
+            actualizadas = sin_leer.update(leido_en=ahora)
         return Response({"actualizadas": actualizadas})

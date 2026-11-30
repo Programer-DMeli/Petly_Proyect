@@ -13,6 +13,84 @@ const segundo = {
   responsable_nombre: '', propietario_correo: '', propietario_spring_id: 21, capacidad_maxima: 1,
 };
 
+test('el administrador recibe el aviso de alta y el contador baja al revisar la solicitud', async ({ page }) => {
+  const alta = {
+    id: 17, correo: 'solicitante@example.test', estado: 'PENDIENTE', tiene_foto: false,
+    actualizado_en: '2026-11-29T10:00:00Z', datos: { nombre: 'Refugio Nuevo', direccion: 'Lima' },
+  };
+  const aviso = {
+    id: 5, solicitud_alta_id: alta.id, tipo: 'ALTA_ALBERGUE_RECIBIDA', titulo: 'Nueva solicitud de alta de albergue',
+    mensaje: 'Refugio Nuevo envió una solicitud de alta.', ocurrido_en: alta.actualizado_en, leido_en: null,
+  };
+  let pendiente = false;
+  let recibida = false;
+  let leida = false;
+  let seleccion;
+  let emitir;
+  const nueva = new Promise(resolve => { emitir = resolve; });
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  await iniciarSesion(page, 'ADMIN', (url, responder, route) => {
+    switch (url.pathname) {
+      case '/api/acceso/notificaciones/eventos/':
+        return nueva.then(() => route.fulfill({ contentType: 'text/event-stream',
+          body: 'event: sincronizar\ndata: {}\n\nevent: avisos\ndata: {"solicitudes":[]}\n\n' }));
+      case '/api/acceso/notificaciones/':
+        return responder({ results: recibida ? [{ ...aviso, leido_en: leida ? aviso.ocurrido_en : null }] : [], no_leidas: recibida && !leida ? 1 : 0 });
+      case '/api/acceso/notificaciones/5/leer/':
+        expect(route.request().method()).toBe('POST');
+        leida = true;
+        return responder({ ...aviso, leido_en: aviso.ocurrido_en });
+      case '/api/albergues/solicitudes-alta/pendientes/':
+        return responder({ pendientes: pendiente ? 1 : 0 });
+      case '/api/albergues/solicitudes-alta/':
+        seleccion = url.searchParams.get('solicitud');
+        return responder({ count: 1, next: null, results: [alta] });
+      case '/api/albergues/solicitudes-alta/17/':
+        expect(route.request().method()).toBe('PATCH');
+        pendiente = false;
+        return responder({ ...alta, estado: 'APROBADA', albergue_id: 20 });
+      case '/api/albergues/':
+        return responder({ count: 0, next: null, results: [] });
+      case '/api/albergues/cuentas-disponibles/':
+        return responder([]);
+    }
+  });
+
+  try {
+    await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
+    await page.getByRole('navigation', { name: 'Navegación de administración' })
+      .getByRole('link', { name: 'Albergues y responsables' }).click();
+    const acceso = page.getByRole('link', { name: 'Revisar solicitudes de alta', exact: true });
+    await expect(acceso).toBeVisible();
+    const insignia = acceso.locator('.admin-shelters__review-count');
+    await expect(insignia).toHaveCount(0);
+    pendiente = recibida = true;
+    emitir();
+    await expect(acceso).toHaveAccessibleDescription('1 solicitud pendiente');
+    await expect(insignia).toHaveText('1');
+    await page.getByRole('button', { name: 'Avisos, 1 sin leer' }).press('Enter');
+    await expect(page.getByText('Avisos de administración', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Nueva solicitud de alta de albergue/ }).press('Enter');
+    await expect(page).toHaveURL('/administracion/albergues/solicitudes-alta?solicitud=17');
+    await expect(page.getByRole('button', { name: 'Aprobar solicitud' })).toBeVisible();
+    expect(seleccion).toBe('17');
+    await expect(page.getByRole('button', { name: 'Avisos', exact: true })).toBeVisible();
+    expect(leida).toBe(true);
+    await page.getByRole('link', { name: 'Volver a Albergues y responsables' }).click();
+    await expect(insignia).toHaveText('1');
+    await acceso.click();
+    await page.locator('.revision-alta__solicitud summary').press('Enter');
+    await page.getByRole('button', { name: 'Aprobar solicitud' }).click();
+    await expect(page.getByText('Aprobada', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Volver a Albergues y responsables' }).click();
+    await expect(insignia).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    emitir();
+  }
+});
+
 async function iniciarSesion(page, rol, atender) {
   const user = { id: '1', correo: 'cuenta@example.test', rol };
   await page.route('**/api/**', route => {
@@ -145,5 +223,59 @@ for (const rol of ['ADOPTANTE', 'ALBERGUE']) {
     await expect(page).toHaveURL(rol === 'ALBERGUE' ? '/albergue' : /\/adoptante(?:\/|$)/);
     await expect(page.getByRole('heading', { name: 'Albergues y responsables' })).toHaveCount(0);
     expect(consultasAdmin).toEqual([]);
+  });
+}
+
+for (const ancho of [1440, 390]) {
+  test(`revisión de alta con datos agrupados y decisión a ${ancho}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    if (ancho === 390) await page.emulateMedia({ reducedMotion: 'reduce' });
+    const registro = {
+      id: 17, correo: correoLargo, estado: 'PENDIENTE', tiene_foto: true,
+      actualizado_en: '2026-11-29T10:00:00Z',
+      datos: { nombre: 'Refugio Huellas y Segunda Oportunidad para Animales Rescatados',
+        descripcion: refugio.descripcion, direccion: refugio.direccion,
+        capacidad_maxima: 0, responsable_nombre: refugio.responsable_nombre, responsable_email: correoLargo },
+    };
+    let decision;
+    let intentos = 0;
+    await iniciarSesion(page, 'ADMIN', (url, responder, route) => {
+      if (url.pathname === '/api/albergues/') return responder({ count: 0, next: null, results: [] });
+      if (url.pathname === '/api/albergues/cuentas-disponibles/') return responder([]);
+      if (url.pathname === '/api/albergues/solicitudes-alta/')
+        return responder({ count: 1, next: null, results: [registro] });
+      if (url.pathname === '/api/albergues/solicitudes-alta/17/' && route.request().method() === 'PATCH') {
+        decision = route.request().postDataJSON();
+        if (++intentos === 1) return responder({ detail: 'No se pudo guardar la decisión.' }, 503);
+        return responder({ ...registro, estado: 'APROBADA', albergue_id: 11, tiene_foto: false });
+      }
+    });
+    if (ancho === 390) await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
+    await page.getByRole('navigation', { name: 'Navegación de administración' })
+      .getByRole('link', { name: 'Albergues y responsables' }).click();
+    await page.getByRole('link', { name: 'Revisar solicitudes de alta' }).click();
+    const fila = page.locator('.revision-alta__solicitud summary');
+    await expect(fila).toContainText('Pendiente de revisión');
+    await expect(fila.getByText('Ver solicitud')).toBeVisible();
+    const titulo = page.getByRole('heading', { name: 'Solicitudes de alta de albergues' });
+    expect(await titulo.evaluate(h => parseFloat(getComputedStyle(h).fontSize))).toBeGreaterThan(27);
+    await expect(page.locator('.revision-alta')).toHaveCSS('animation-name', ancho === 390 ? 'none' : 'revision-alta-entrada');
+    await page.screenshot({ path: testInfo.outputPath('revision-alta-cerrada.png'), fullPage: true, animations: 'disabled' });
+    await fila.press('Enter');
+    await expect(fila).toBeFocused();
+    await expect(fila.getByText('Ocultar detalles')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Información institucional' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Responsable del albergue' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Descargar foto del albergue' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Rechazar solicitud' })).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('revision-alta.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Aprobar solicitud' }).press('Enter');
+    await expect(page.getByRole('alert')).toContainText('No se pudo guardar la decisión.');
+    await page.getByRole('button', { name: 'Aprobar solicitud' }).press('Enter');
+    await expect(fila).toBeFocused();
+    await expect(fila).toContainText('Aprobada');
+    await expect(page.getByText('Albergue vinculado #11')).toBeVisible();
+    expect(decision).toEqual({ estado: 'APROBADA', motivo: '', actualizado_en: registro.actualizado_en });
   });
 }

@@ -566,6 +566,8 @@ class SolicitudEvento(models.Model):
         NUEVA_COINCIDENCIA = "NUEVA_COINCIDENCIA", "Nueva mascota para ti"
         NUEVO_EVENTO_ADOPCION = "NUEVO_EVENTO_ADOPCION", "Nuevo evento de adopción"
         PUBLICACION_LISTA = "PUBLICACION_LISTA", "Publicación lista"
+        ALTA_ALBERGUE_RECIBIDA = "ALTA_ALBERGUE_RECIBIDA", "Nueva solicitud de alta de albergue"
+        ALTA_ALBERGUE_APROBADA = "ALTA_ALBERGUE_APROBADA", "Tu cuenta de albergue ya está habilitada"
         REGISTRO_HISTORICO = "REGISTRO_HISTORICO", "Registro histórico"
         SOLICITUD_CREADA = "SOLICITUD_CREADA", "Solicitud creada"
         OBSERVADA = "OBSERVADA", "Solicitud observada"
@@ -608,6 +610,10 @@ class SolicitudEvento(models.Model):
         "mascotas.PedidoAfiche", on_delete=models.CASCADE, null=True, blank=True,
         related_name="aviso_lista",
     )
+    solicitud_alta = models.ForeignKey(
+        "albergues.SolicitudAltaAlbergue", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="avisos_administracion",
+    )
     tipo = models.CharField(max_length=24, choices=Tipo.choices, db_index=True)
     estado_anterior = models.CharField(max_length=15, blank=True)
     estado_nuevo = models.CharField(max_length=15, blank=True)
@@ -628,6 +634,7 @@ class SolicitudEvento(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["destinatario", "mascota_coincidente"], name="aviso_unico_adoptante_mascota"),
             models.UniqueConstraint(fields=["destinatario", "evento_adopcion"], name="aviso_unico_adoptante_evento"),
+            models.UniqueConstraint(fields=["destinatario", "solicitud_alta"], name="aviso_unico_admin_alta"),
             models.UniqueConstraint(fields=["seguimiento", "tipo"], name="aviso_unico_tipo_seguimiento"),
         ]
         verbose_name = "Evento de solicitud"
@@ -641,7 +648,7 @@ class SolicitudEvento(models.Model):
 
 
 class CanalAvisos(models.Model):
-    """Registro acotado de cambios para la bandeja y el historial del adoptante."""
+    """Registro acotado de cambios para la bandeja de avisos y el historial de adopción."""
 
     adoptante = models.OneToOneField(
         settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE,

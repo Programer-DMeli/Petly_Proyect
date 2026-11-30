@@ -49,6 +49,67 @@ function event(id, type, label, date, previous = null, next = null, description 
   };
 }
 
+test('el aviso de cuenta de albergue habilitada abre Login y sigue disponible al entrar', async ({ page }) => {
+  const titulo = 'Tu cuenta de albergue ya está habilitada';
+  const fecha = '2026-11-29T17:00:00-05:00';
+  const aviso = {
+    id: 7, tipo: 'ALTA_ALBERGUE_APROBADA', titulo, solicitud_alta_id: 12,
+    mensaje: 'Inicia sesión con tu cuenta de Petly para ingresar al panel de tu albergue.',
+    ocurrido_en: fecha,
+  };
+  let aprobada = false;
+  let leida = false;
+  let emitir;
+  const cambio = new Promise(resolve => { emitir = resolve; });
+  await page.route('**/api/auth/login', route => route.fulfill({
+    json: { token: aprobada ? 'albergue-prueba' : 'adoptante-prueba', expiresIn: 3600,
+      user: { id: '17', correo: 'solicitante@example.test', rol: aprobada ? 'ALBERGUE' : 'ADOPTANTE' } },
+  }));
+  await page.route('**/api/acceso/notificaciones/eventos/', async route => {
+    await cambio;
+    await route.fulfill({ contentType: 'text/event-stream',
+      body: 'event: sincronizar\ndata: {}\n\nevent: albergue-habilitado\ndata: {}\n\n' });
+  });
+  await page.route('**/api/acceso/notificaciones/', route => {
+    const albergue = route.request().headers().authorization === 'Bearer albergue-prueba';
+    return route.fulfill({ json: {
+      no_leidas: albergue && !leida ? 1 : 0,
+      results: albergue ? [{ ...aviso, leido_en: leida ? fecha : null }] : [],
+    } });
+  });
+  await page.route('**/api/albergue/alertas-compatibilidad', route =>
+    route.fulfill({ status: 503, json: { detail: 'Compatibilidad temporalmente ocupada' } }));
+  await page.route('**/api/acceso/notificaciones/7/leer/', route => {
+    leida = true;
+    return route.fulfill({ json: { ...aviso, leido_en: fecha } });
+  });
+  async function entrar() {
+    await page.getByLabel('Correo electrónico', { exact: true }).fill('solicitante@example.test');
+    await page.getByLabel('Contraseña', { exact: true }).fill('clave-de-prueba');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  }
+  try {
+    await page.goto('/acceso');
+    await entrar();
+    await expect(page).toHaveURL('/adoptante/catalogo');
+    await expect(page.getByRole('button', { name: 'Avisos', exact: true })).toBeVisible();
+    aprobada = true;
+    emitir();
+    await page.getByRole('button', { name: 'Avisos, 1 sin leer' }).press('Enter');
+    await page.getByRole('button', { name: /Tu cuenta de albergue ya está habilitada.*Iniciar sesión/ }).press('Enter');
+    await expect(page).toHaveURL('/acceso');
+    await expect(page.getByText(titulo, { exact: false })).toBeVisible();
+    await entrar();
+    await expect(page).toHaveURL('/albergue');
+    await page.getByRole('button', { name: 'Avisos, 1 sin leer' }).click();
+    await page.getByRole('button', { name: /Tu cuenta de albergue ya está habilitada.*Abrir panel del albergue/ }).click();
+    await expect(page.getByRole('button', { name: 'Avisos', exact: true })).toBeVisible();
+    expect(leida).toBe(true);
+  } finally {
+    emitir();
+  }
+});
+
 test('el aviso de una mascota nueva abre su ficha y se marca como leído', async ({ page }) => {
   const fecha = '2026-11-24T10:00:00-05:00';
   let leido = false;

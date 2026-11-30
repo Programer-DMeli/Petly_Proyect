@@ -1,4 +1,5 @@
 import { roleHome, type Role } from '../../services/session';
+import { rutaAltaAlbergue } from '../albergue/perfil/altaAlbergue';
 
 type AccessState = {
   mascotaId?: unknown;
@@ -33,7 +34,7 @@ export function accessDestination(role: Role, state: unknown) {
     return destinoSeguimiento;
   }
 
-  if (role === 'ADOPTANTE' && altaAlbergue === true) return '/adoptante/registro-albergue';
+  if (role === 'ADOPTANTE' && altaAlbergue === true) return rutaAltaAlbergue;
   if (role === 'ADOPTANTE' && typeof solicitud === 'string' && /^\d+$/.test(solicitud)) {
     return `/adoptante/solicitudes/${solicitud}`;
   }

@@ -718,6 +718,16 @@
   font-size: 0.72rem;
   font-weight: 800;
 }
+.app--admin-sidebar .workspace-notifications__trigger {
+  min-width: 44px;
+  min-height: 44px;
+  border-color: var(--petly-border);
+  border-radius: 999px;
+  color: var(--petly-primary-dark);
+  background: var(--petly-surface);
+}
+.app--admin-sidebar .workspace-notifications__trigger:hover { background: var(--petly-background); }
+.app--admin-sidebar .workspace-notifications__count { color: #542900; background: var(--petly-accent); }
 .workspace-menu--notifications {
   left: auto;
   right: 0;

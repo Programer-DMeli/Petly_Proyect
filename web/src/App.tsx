@@ -7,6 +7,7 @@ import { HistoriasPendientesContext, historiasPendientesApi } from './services/h
 import { django } from './services/http';
 import WorkspaceHeader from './components/WorkspaceHeader';
 import PetlyIcon from './components/PetlyIcon';
+import { rutaAltaAlbergue } from './features/albergue/perfil/altaAlbergue';
 import { isShelterHome } from './features/albergue/perfil/shelterHomeRoute';
 import './styles/workspace.css';
 import './features/albergue/perfil/shelter-dashboard.css';
@@ -22,9 +23,10 @@ export default function App() {
   const isLanding = isHome || pathname === '/acceso';
   const isRegister = pathname === '/registro';
   const isStories = pathname === '/historias-exito';
+  const altaAlbergue = pathname === rutaAltaAlbergue;
   const showPublicHeader = isLanding || isRegister || isStories;
   const restoreStatus = useSyncExternalStore(subscribe, getRestoreStatus);
-  const showSidebar = !showPublicHeader && (session !== null || restoreStatus === 'ready');
+  const showSidebar = !showPublicHeader && !altaAlbergue && (session !== null || restoreStatus === 'ready');
   const adminWorkspace = showSidebar && session?.identity.rol === 'ADMIN';
   const shelterWorkspace = showSidebar && session?.identity.rol === 'ALBERGUE';
   const adopterWorkspace = showSidebar && session?.identity.rol === 'ADOPTANTE';
@@ -57,13 +59,14 @@ export default function App() {
   }, [actualizarHistorias, cuentaAlbergue, revisarHistorias]);
   const shelterHome = shelterWorkspace && isShelterHome(pathname, location.search);
   const switchLabel = isHome ? 'Ir a iniciar sesión' : 'Volver a Bienvenida';
-  const adoptante = session?.identity.rol === 'ADOPTANTE' ? session.identity.id : null;
+  const cuentaConAvisosEnVivo = session && ['ADOPTANTE', 'ADMIN'].includes(session.identity.rol)
+    ? `${session.identity.rol}:${session.identity.id}:${session.generation}` : null;
   useEffect(() => { void restoreSession(); }, []);
-  useEffect(() => { if (adoptante) return conectarAvisos(); }, [adoptante]);
+  useEffect(() => { if (cuentaConAvisosEnVivo) return conectarAvisos(); }, [cuentaConAvisosEnVivo]);
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>
-        <div className={`app${isStories ? ' app--public-stories' : ''}${isLanding ? ' app--welcome' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
+        <div className={`app${isStories ? ' app--public-stories' : ''}${isLanding ? ' app--welcome' : ''}${altaAlbergue ? ' app--alta-albergue' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
           <a className="skip-link" href="#contenido-principal">
             Saltar al contenido principal
           </a>
@@ -124,11 +127,11 @@ export default function App() {
                 </ConfirmarMensajesNoLeidosContext.Provider>
               )}
           </main>
-          <footer className="app__footer">
+          {!altaAlbergue && <footer className="app__footer">
             <div className="app__footer-content" ref={setFooterContent} />
             <strong>Petly</strong> · Adopción responsable <span aria-hidden="true"> · </span>
             <span>Cada encuentro merece una nueva oportunidad.</span>
-          </footer>
+          </footer>}
           <ScrollRestoration />
         </div>
       </HistoriasPendientesContext.Provider>
