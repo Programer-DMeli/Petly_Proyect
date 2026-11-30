@@ -295,6 +295,78 @@
   justify-content: start;
 }
 
+.solicitud-detalle__entrega {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.solicitud-detalle__entrega > label {
+  margin: 0;
+}
+
+.solicitud-detalle .solicitud-detalle__valoracion legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+}
+
+.solicitud-detalle__estrellas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.solicitud-detalle__estrellas > label {
+  position: relative;
+  margin: 0;
+}
+
+.solicitud-detalle__estrellas label > span {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 0.65rem;
+  background: var(--petly-surface);
+  color: var(--petly-primary-dark);
+  cursor: pointer;
+}
+
+.solicitud-detalle__estrellas [data-selected='true'] {
+  color: #82500c;
+  background: #fff0d1;
+}
+
+.solicitud-detalle__estrellas [data-selected='true'] svg {
+  fill: var(--petly-accent);
+}
+
+.solicitud-detalle__estrellas input:focus-visible + span {
+  outline: 2px solid var(--petly-primary-dark);
+  outline-offset: 1px;
+}
+
+.solicitud-detalle__estrellas input:disabled + span {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.solicitud-detalle__estrellas > span {
+  padding-inline-start: 0.45rem;
+  color: var(--petly-text-secondary);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.solicitud-detalle__entrega > button {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.85rem;
+  font-size: 0.9rem;
+}
+
 @container solicitudes (min-width: 32rem) {
   .solicitudes-albergue__cuadricula {
     --solicitudes-columnas: 2;

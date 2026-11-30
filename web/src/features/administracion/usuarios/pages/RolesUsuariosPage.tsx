@@ -274,8 +274,8 @@ export default function RolesUsuariosPage() {
         <h2 id="confirmar-cambio-rol-titulo">¿Cambiar el rol de esta cuenta?</h2>
         <p id="confirmar-cambio-rol-detalle">
           <strong>{pendiente.correo}</strong> pasará de <strong>{ETIQUETAS[pendiente.rol]}</strong> a{' '}
-          <strong>{ETIQUETAS[roles[pendiente.id] ?? pendiente.rol]}</strong>. El cambio se sincronizará con Django
-          y revocará las sesiones activas de la cuenta.
+          <strong>{ETIQUETAS[roles[pendiente.id] ?? pendiente.rol]}</strong>. Se cerrarán las sesiones activas
+          de la cuenta. La persona deberá volver a iniciar sesión para usar sus nuevos permisos.
         </p>
         <p className="muted">El cambio manual se usa para correcciones excepcionales.</p>
         <label className="admin-user-roles__dialog-field">

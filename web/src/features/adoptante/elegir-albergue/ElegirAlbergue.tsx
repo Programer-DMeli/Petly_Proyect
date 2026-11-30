@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import Feedback from '../../../components/Feedback';
 import PetlyIcon from '../../../components/PetlyIcon';
 import { errorMessage, mediaUrl } from '../../../services/http';
+import { getSession } from '../../../services/session';
 import { alberguesDelSelector, type TarjetaAlbergue } from './datos';
 import { rutaCatalogoAlbergue } from './rutas';
+import { guardarAlbergueElegido } from './seleccion';
 import './elegir-albergue.css';
 
 const imagenes = '/images/elegir-albergue';
@@ -40,11 +42,12 @@ function Bienvenida() {
   );
 }
 
-function Tarjeta({ perfil, disponibles, resenas }: TarjetaAlbergue) {
+function Tarjeta({ perfil, disponibles, total, resenas }: TarjetaAlbergue) {
   const destino = perfil.nombre.trim().toLocaleLowerCase('es-PE') === 'refugio miscorazones'
     ? '/adoptante/catalogo'
     : rutaCatalogoAlbergue(perfil.id);
   const [foto, setFoto] = useState(() => mediaUrl(perfil.foto_perfil_url || perfil.foto_url));
+  const estrellas = resenas ? Math.max(0, Math.min(5, Math.round(resenas.promedio))) : 0;
   return (
     <article className="choose-shelter-card">
       <div className="choose-shelter-card__header">
@@ -63,23 +66,33 @@ function Tarjeta({ perfil, disponibles, resenas }: TarjetaAlbergue) {
         </div>
       </div>
       <div className="choose-shelter-card__numbers">
-        <p>
-          {disponibles === null ? 'Disponibilidad no consultada' : <>
-            <strong>{disponibles}</strong>
+        <div className="choose-shelter-card__counts">
+          <p>
+            <strong>{disponibles ?? <span aria-label="Dato no disponible">—</span>}</strong>{' '}
             <span>{disponibles === 1 ? 'mascota disponible' : 'mascotas disponibles'}</span>
-          </>}
-        </p>
+          </p>
+          <p>
+            <strong>{total ?? <span aria-label="Dato no disponible">—</span>}</strong>{' '}
+            <span>Cantidad de mascotas</span>
+          </p>
+        </div>
         <p>
           {!resenas ? 'Reseñas no disponibles' : resenas.total === 0 ? 'Sin reseñas' : <>
             <strong>{valoracion.format(resenas.promedio)}</strong>
-            <span><span className="choose-shelter-card__stars" aria-hidden="true">★★★★★</span>
+            <span><span className="choose-shelter-card__stars" aria-hidden="true">
+              {'★'.repeat(estrellas)}{'☆'.repeat(5 - estrellas)}
+            </span>
               <span className="visually-hidden">de 5 estrellas. </span>
               {resenas.total} {resenas.total === 1 ? 'reseña' : 'reseñas'}</span>
           </>}
         </p>
       </div>
       <Link className="button choose-shelter-card__action" to={destino}
-        aria-label={`Ver albergue ${perfil.nombre}`}>
+        aria-label={`Ver albergue ${perfil.nombre}`}
+        onClick={() => {
+          const cuenta = getSession()?.identity;
+          if (cuenta?.rol === 'ADOPTANTE') guardarAlbergueElegido(cuenta.id, perfil.id);
+        }}>
         Ver albergue <span aria-hidden="true">↗</span>
       </Link>
     </article>

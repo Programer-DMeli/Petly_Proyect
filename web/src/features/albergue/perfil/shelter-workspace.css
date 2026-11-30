@@ -83,12 +83,9 @@
   padding: 0;
 }
 .app--shelter .workspace-account__trigger {
-  min-width: 44px;
   padding: 0;
 }
 .app--shelter .workspace-avatar {
-  width: 44px;
-  height: 44px;
   border-radius: 42%;
   background: #c5ead8;
 }
@@ -97,10 +94,6 @@
   display: none;
 }
 .app--shelter .workspace-notifications__trigger {
-  position: relative;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
   padding: 0;
   border: 1px solid var(--shelter-line);
   border-radius: 15px;
@@ -109,13 +102,8 @@
   box-shadow: 0 3px 8px rgb(9 47 41 / 6%);
 }
 .app--shelter .workspace-notifications__count {
-  position: absolute;
   top: 0.2rem;
   right: 0.18rem;
-  min-width: 0.9rem;
-  height: 0.9rem;
-  padding: 0 0.14rem;
-  font-size: 0.58rem;
   background: #ffd7a6;
   color: #723b07;
 }
@@ -311,9 +299,12 @@
   }
   .app--sidebar .workspace-header__inner {
     min-height: 66px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 0.6rem;
     padding: 0.55rem var(--shelter-space);
+  }
+  .app--sidebar .workspace-header__tools {
+    margin-inline-start: auto;
   }
   .app--sidebar .workspace-brand > span { display: none; }
   .app--sidebar .workspace-mobile-toggle {
@@ -351,9 +342,12 @@
     box-shadow: var(--shelter-glass-shadow);
   }
   .shelter-sidebar a { font-size: 0.9rem; }
-  .app--shelter .workspace-notifications .workspace-menu {
-    right: -3.35rem;
-    width: min(370px, calc(100vw - 2rem));
+  .app--sidebar .workspace-notifications {
+    position: static;
+  }
+  .app--sidebar .workspace-menu--notifications {
+    top: calc(100% + 0.35rem);
+    right: var(--shelter-space);
   }
 }
 

@@ -23,8 +23,6 @@
 }
 
 .app--adoptante-sidebar .workspace-account__trigger {
-  min-width: 44px;
-  justify-content: center;
   color: inherit;
 }
 
@@ -33,27 +31,10 @@
 }
 
 .app--adoptante-sidebar .workspace-notifications__trigger {
-  position: relative;
-  min-width: 44px;
-  justify-content: center;
   padding: 0;
   border-color: var(--petly-border);
   background: #fff;
   color: var(--shelter-green);
-}
-
-.app--adoptante-sidebar .workspace-notifications__count {
-  position: absolute;
-  top: 0.1rem;
-  right: 0.1rem;
-  min-width: 1rem;
-  height: 1rem;
-  font-size: 0.65rem;
-}
-
-.app--adoptante-sidebar .workspace-notifications .workspace-menu {
-  right: -3.35rem;
-  width: min(370px, calc(100vw - 2rem));
 }
 
 .app--adoptante-sidebar .workspace-header__tools button:focus-visible {
@@ -182,10 +163,6 @@
     padding-inline: 0.35rem 0.7rem;
     border-radius: 999px;
     background: #fff;
-  }
-
-  .app--adoptante-sidebar .workspace-notifications .workspace-menu {
-    right: 0;
   }
 
   .app--adoptante-sidebar > .app__main {

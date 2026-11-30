@@ -32,8 +32,9 @@ export function guardarCriteriosAviso(criterios: CriteriosAviso) {
   });
 }
 
-export function getAvisos() {
-  return django<BandejaAvisosAdoptante>('/api/acceso/notificaciones/');
+export function getAvisos({ page = 1, signal }: { page?: number; signal?: AbortSignal } = {}) {
+  const query = page === 1 ? '' : `?page=${page}`;
+  return django<BandejaAvisosAdoptante>(`/api/acceso/notificaciones/${query}`, { signal });
 }
 
 export function marcarAvisoComoLeido(id: number) {

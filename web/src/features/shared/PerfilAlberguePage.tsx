@@ -4,11 +4,11 @@ import Feedback from '../../components/Feedback';
 import PetlyIcon, { type PetlyIconName } from '../../components/PetlyIcon';
 import PrivateDjangoImage from '../../components/PrivateDjangoImage';
 import CasoExitoInteracciones from './CasoExitoInteracciones';
-import OpinionesAlbergue from './OpinionesAlbergue';
+import ResenasPerfilAlbergue from './ResenasPerfilAlbergue';
 import DatosAlberguePanel, { type VistaPerfil } from '../albergue/perfil/pages/DatosAlberguePanel';
 import InfraestructuraPanel from '../albergue/perfil/pages/InfraestructuraPanel';
 import { getSession, subscribe } from '../../services/session';
-import { ApiError, djangoBase, errorMessage, mediaUrl, request, springBase } from '../../services/http';
+import { ApiError, djangoBase, errorMessage, mediaUrl, request } from '../../services/http';
 import type { Shelter } from '../../services/types';
 import './shelter-profile.css';
 
@@ -25,20 +25,6 @@ type Testimonio = {
 };
 type Pagina<T> = { results: T[]; next: string | null };
 type Coleccion<T> = T[] | Pagina<T>;
-type Resena = {
-  id: number;
-  calificacion: number;
-  comentario: string;
-  respuesta_albergue: string | null;
-  creado_en: string;
-};
-type ResumenResenas = {
-  albergue_id: number;
-  promedio: number;
-  total: number;
-  resenas: Resena[];
-};
-
 const API = '/api/contratos/casos-exito/destacados/';
 
 function rows<T>(data: Coleccion<T>) {
@@ -127,10 +113,6 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
   const [error, setError] = useState('');
   const [testimoniosCargando, setTestimoniosCargando] = useState(true);
   const [testimoniosError, setTestimoniosError] = useState('');
-  const [resumenResenas, setResumenResenas] = useState<ResumenResenas | null>(null);
-  const [resenasCargando, setResenasCargando] = useState(true);
-  const [resenasError, setResenasError] = useState('');
-
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -167,20 +149,13 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
     const controller = new AbortController();
     const { signal } = controller;
     setTestimonios([]);
-    setResumenResenas(null);
     setIndice(0);
     setTestimoniosCargando(true);
     setTestimoniosError('');
-    setResenasCargando(true);
-    setResenasError('');
     void cargarDestacados(perfilId, signal)
       .then(result => { if (!signal.aborted) setTestimonios(result); })
       .catch(cause => { if (!signal.aborted) setTestimoniosError(errorMessage(cause)); })
       .finally(() => { if (!signal.aborted) setTestimoniosCargando(false); });
-    void request<ResumenResenas>(springBase, `/api/albergues/${perfilId}/resenas`, { signal }, false)
-      .then(result => { if (!signal.aborted) setResumenResenas(result); })
-      .catch(cause => { if (!signal.aborted) setResenasError(errorMessage(cause)); })
-      .finally(() => { if (!signal.aborted) setResenasCargando(false); });
     return () => controller.abort();
   }, [perfilId]);
 
@@ -202,13 +177,6 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
   const testimonio = testimonios[indice];
   const anterior = () => setIndice(actual => (actual - 1 + testimonios.length) % testimonios.length);
   const siguiente = () => setIndice(actual => (actual + 1) % testimonios.length);
-
-  const fechaResena = (value: string) => {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? value
-      : new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(date);
-  };
 
   const fotoNueva = previsualizando ? borrador?.foto : undefined;
   const fotoPrivada = gestion && perfil?.activo === false && !fotoNueva ? perfil.foto_perfil_url ?? undefined : undefined;
@@ -292,41 +260,8 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
             </Link>
           </section>
         </div>}
-        {perfilId && <section className="shelter-profile__section shelter-reviews" aria-labelledby="resenas-albergue-titulo">
-          <div className="shelter-reviews__heading">
-            <div>
-              <h2 id="resenas-albergue-titulo"><PetlyIcon name="star" /> Reseñas de {nombre}</h2>
-            </div>
-            <div className="shelter-reviews__summary" aria-live="polite">
-              {resenasCargando ? <span role="status">Cargando reseñas…</span>
-                : resumenResenas && <>
-                  <strong>{Number(resumenResenas.promedio).toFixed(2)} <span aria-hidden="true">★</span></strong>
-                  <span>{resumenResenas.total} {resumenResenas.total === 1 ? 'reseña' : 'reseñas'}</span>
-                </>}
-            </div>
-          </div>
-          {resenasError && <Feedback error={resenasError} />}
-          {session?.identity.rol === 'ADOPTANTE' && <>
-            <OpinionesAlbergue key={`${session.identity.id}-${albergueId}`} albergueId={albergueId} permitirPublicar={false} />
-            <p className="muted"><Link to="/adoptante/solicitudes">Ir a Mis solicitudes</Link> para reseñar una adopción cerrada.</p>
-          </>}
-
-          {resenasCargando ? null : resumenResenas?.resenas.length ? <div className="shelter-reviews__list">
-            {resumenResenas.resenas.map(resena => <article className="shelter-review" key={resena.id}>
-              <div className="shelter-review__heading">
-                <span aria-label={`${resena.calificacion} de 5 estrellas`} className="shelter-review__stars">
-                  {'★'.repeat(resena.calificacion)}{'☆'.repeat(5 - resena.calificacion)}
-                </span>
-                <time dateTime={resena.creado_en}>{fechaResena(resena.creado_en)}</time>
-              </div>
-              <p>{resena.comentario}</p>
-              {resena.respuesta_albergue && <aside className="shelter-review__reply">
-                <strong>Respuesta de {nombre}</strong>
-                <p>{resena.respuesta_albergue}</p>
-              </aside>}
-            </article>)}
-          </div> : resumenResenas && <p className="shelter-profile__empty">Todavía no hay reseñas para este albergue.</p>}
-        </section>}
+        {perfilId && <ResenasPerfilAlbergue key={perfilId} albergueId={perfilId} nombre={nombre}
+          cuenta={!gestion && session?.identity.rol === 'ADOPTANTE' ? session.identity.id : undefined} />}
         {gestion && <div className="shelter-profile__management" hidden={previsualizando}>
           <DatosAlberguePanel ref={editor} shelter={perfil} onSave={value => { setPerfil(value); setBorrador(undefined); }}
             onPreview={abrirVistaPrevia} />

@@ -16,9 +16,9 @@ public class ResenaRepository {
         this.db = db;
     }
 
-    public boolean existeAlbergue(long albergueId) {
+    public boolean existeAlbergue(long albergueId, boolean soloActivo) {
         Long total = db.queryForObject(
-                "SELECT COUNT(*) FROM albergues WHERE id = ?",
+                "SELECT COUNT(*) FROM albergues WHERE id = ?" + (soloActivo ? " AND activo = TRUE" : ""),
                 Long.class,
                 albergueId);
         return total != null && total > 0;
@@ -26,13 +26,14 @@ public class ResenaRepository {
 
     public List<ResenaItem> listar(long albergueId) {
         return db.query(
-                "SELECT id, calificacion, comentario, respuesta_albergue, created_at FROM resenas_albergue "
+                "SELECT id, tipo, calificacion, comentario, respuesta_albergue, created_at FROM resenas_albergue "
                         + "WHERE albergue_id = ? AND estado_moderacion = 'VISIBLE' "
                         + "ORDER BY created_at DESC, id DESC",
                 (rs, row) -> {
                     Timestamp creado = rs.getTimestamp("created_at");
                     return new ResenaItem(
                             rs.getLong("id"),
+                            TipoResena.valueOf(rs.getString("tipo")),
                             rs.getInt("calificacion"),
                             rs.getString("comentario"),
                             rs.getString("respuesta_albergue"),
@@ -57,20 +58,25 @@ public class ResenaRepository {
         return total == null ? 0 : total;
     }
 
-    public Integer calificacionPropia(long usuarioId, long albergueId) {
-        return db.query("SELECT calificacion FROM resenas_albergue WHERE usuario_id = ? AND albergue_id = ?",
-                rs -> rs.next() ? rs.getInt("calificacion") : null, usuarioId, albergueId);
+    public record ResenaPropia(int calificacion, String comentario) {}
+
+    public ResenaPropia propia(long usuarioId, long albergueId, TipoResena tipo) {
+        return db.query(
+                "SELECT calificacion, comentario FROM resenas_albergue WHERE usuario_id = ? AND albergue_id = ? AND tipo = ?",
+                rs -> rs.next() ? new ResenaPropia(rs.getInt("calificacion"), rs.getString("comentario")) : null,
+                usuarioId, albergueId, tipo.name());
     }
 
     @Transactional
-    public void crear(long usuarioId, long albergueId, CrearResenaRequest request) {
+    public void crear(long usuarioId, long albergueId, CrearResenaRequest request, TipoResena tipo) {
         db.update(
-                "INSERT INTO resenas_albergue (usuario_id, albergue_id, calificacion, comentario) "
-                        + "VALUES (?, ?, ?, ?)",
+                "INSERT INTO resenas_albergue (usuario_id, albergue_id, calificacion, comentario, tipo) "
+                        + "VALUES (?, ?, ?, ?, ?)",
                 usuarioId,
                 albergueId,
                 request.calificacion(),
-                request.comentario().trim());
+                request.comentario().trim(),
+                tipo.name());
     }
 
     public Long obtenerAlbergueId(long resenaId) {

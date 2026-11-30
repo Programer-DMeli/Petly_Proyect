@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('el adoptante abre el contrato desde el seguimiento y recibe su código en avisos privados', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T10:01:00Z'));
   const version = 'a'.repeat(64);
   const contract = {
     public_id: 'contrato-prueba-42',
@@ -55,6 +56,11 @@ test('el adoptante abre el contrato desde el seguimiento y recibe su código en 
     if (url.pathname === '/api/acceso/notificaciones/') return send({
       no_leidas: codigoSolicitado ? 1 : 0,
       results: codigoSolicitado ? [{
+        id: 22, solicitud_id: 99, tipo: 'CODIGO_FIRMA', titulo: 'Código privado para firmar contrato',
+        mensaje: 'Código de otra solicitud.',
+        ocurrido_en: '2026-11-30T10:00:01Z', leido_en: null,
+        codigo_firma: '123456', codigo_firma_vence_en: '2026-11-30T10:05:00Z', codigo_firma_version: version,
+      }, {
         id: 21, solicitud_id: 42, tipo: 'CODIGO_FIRMA', titulo: 'Código privado para firmar contrato',
         mensaje: 'Usa este código dentro de Petly para confirmar que revisaste el contrato y su versión.',
         ocurrido_en: '2026-11-30T10:00:00Z', leido_en: null,
@@ -87,9 +93,22 @@ test('el adoptante abre el contrato desde el seguimiento y recibe su código en 
   await preview.getByRole('button', { name: 'Solicitar código privado' }).click();
   await expect(preview).toContainText('El código fue enviado a tus notificaciones privadas de Petly.');
   expect(codigoSolicitado).toBe(true);
+  const notificacion = preview.getByRole('button', { name: 'Ver notificación' });
+  await notificacion.press('Enter');
+  const aviso = preview.getByRole('region', { name: 'Notificación privada de firma' });
+  await expect(aviso).toContainText(codigo);
+  await expect(aviso).not.toContainText('123456');
+  await aviso.getByRole('button', { name: 'Usar este código' }).click();
+  const campoCodigo = preview.getByLabel('Código de seis dígitos');
+  await expect(campoCodigo).toBeFocused();
+  await expect(campoCodigo).toHaveValue(codigo);
+  await expect(preview.getByRole('button', { name: 'Confirmar mi firma' })).toBeDisabled();
   await preview.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(firmar).toBeFocused();
 
   await page.getByRole('button', { name: /Avisos/ }).click();
-  await expect(page.getByText(codigo, { exact: true })).toBeVisible();
-  await expect(page.getByText(/Versión:/)).toBeVisible();
+  const avisoBandeja = page.locator('#workspace-notifications-menu article')
+    .filter({ has: page.getByText(codigo, { exact: true }) });
+  await expect(avisoBandeja.getByText(codigo, { exact: true })).toBeVisible();
+  await expect(avisoBandeja.getByText(/Versión:/)).toBeVisible();
 });

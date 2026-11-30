@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import PetlyIcon, { type PetlyIconName } from '../../../../components/PetlyIcon';
@@ -50,6 +50,12 @@ const iconosFormulario: Record<string, PetlyIconName> = {
 };
 const motivoVeterinario = z.object({
   nota: z.string().trim().min(1, 'Escribe el motivo de la observación o el rechazo.').max(1000),
+});
+const puntuaciones = ['1', '2', '3', '4', '5'] as const;
+const confirmacionEntrega = z.object({
+  satisfaccion: z.enum(puntuaciones),
+  notasEntrega: z.string().max(1000),
+  confirmada: z.boolean().refine(valor => valor),
 });
 
 function respuesta(valor: unknown) {
@@ -120,9 +126,13 @@ export default function RevisionSolicitudDialog({
   });
   const [fechaRecojo, setFechaRecojo] = useState('');
   const [mensajeRecojo, setMensajeRecojo] = useState('');
-  const [satisfaccion, setSatisfaccion] = useState('5');
-  const [notasEntrega, setNotasEntrega] = useState('');
-  const [confirmada, setConfirmada] = useState(false);
+  const entrega = useForm<z.infer<typeof confirmacionEntrega>>({
+    resolver: zodResolver(confirmacionEntrega),
+    defaultValues: { satisfaccion: '5', notasEntrega: '', confirmada: false },
+  });
+  const satisfaccion = Number(useWatch({ control: entrega.control, name: 'satisfaccion' }));
+  const confirmada = useWatch({ control: entrega.control, name: 'confirmada' });
+  const contratoListo = contrato?.estado === 'FIRMADO' && contrato.documento_disponible;
   const [refrescarContrato, setRefrescarContrato] = useState(0);
   const ruta = `/api/acceso/solicitudes/${id}/`;
 
@@ -411,15 +421,38 @@ export default function RevisionSolicitudDialog({
                 >{cargandoContrato ? 'Consultando…' : guardando ? 'Procesando…' : contrato ? 'Reintentar envío de firma' : 'Generar contrato'}</button>}
                 {contrato?.estado === 'FIRMADO' && !contrato.documento_disponible && <p className="muted">El proveedor confirmó la firma, pero el documento final aún no está disponible.</p>}
               </div>
-              {solicitud.entrega_satisfaccion ? <p>Entrega registrada · satisfacción {solicitud.entrega_satisfaccion}/5</p> : <>
-                <label className="shelter-form-short">Satisfacción con la adopción<select value={satisfaccion} disabled={guardando} onChange={e => setSatisfaccion(e.target.value)}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n}/5</option>)}</select></label>
-                <label>Comentario breve (opcional)<textarea maxLength={1000} value={notasEntrega} disabled={guardando} onChange={e => setNotasEntrega(e.target.value)} /></label>
-                <label><input type="checkbox" checked={confirmada} disabled={guardando} onChange={e => setConfirmada(e.target.checked)} /> Confirmo que la entrega se realizó y la adopción fue exitosa.</label>
-                {!contrato || contrato.estado !== 'FIRMADO' || !contrato.documento_disponible
+              {solicitud.entrega_satisfaccion ? <p>Entrega registrada · satisfacción {solicitud.entrega_satisfaccion}/5</p> : <form
+                className="solicitud-detalle__entrega"
+                onSubmit={event => {
+                  event.preventDefault();
+                  if (guardando || !contratoListo) return;
+                  void entrega.handleSubmit(datos => actualizarHito('confirmar-entrega', {
+                    confirma_entrega: datos.confirmada,
+                    satisfaccion_entrega: Number(datos.satisfaccion),
+                    entrega_observaciones: datos.notasEntrega,
+                  }, 'Entrega confirmada. El expediente ya está disponible en Seguimiento.'))(event);
+                }}>
+                <fieldset className="solicitud-detalle__valoracion" disabled={guardando}>
+                  <legend>Satisfacción con la adopción</legend>
+                  <div className="solicitud-detalle__estrellas">
+                    {puntuaciones.map(valor => <label key={valor}>
+                      <input type="radio" value={valor} className="visually-hidden"
+                        aria-label={valor === '1' ? '1 estrella' : `${valor} estrellas`}
+                        {...entrega.register('satisfaccion')} />
+                      <span aria-hidden="true" data-selected={Number(valor) <= satisfaccion}>
+                        <PetlyIcon name="star" />
+                      </span>
+                    </label>)}
+                    <span aria-hidden="true">{satisfaccion} de 5</span>
+                  </div>
+                </fieldset>
+                <label>Comentario breve (opcional)<textarea rows={2} maxLength={1000} disabled={guardando} {...entrega.register('notasEntrega')} /></label>
+                <label><input type="checkbox" disabled={guardando} {...entrega.register('confirmada')} /> Confirmo que la entrega se realizó y la adopción fue exitosa.</label>
+                {!contratoListo
                   ? <p className="muted">Para confirmar la entrega se requiere que el contrato esté firmado y su documento final disponible.</p>
                   : <p className="muted">Contrato firmado y documento final disponible.</p>}
-                <button type="button" disabled={guardando || !confirmada || contrato?.estado !== 'FIRMADO' || !contrato.documento_disponible} onClick={() => void actualizarHito('confirmar-entrega', { confirma_entrega: true, satisfaccion_entrega: Number(satisfaccion), entrega_observaciones: notasEntrega }, 'Entrega confirmada. El expediente ya está disponible en Seguimiento.')}>Confirmar entrega y cerrar adopción</button>
-              </>}
+                <button type="submit" disabled={guardando || !confirmada || !contratoListo}>Confirmar entrega y cerrar adopción</button>
+              </form>}
             </section>}
             <div className="actions">
               {solicitud.datos_compartidos !== false && <FotosHogar solicitudId={id} />}

@@ -5,7 +5,8 @@ import NotificacionesMenu from './NotificacionesMenu';
 import PetlyIcon, { type PetlyIconName } from './PetlyIcon';
 import { getShelterSection, isShelterHome, mascotasRegistradasPath, registrarMascotaPath, shelterProfilePath } from '../features/albergue/perfil/shelterHomeRoute';
 import { MensajesNoLeidosContext } from '../services/mensajesNoLeidos';
-import { rutaElegirAlbergue } from '../features/adoptante/elegir-albergue/rutas';
+import { rutaElegirAlbergue, rutaPerfilPublicoAlbergue } from '../features/adoptante/elegir-albergue/rutas';
+import { albergueElegido } from '../features/adoptante/elegir-albergue/seleccion';
 import { guidePath } from '../features/adoptante/perfil/guia/guiaAdopcion';
 
 type Item = { label: string; to: string };
@@ -227,6 +228,8 @@ export default function WorkspaceHeader({
   const home = role ? roleHome(role) : '/';
   const catalogoAlbergue = adopterWorkspace && matchesPath('/adoptante/albergue');
   const puedeCambiarAlbergue = adopterWorkspace;
+  const elegido = role === 'ADOPTANTE' && session ? albergueElegido(session.identity.id) : null;
+  const perfilElegido = elegido ? rutaPerfilPublicoAlbergue(elegido) : null;
   const sidebarHomeCurrent = shelterWorkspace
     ? isShelterHome(location.pathname, location.search)
     : adminWorkspace ? currentPath === home
@@ -349,6 +352,13 @@ export default function WorkspaceHeader({
               <PetlyIcon name={homeIcon} />
               <span>{homeLabel}</span>
             </Link>
+            {adopterWorkspace && <div className="shelter-sidebar__group" role="group" aria-label="Mi albergue">
+              <p aria-hidden="true">Mi albergue</p>
+              <Link to={perfilElegido ?? `${rutaElegirAlbergue}#albergues-disponibles`}
+                aria-current={currentPath === perfilElegido ? 'page' : undefined} onClick={closeSidebar}>
+                <PetlyIcon name="building" /> <span>Ver perfil público del albergue</span>
+              </Link>
+            </div>}
             {role ? groups[role].map(group => (
               <div className="shelter-sidebar__group" key={group.label} role="group" aria-label={group.label}>
                 <p aria-hidden="true">{group.label}</p>

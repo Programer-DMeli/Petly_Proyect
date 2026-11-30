@@ -1381,7 +1381,8 @@ for (const size of [sizes[0], sizes[2]]) {
     if (mobile) await expect(nav).toBeHidden();
     await page.screenshot({ path: testInfo.outputPath(`adoptante-${size.name}.png`) });
     await openMenu();
-    await expect(nav.locator('a > span:first-of-type')).toHaveText(adopterDestinations.map(([label]) => label));
+    const [explorar, ...destinos] = adopterDestinations.map(([label]) => label);
+    await expect(nav.locator('a > span:first-of-type')).toHaveText([explorar, 'Ver perfil público del albergue', ...destinos]);
     await expect(nav.getByRole('group', { name: 'Mi adopción' }).getByRole('link')).toHaveCount(7);
     await expect(nav.getByRole('group', { name: 'Mi perfil' }).getByRole('link')).toHaveCount(1);
     const menuSurface = mobile ? nav : header;
