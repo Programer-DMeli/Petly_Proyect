@@ -172,22 +172,30 @@ export default function PerfilPublicoAlberguePage() {
     <Feedback error={error} />
     {loading ? <p role="status">Cargando perfil del albergue…</p>
       : perfil && <>
+        <Link className="public-shelter-profile__back" to="/">← <span>Volver al inicio</span></Link>
         <header className="public-shelter-profile__hero">
-          <p className="eyebrow">Perfil del albergue</p>
-          <h1>{perfil.nombre}</h1>
-          <p>{perfil.descripcion || 'Comprometidos con el cuidado y la adopción responsable.'}</p>
-          <div className="public-shelter-profile__details">
-            {perfil.direccion && <span>{perfil.direccion}</span>}
-            {perfil.telefono && <a href={`tel:${perfil.telefono}`}>{perfil.telefono}</a>}
-            {perfil.email && <a href={`mailto:${perfil.email}`}>{perfil.email}</a>}
-            {perfil.sitio_web && <a href={perfil.sitio_web} target="_blank" rel="noreferrer">Sitio web</a>}
-            {perfil.horario_atencion && <span>Atención: {perfil.horario_atencion}</span>}
+          <div className="public-shelter-profile__badge" aria-hidden="true">🐾</div>
+          <div className="public-shelter-profile__intro">
+            <span className="public-shelter-profile__status">Perfil del albergue</span>
+            <h1>{perfil.nombre}</h1>
+            <p>{perfil.descripcion || 'Comprometidos con el cuidado y la adopción responsable.'}</p>
           </div>
+          <span className="public-shelter-profile__hero-paws" aria-hidden="true">🐕　🐈</span>
         </header>
 
-        <section className="card" aria-labelledby="testimonios-destacados-titulo">
-          <p className="eyebrow">Historias de adopción</p>
-          <h2 id="testimonios-destacados-titulo">Testimonios destacados</h2>
+        <section className="card public-shelter-profile__contact" aria-labelledby="contacto-albergue-titulo">
+          <h2 id="contacto-albergue-titulo"><span aria-hidden="true">⌖</span> Ubicación y contacto</h2>
+          <div className="public-shelter-profile__contact-grid">
+            {perfil.direccion && <article><span aria-hidden="true">📍</span><h3>Dirección</h3><p>{perfil.direccion}</p></article>}
+            {perfil.horario_atencion && <article><span aria-hidden="true">◷</span><h3>Horario de atención</h3><p>{perfil.horario_atencion}</p></article>}
+            {perfil.telefono && <article><span aria-hidden="true">☎</span><h3>Teléfono</h3><a href={`tel:${perfil.telefono}`}>{perfil.telefono}</a></article>}
+            {perfil.email && <article><span aria-hidden="true">✉</span><h3>Correo electrónico</h3><a href={`mailto:${perfil.email}`}>{perfil.email}</a></article>}
+          </div>
+          {perfil.sitio_web && <a className="public-shelter-profile__website" href={perfil.sitio_web} target="_blank" rel="noreferrer"><span aria-hidden="true">◎</span><span><strong>Sitio web</strong><br />{perfil.sitio_web}</span><span aria-hidden="true">↗</span></a>}
+        </section>
+
+        <section className="card public-shelter-profile__testimonials" aria-labelledby="testimonios-destacados-titulo">
+          <div className="public-shelter-profile__section-heading"><h2 id="testimonios-destacados-titulo"><span aria-hidden="true">★</span> Testimonios destacados</h2><Link to="/historias-exito">Ver todas las historias de adopción <span aria-hidden="true">→</span></Link></div>
           {testimonio ? <div className="testimonials-carousel" aria-roledescription="carrusel">
             <button type="button" className="secondary testimonials-carousel__arrow"
               aria-label="Ver testimonio anterior" disabled={testimonios.length < 2} onClick={anterior}>
@@ -217,9 +225,7 @@ export default function PerfilPublicoAlberguePage() {
               aria-label="Ver siguiente testimonio" disabled={testimonios.length < 2} onClick={siguiente}>
               <span aria-hidden="true">→</span>
             </button>
-          </div> : <p className="success-stories-empty">
-            Este albergue todavía no tiene testimonios destacados.
-          </p>}
+          </div> : <div className="public-shelter-profile__empty-story"><span aria-hidden="true">🐶　🐱</span><p><strong>Este albergue todavía</strong><br />no tiene testimonios destacados.</p></div>}
         </section>
         <section className="card shelter-reviews" aria-labelledby="resenas-albergue-titulo">
           <div className="shelter-reviews__heading">
@@ -239,9 +245,9 @@ export default function PerfilPublicoAlberguePage() {
           {resenaEnviada && <p className="shelter-reviews__success" role="status">Tu reseña se publicó correctamente.</p>}
 
           {session?.identity.rol === 'ADOPTANTE' ? <form className="shelter-review-form" onSubmit={enviarResena}>
-            <h3>Cuéntanos cómo fue la atención</h3>
+            <h3><span aria-hidden="true">✎</span> Comparte tu opinión directa</h3>
             <fieldset className="shelter-review-form__rating" disabled={enviandoResena}>
-              <legend>Tu calificación</legend>
+              <legend>Calificación del albergue</legend>
               <div className="shelter-review-form__stars">
                 {[1, 2, 3, 4, 5].map(valor => <button
                   key={valor}
@@ -254,7 +260,7 @@ export default function PerfilPublicoAlberguePage() {
                 </button>)}
               </div>
             </fieldset>
-            <label htmlFor="comentario-resena">Comentario</label>
+            <label htmlFor="comentario-resena">Tu comentario</label>
             <textarea
               id="comentario-resena"
               value={comentario}
@@ -262,12 +268,12 @@ export default function PerfilPublicoAlberguePage() {
               maxLength={1000}
               rows={4}
               required
-              placeholder="Comparte tu experiencia con este albergue…"
+              placeholder="Escribe tu opinión…"
             />
             <div className="shelter-review-form__footer">
-              <small>{comentario.length}/1000 caracteres. Solo pueden reseñar adoptantes con una adopción entregada.</small>
+              <small>Puedes enviar una opinión directa pública por albergue. ({comentario.length}/1000)</small>
               <button type="submit" disabled={enviandoResena || calificacion < 1 || !comentario.trim()}>
-                {enviandoResena ? 'Enviando…' : 'Publicar reseña'}
+                {enviandoResena ? 'Enviando…' : '➤　Enviar opinión'}
               </button>
             </div>
           </form> : session ? <p className="muted shelter-reviews__login-hint">
