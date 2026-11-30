@@ -63,7 +63,7 @@ export default function App() {
   return (
     <MensajesNoLeidosContext.Provider value={mensajesNoLeidos}>
       <HistoriasPendientesContext.Provider value={actualizarHistorias}>
-        <div className={`app${isLanding ? ' app--welcome' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
+        <div className={`app${isStories ? ' app--public-stories' : ''}${isLanding ? ' app--welcome' : ''}${showSidebar ? ' app--sidebar app--workspace' : ''}${showSidebar && !session ? ' app--public-sidebar' : ''}${shelterWorkspace ? ' app--shelter' : ''}${shelterHome ? ' app--shelter-home' : ''}${adopterWorkspace ? ' app--adoptante-sidebar' : ''}${adminWorkspace ? ' app--admin-sidebar' : ''}`}>
           <a className="skip-link" href="#contenido-principal">
             Saltar al contenido principal
           </a>

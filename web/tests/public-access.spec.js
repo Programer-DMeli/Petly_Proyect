@@ -471,6 +471,7 @@ test('Historias de adopción desde Inicio y registro sin panel lateral', async (
   await navigation.getByRole('link', { name: 'Historias de adopción' }).click();
   await expect(page).toHaveURL('/historias-exito');
   await expect(page.getByRole('heading', { name: 'Una adopción, una nueva historia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Las grandes historias están por comenzar' })).toBeVisible();
   await expect(navigation.getByRole('link', { name: 'Historias de adopción' }))
     .toHaveAttribute('aria-current', 'page');
 

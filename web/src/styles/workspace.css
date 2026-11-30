@@ -61,19 +61,87 @@
   height: 240px;
   object-fit: cover;
 }
-.success-stories-page {
-  display: grid;
-  gap: 1.5rem;
+.app--public-stories > .app__main {
+  width: 100%;
+  max-width: none;
+  padding: 0;
 }
+
 .success-stories-heading {
-  padding: clamp(1.5rem, 4vw, 3rem);
-  border: 1px solid var(--petly-border, #d8e7df);
-  border-radius: 20px;
-  background: var(--petly-surface, #fff);
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  align-items: stretch;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 4% 120%, #b9d7a9 0 22%, transparent 22.3%),
+    radial-gradient(ellipse at 53% 140%, #b9dabc 0 36%, transparent 36.3%),
+    #e5f4e9;
 }
-.success-stories-heading h1 {
-  margin: 0.35rem 0 0.75rem;
-  color: var(--petly-primary, #125643);
+
+.success-stories-intro {
+  align-self: center;
+  padding: clamp(2.5rem, 4vw, 4rem) clamp(1.5rem, 3vw, 3rem)
+    clamp(2.5rem, 4vw, 4rem) max(1.5rem, calc((100vw - 82rem) / 2));
+}
+
+.success-stories-intro h1 {
+  margin: 0.45em 0 0.22em;
+  color: #095543;
+  font-size: clamp(2.25rem, 4vw, 4rem);
+  line-height: 1;
+  font-weight: 850;
+}
+
+.success-stories-intro p:not(.eyebrow),
+.success-stories-section-heading p {
+  margin: 0;
+  color: #465653;
+  font-size: clamp(1rem, 1.45vw, 1.45rem);
+  line-height: 1.35;
+}
+
+.success-stories-intro .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.4rem;
+  padding-inline: 1.6rem;
+  border-radius: 0.75rem;
+}
+
+.success-stories-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 34rem;
+  object-fit: cover;
+  object-position: center 43%;
+  border-radius: 35% 0 0 0 / 100% 0 0 0;
+}
+
+.success-stories-content {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: stretch;
+  gap: 1.6rem;
+  padding: clamp(2rem, 4vw, 4rem) max(1rem, calc((100% - 75rem) / 2));
+  background:
+    radial-gradient(ellipse at 0% 110%, #b9d598 0 11%, transparent 11.3%),
+    radial-gradient(ellipse at 100% 110%, #b9d598 0 11%, transparent 11.3%),
+    linear-gradient(#faf7eeda, #faf7eeda),
+    url('/images/portada-pattern.webp') center top;
+}
+
+.success-stories-section-heading { text-align: center; }
+
+.success-stories-section-heading h2 {
+  margin: 0 0 0.35em;
+  color: #123a30;
+  font-size: clamp(1.85rem, 3.35vw, 3.25rem);
+  line-height: 1.1;
+  font-weight: 850;
 }
 .success-stories-grid {
   display: grid;
@@ -90,7 +158,7 @@
   justify-content: space-between;
   gap: 0.5rem 1rem;
 }
-.success-story-card__heading h2,
+.success-story-card__heading h3,
 .success-story-card__heading p {
   margin-top: 0;
 }
@@ -99,9 +167,58 @@
   font-size: 0.9rem;
 }
 .success-stories-empty {
-  padding: 1.25rem;
-  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 2.25vw, 2.25rem);
+  padding: clamp(1.25rem, 2.8vw, 2.2rem);
+  border: 1px solid var(--petly-border, #d8e7df);
+  border-radius: 1.65rem;
   background: var(--petly-surface, #fff);
+  box-shadow: 0 5px 18px #184b380a;
+}
+
+.success-stories-empty h3 {
+  margin: 0 0 0.3em;
+  color: #095543;
+  font-size: clamp(1.3rem, 2.3vw, 2rem);
+  font-weight: 850;
+}
+
+.success-stories-empty p { margin: 0; color: #465653; }
+
+.success-stories-empty-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: clamp(4rem, 8vw, 8rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #095543;
+  background: #e0f3e6;
+}
+
+.success-stories-empty-icon > svg:first-child { width: 62%; height: 62%; }
+
+.success-stories-empty-icon > svg:last-child {
+  position: absolute;
+  width: 23%;
+  height: 23%;
+  fill: currentColor;
+  background: #e0f3e6;
+}
+
+@media (max-width: 760px) {
+  .success-stories-heading { grid-template-columns: minmax(0, 1fr); }
+  .success-stories-cover {
+    max-height: 16rem;
+    border-radius: 25% 0 0 0 / 30% 0 0 0;
+  }
+  .success-stories-empty {
+    flex-direction: column;
+    text-align: center;
+  }
 }
 .testimonials-management {
   display: grid;

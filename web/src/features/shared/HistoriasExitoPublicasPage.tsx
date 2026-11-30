@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Feedback from '../../components/Feedback';
+import PetlyIcon from '../../components/PetlyIcon';
 import { djangoBase, errorMessage, mediaUrl, request } from '../../services/http';
 import CasoExitoInteracciones from './CasoExitoInteracciones';
 
@@ -69,40 +70,52 @@ export default function HistoriasExitoPublicasPage() {
 
   return <section className="success-stories-page">
     <header className="success-stories-heading">
-      <p className="eyebrow">Historias que unen</p>
-      <h1>Una adopción, una nueva historia</h1>
-      <p className="muted">Conoce las experiencias que adoptantes y albergues comparten con la comunidad Petly.</p>
-      <div className="actions">
-        <Link className="button" to="/registro">Quiero adoptar</Link>
-        <Link className="button secondary" to="/">Volver al inicio</Link>
+      <div className="success-stories-intro">
+        <p className="eyebrow">Historias que unen</p>
+        <h1>Una adopción,<br /> una nueva historia</h1>
+        <p>Conoce las experiencias de adoptantes y albergues que comparten con la comunidad Petly.</p>
+        <Link className="button" to="/registro">Quiero adoptar <PetlyIcon name="forward" /></Link>
       </div>
+      <img className="success-stories-cover" src="/images/mascotas-portada.webp" alt="" />
     </header>
 
-    <Feedback error={error} />
-    {loading ? <p role="status">Cargando historias…</p>
-      : historias.length === 0 ? <p className="success-stories-empty">Todavía no hay historias publicadas. Pronto podrás conocer nuevas experiencias de adopción.</p>
-        : <div className="success-stories-grid">
-          {historias.map(historia => <article className="card success-story-card" key={historia.id}>
-            <div className="success-story-card__heading">
-              <div>
-                <h2>{historia.mascota_nombre}</h2>
-                <p className="muted">Adopción con <Link to={`/albergues/${historia.albergue_id}`}>{historia.albergue_nombre}</Link></p>
+    <section className="success-stories-content" aria-labelledby="success-stories-title">
+      <div className="success-stories-section-heading">
+        <h2 id="success-stories-title">Historias que dejan huella</h2>
+        <p>Pequeños encuentros que transforman grandes vidas.</p>
+      </div>
+      <Feedback error={error} />
+      {loading ? <p role="status">Cargando historias…</p>
+        : historias.length === 0 ? !error && <div className="success-stories-empty">
+          <span className="success-stories-empty-icon"><PetlyIcon name="book" /><PetlyIcon name="heart" /></span>
+          <div>
+            <h3>Las grandes historias están por comenzar</h3>
+            <p>Pronto podrás conocer las experiencias de nuestra comunidad de adoptantes.</p>
+          </div>
+        </div>
+          : <div className="success-stories-grid">
+            {historias.map(historia => <article className="card success-story-card" key={historia.id}>
+              <div className="success-story-card__heading">
+                <div>
+                  <h3>{historia.mascota_nombre}</h3>
+                  <p className="muted">Adopción con <Link to={`/albergues/${historia.albergue_id}`}>{historia.albergue_nombre}</Link></p>
+                </div>
+                <time dateTime={historia.publicado_en}>{fechaPublicacion(historia.publicado_en)}</time>
               </div>
-              <time dateTime={historia.publicado_en}>{fechaPublicacion(historia.publicado_en)}</time>
-            </div>
-            <p className="case-story">{historia.historia}</p>
-            {historia.fotos.length > 0 && <div className="case-story-photos">
-              {historia.fotos.map((foto, index) => <figure key={foto.id}>
-                <img src={mediaUrl(foto.descarga_url)}
-                  alt={`Foto ${index + 1} de ${historia.mascota_nombre}`} loading="lazy" />
-              </figure>)}
-            </div>}
-            <CasoExitoInteracciones casoId={historia.id} />
-          </article>)}
-        </div>}
-    {siguientePagina !== null && !loading && <button type="button" className="secondary"
-      disabled={loadingMore} onClick={() => void cargar(siguientePagina, true)}>
-      {loadingMore ? 'Cargando…' : 'Ver más historias'}
-    </button>}
+              <p className="case-story">{historia.historia}</p>
+              {historia.fotos.length > 0 && <div className="case-story-photos">
+                {historia.fotos.map((foto, index) => <figure key={foto.id}>
+                  <img src={mediaUrl(foto.descarga_url)}
+                    alt={`Foto ${index + 1} de ${historia.mascota_nombre}`} loading="lazy" />
+                </figure>)}
+              </div>}
+              <CasoExitoInteracciones casoId={historia.id} />
+            </article>)}
+          </div>}
+      {siguientePagina !== null && !loading && (historias.length > 0 || error) && <button type="button" className="secondary"
+        disabled={loadingMore} onClick={() => void cargar(siguientePagina, historias.length > 0)}>
+        {loadingMore ? 'Cargando…' : historias.length ? 'Ver más historias' : 'Reintentar'}
+      </button>}
+    </section>
   </section>;
 }
