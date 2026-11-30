@@ -36,6 +36,7 @@ MENSAJES = {
     "CONTRATO_GENERADO": "Se ha preparado el contrato de tu adopción.",
     "CONTRATO_ENVIADO": "Tu contrato de adopción está listo para firmar.",
     "CONTRATO_FIRMADO": "Se registró la firma del contrato de adopción.",
+    "CODIGO_FIRMA": "Código privado para revisar y firmar el contrato de adopción.",
     "CONTRATO_RECHAZADO": "El contrato de adopción fue rechazado.",
     "CONTRATO_EXPIRADO": "El contrato de adopción venció. Contacta con el albergue.",
     "SEGUIMIENTO_PROGRAMADO": "El albergue agregó una actividad al cronograma de adopción.",
@@ -46,7 +47,8 @@ MENSAJES = {
 }
 
 TIPOS_AVISO_MASCOTA = (SolicitudEvento.Tipo.NUEVA_MASCOTA, SolicitudEvento.Tipo.NUEVA_COINCIDENCIA)
-TIPOS_AVISO_DIRECTO = (*TIPOS_AVISO_MASCOTA, SolicitudEvento.Tipo.NUEVO_EVENTO_ADOPCION)
+TIPOS_AVISO_DIRECTO = (*TIPOS_AVISO_MASCOTA, SolicitudEvento.Tipo.NUEVO_EVENTO_ADOPCION,
+                       SolicitudEvento.Tipo.CODIGO_FIRMA_CONTRATO)
 
 MENSAJES_ALBERGUE = {
     "PUBLICACION_LISTA": "Tu publicación está lista para compartir.",
@@ -62,6 +64,7 @@ MENSAJES_ALBERGUE = {
     "CONTRATO_GENERADO": "Se preparó el contrato de adopción.",
     "CONTRATO_ENVIADO": "El contrato fue enviado para firma.",
     "CONTRATO_FIRMADO": "Se registró la firma del contrato.",
+    "CODIGO_FIRMA": "Código privado para revisar y firmar el contrato de adopción.",
     "CONTRATO_RECHAZADO": "El contrato fue rechazado.",
     "CONTRATO_EXPIRADO": "El contrato venció.",
     "ENTREGADA": "Se registró la entrega de la mascota.",
@@ -91,12 +94,35 @@ class NotificacionSerializer(serializers.ModelSerializer):
     titulo = serializers.CharField(source="get_tipo_display", read_only=True)
     mensaje = serializers.SerializerMethodField()
     leido_en = serializers.SerializerMethodField()
+    codigo_firma = serializers.SerializerMethodField()
+    codigo_firma_vence_en = serializers.SerializerMethodField()
+    codigo_firma_version = serializers.SerializerMethodField()
 
     class Meta:
         model = SolicitudEvento
         fields = ["id", "solicitud_id", "seguimiento_id", "evento_adopcion_id", "publicacion_afiche_id", "solicitud_alta_id", "programado_para", "fecha_limite", "mascota_id", "mascota_nombre", "albergue_nombre",
                   "tipo", "titulo", "mensaje", "descripcion", "estado_nuevo", "estado_actual",
-                  "ocurrido_en", "leido_en"]
+                  "ocurrido_en", "leido_en", "codigo_firma", "codigo_firma_vence_en", "codigo_firma_version"]
+
+    def _codigo_privado(self, evento):
+        if evento.tipo != SolicitudEvento.Tipo.CODIGO_FIRMA_CONTRATO:
+            return None
+        return getattr(evento, "codigo_firma_privado", None)
+
+    def get_codigo_firma(self, evento):
+        codigo = self._codigo_privado(evento)
+        if not codigo:
+            return None
+        from apps.contratos.firmas_codigo import codigo_para_notificacion
+        return codigo_para_notificacion(evento, self.context["request"].user)
+
+    def get_codigo_firma_vence_en(self, evento):
+        codigo = self._codigo_privado(evento)
+        return codigo.vence_en if codigo and self.get_codigo_firma(evento) else None
+
+    def get_codigo_firma_version(self, evento):
+        codigo = self._codigo_privado(evento)
+        return codigo.version_hash if codigo and self.get_codigo_firma(evento) else None
 
     def get_mascota_id(self, evento):
         if evento.evento_adopcion_id or evento.publicacion_afiche_id or evento.solicitud_alta_id:
@@ -133,6 +159,8 @@ class NotificacionSerializer(serializers.ModelSerializer):
         return evento.mascota_coincidente.estado if evento.mascota_coincidente_id else evento.solicitud.estado
 
     def get_mensaje(self, evento):
+        if evento.tipo == SolicitudEvento.Tipo.CODIGO_FIRMA_CONTRATO:
+            return "Usa este código dentro de Petly para confirmar que revisaste el contrato y su versión."
         if evento.tipo == ALTA_APROBADA:
             return "Inicia sesión con tu cuenta de Petly para ingresar al panel de tu albergue."
         if evento.solicitud_alta_id:
@@ -226,6 +254,7 @@ class NotificacionViewSet(viewsets.GenericViewSet):
         qs = SolicitudEvento.objects.select_related(
             "solicitud__mascota", "solicitud__albergue", "mascota_coincidente__albergue",
             "seguimiento", "evento_adopcion__albergue", "publicacion_afiche__albergue", "solicitud_alta",
+            "codigo_firma_privado__contrato",
         )
         usuario = self.request.user
         alta_propia = Q(destinatario=usuario, solicitud_alta__solicitante=usuario, tipo=ALTA_APROBADA)
@@ -236,7 +265,7 @@ class NotificacionViewSet(viewsets.GenericViewSet):
             ).select_related("solicitud_alta").order_by("-ocurrido_en", "-id")
         if usuario.rol == User.Rol.ALBERGUE:
             return qs.filter(
-                alta_propia | (Q(tipo__in=MENSAJES_ALBERGUE) &
+                alta_propia | Q(tipo=SolicitudEvento.Tipo.CODIGO_FIRMA_CONTRATO, destinatario=usuario) | (Q(tipo__in=set(MENSAJES_ALBERGUE) - {SolicitudEvento.Tipo.CODIGO_FIRMA_CONTRATO}) &
                     (Q(solicitud__albergue__usuario=usuario) | Q(publicacion_afiche__albergue__usuario=usuario))),
             ).order_by("-ocurrido_en", "-id")
         if usuario.rol != User.Rol.ADOPTANTE:
@@ -257,11 +286,13 @@ class NotificacionViewSet(viewsets.GenericViewSet):
             seguimiento__programado_para__lte=ahora + timedelta(hours=24),
         )
         avisos_adopcion = (
-            Q(visible_adoptante=True, tipo__in=MENSAJES)
+            Q(tipo=SolicitudEvento.Tipo.CODIGO_FIRMA_CONTRATO, destinatario=usuario)
+            | (Q(visible_adoptante=True, tipo__in=MENSAJES)
             & (Q(solicitud__adoptante=usuario) | Q(destinatario=usuario, tipo__in=TIPOS_AVISO_DIRECTO))
             & (Q(evento_adopcion__isnull=True) | Q(evento_adopcion__albergue__activo=True))
             & (~Q(tipo=SolicitudEvento.Tipo.RECORDATORIO_REPORTE) | ventana_tres_dias)
             & (~Q(tipo=SolicitudEvento.Tipo.REPORTE_1_DIA) | ventana_un_dia)
+            )
         )
         return qs.filter(alta_propia | avisos_adopcion).order_by("-ocurrido_en", "-id")
 
@@ -280,6 +311,8 @@ class NotificacionViewSet(viewsets.GenericViewSet):
         return Response(CriteriosAvisoSerializer(instance).data)
 
     def list(self, request):
+        from apps.contratos.firmas_codigo import redactar_codigos_vencidos
+        redactar_codigos_vencidos()
         qs = self.get_queryset()
         page = self.paginate_queryset(qs)
         response = self.get_paginated_response(self.get_serializer(page, many=True).data)

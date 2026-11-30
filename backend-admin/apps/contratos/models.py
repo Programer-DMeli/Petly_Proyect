@@ -10,6 +10,10 @@ from .storage import PrivateContractStorage
 class ContratoAdopcion(models.Model):
     """Versión inmutable del documento generado y su estado en el proveedor."""
 
+    class ModoFirma(models.TextChoices):
+        PROVEEDOR = "PROVEEDOR", "Proveedor externo"
+        CODIGO = "CODIGO", "Código privado Petly"
+
     class Estado(models.TextChoices):
         BORRADOR = "BORRADOR", "Borrador"
         PENDIENTE_FIRMA = "PENDIENTE_FIRMA", "Pendiente de envío"
@@ -26,6 +30,7 @@ class ContratoAdopcion(models.Model):
         related_name="contrato_adopcion",
     )
     estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.BORRADOR, db_index=True)
+    modo_firma = models.CharField(max_length=12, choices=ModoFirma.choices, default=ModoFirma.PROVEEDOR)
     proveedor = models.CharField(max_length=80, blank=True)
     proveedor_documento_id = models.CharField(max_length=160, null=True, blank=True, unique=True)
     url_firma = models.URLField(max_length=1000, blank=True)
@@ -53,6 +58,55 @@ class ContratoAdopcion(models.Model):
 
     def __str__(self):
         return f"Contrato {self.public_id} · solicitud {self.solicitud_id} · {self.get_estado_display()}"
+
+
+class CodigoFirmaContrato(models.Model):
+    """Código efímero: hash de validación y ciphertext solo para la notificación privada."""
+
+    class RolFirmante(models.TextChoices):
+        ADOPTANTE = "ADOPTANTE", "Adoptante"
+        ALBERGUE = "ALBERGUE", "Responsable del albergue"
+
+    contrato = models.ForeignKey(ContratoAdopcion, on_delete=models.CASCADE, related_name="codigos_firma")
+    firmante = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="codigos_firma_contrato")
+    rol_firmante = models.CharField(max_length=12, choices=RolFirmante.choices)
+    version_hash = models.CharField(max_length=64)
+    codigo_hash = models.CharField(max_length=128)
+    codigo_cifrado = models.TextField(blank=True)
+    notificacion = models.OneToOneField(
+        "acceso.SolicitudEvento", on_delete=models.CASCADE, related_name="codigo_firma_privado",
+    )
+    vence_en = models.DateTimeField(db_index=True)
+    intentos = models.PositiveSmallIntegerField(default=0)
+    reenvios = models.PositiveSmallIntegerField(default=0)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    usado_en = models.DateTimeField(null=True, blank=True)
+    invalidado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]
+        indexes = [
+            models.Index(fields=["contrato", "firmante", "version_hash", "creado_en"], name="firma_code_active_idx"),
+        ]
+
+
+class ConsentimientoFirmaContrato(models.Model):
+    """Constancia de aceptación de una versión exacta por una parte."""
+
+    contrato = models.ForeignKey(ContratoAdopcion, on_delete=models.PROTECT, related_name="consentimientos")
+    firmante = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="firmas_contrato")
+    rol_firmante = models.CharField(max_length=12, choices=CodigoFirmaContrato.RolFirmante.choices)
+    version_hash = models.CharField(max_length=64)
+    consentido_en = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["consentido_en", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["contrato", "version_hash", "rol_firmante"],
+                name="firma_contrato_rol_version_unica",
+            ),
+        ]
 
 
 class EventoWebhookFirma(models.Model):

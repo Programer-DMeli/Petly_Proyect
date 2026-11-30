@@ -83,14 +83,25 @@ class TitularContratoTest(APITestCase):
         self.assertEqual(datos["adoptanteDocumento"], "CE1234")
         self.assertEqual(datos["adoptanteCorreo"], "rosa@example.test")
 
+    def test_prefiere_kyc_de_la_cuenta_a_ficha_legacy_incompleta(self):
+        self.adoptante.usuario_spring_id = None
+        self.adoptante.save(update_fields=["usuario_spring_id"])
+        self.solicitud.postulante = Postulante.objects.create(documento_numero="", nombres="", apellidos="")
+        self.solicitud.save(update_fields=["postulante"])
+        self.verificacion(VerificacionKyc.Estado.VERIFICADO)
+        self.assertEqual(self.generar().status_code, 409)
+        contrato = ContratoAdopcion.objects.get(solicitud=self.solicitud)
+        self.assertEqual(contrato.snapshot["adoptanteNombre"], "Ana Pérez")
+        self.assertEqual(contrato.snapshot["adoptanteDocumento"], "01234567")
+
     def test_sin_kyc_no_usa_el_documento_del_cuestionario_ni_de_una_ficha(self):
         self.solicitud.postulante = Postulante.objects.create(documento_numero="99999999")
         self.solicitud.save(update_fields=["postulante"])
-        self.assert_falta("Falta el documento de identidad del titular")
+        self.assert_falta("No encontramos una verificación aprobada vinculada a la cuenta adoptante")
 
     def test_kyc_sin_aprobar(self):
         self.verificacion(VerificacionKyc.Estado.RECHAZADO_MANUAL)
-        self.assert_falta("requiere una verificación de identidad (KYC) aprobada")
+        self.assert_falta("aún no está aprobada")
 
     def test_kyc_sin_numero_de_documento(self):
         self.verificacion(VerificacionKyc.Estado.VERIFICADO, dni="")

@@ -68,6 +68,13 @@ def cambiar_estado_solicitud(solicitud_id, nuevo_estado, usuario, observaciones=
             raise ValidationError({
                 "estado": "La adopción solo puede cerrarse con un contrato firmado y entregado.",
             })
+        if contrato.modo_firma == ContratoAdopcion.ModoFirma.CODIGO:
+            from apps.contratos.models import CodigoFirmaContrato, ConsentimientoFirmaContrato
+            roles = set(ConsentimientoFirmaContrato.objects.filter(
+                contrato=contrato, version_hash=contrato.contenido_sha256,
+            ).values_list("rol_firmante", flat=True))
+            if roles != set(CodigoFirmaContrato.RolFirmante.values):
+                raise ValidationError({"estado": "Falta el consentimiento vigente de ambas partes para esta versión del contrato."})
 
     requiere_motivo = nuevo_estado in (
         SolicitudAdopcion.Estado.OBSERVADA,

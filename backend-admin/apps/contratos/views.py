@@ -16,11 +16,15 @@ from rest_framework.views import APIView
 from apps.acceso.models import SolicitudAdopcion, User
 from .models import ContratoAdopcion
 from .providers import ErrorProveedorFirma, ProveedorNoConfigurado, obtener_adaptador_firma
-from .serializers import ContratoAdopcionSerializer, EventoProveedorSerializer
+from .serializers import (ContratoAdopcionSerializer, ConfirmarCodigoFirmaSerializer,
+                          EventoProveedorSerializer, SolicitarCodigoFirmaSerializer)
+from .models import CodigoFirmaContrato, ConsentimientoFirmaContrato
+from .firmas_codigo import emitir_codigo, confirmar_firma
 from .services import (
     TerminosContratoNoConfigurados,
     crear_borrador,
     enviar_a_firma,
+    sincronizar_version_codigo,
     procesar_evento_proveedor,
 )
 
@@ -36,14 +40,62 @@ class ContratoViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         qs = ContratoAdopcion.objects.select_related(
             "solicitud", "solicitud__adoptante", "solicitud__albergue"
-        )
+        ).prefetch_related("consentimientos")
         if user.is_staff:
-            return qs
-        if user.rol == User.Rol.ADOPTANTE:
-            return qs.filter(solicitud__adoptante=user)
-        if user.rol == User.Rol.ALBERGUE and hasattr(user, "albergue"):
-            return qs.filter(solicitud__albergue=user.albergue)
-        return qs.none()
+            pass
+        elif user.rol == User.Rol.ADOPTANTE:
+            qs = qs.filter(solicitud__adoptante=user)
+        elif user.rol == User.Rol.ALBERGUE and hasattr(user, "albergue"):
+            qs = qs.filter(solicitud__albergue=user.albergue)
+        else:
+            qs = qs.none()
+        solicitud_id = self.request.query_params.get("solicitud_id")
+        if solicitud_id is not None:
+            try:
+                solicitud_id = int(solicitud_id)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({"solicitud_id": "Debe ser un identificador válido."}) from exc
+            if solicitud_id < 1:
+                raise ValidationError({"solicitud_id": "Debe ser un identificador válido."})
+            qs = qs.filter(solicitud_id=solicitud_id)
+        return qs
+
+    @action(detail=True, methods=["post"], url_path="firma/codigo")
+    def solicitar_codigo(self, request, public_id=None):
+        contrato = self.get_object()
+        serializer = SolicitarCodigoFirmaSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            registro, enviado = emitir_codigo(
+                contrato.pk, request.user,
+                reenviar=serializer.validated_data["reenviar"],
+                version_hash=serializer.validated_data["version_hash"],
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({"detail": exc.messages}) from exc
+        contrato.refresh_from_db()
+        response = Response({
+            **ContratoAdopcionSerializer(contrato, context={"request": request}).data,
+            "expira_en": registro.vence_en, "version_hash": registro.version_hash,
+            "reenviado": enviado, "reenvios_restantes": max(0, 3 - registro.reenvios),
+        })
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    @action(detail=True, methods=["post"], url_path="firma/confirmar")
+    def confirmar_codigo(self, request, public_id=None):
+        contrato = self.get_object()
+        serializer = ConfirmarCodigoFirmaSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            _, contrato = confirmar_firma(contrato.pk, request.user, data["codigo"], data["version_hash"], data["acepta"])
+        except DjangoValidationError as exc:
+            raise ValidationError({"detail": exc.messages}) from exc
+        contrato.refresh_from_db()
+        response = Response(ContratoAdopcionSerializer(contrato, context={"request": request}).data)
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     @action(detail=True, methods=["get"], url_path="descargar")
     def descargar(self, request, public_id=None):
@@ -74,10 +126,29 @@ class GenerarContratoView(APIView):
         ):
             return Response({"detail": "Solo el albergue propietario puede generar este contrato."}, status=403)
 
+        existente = ContratoAdopcion.objects.filter(solicitud=solicitud).first()
+        modo_firma = existente.modo_firma if existente else request.data.get(
+            "modo_firma", ContratoAdopcion.ModoFirma.PROVEEDOR,
+        )
+        if modo_firma not in ContratoAdopcion.ModoFirma.values:
+            return Response({"detail": "Mecanismo de firma no reconocido."}, status=400)
         try:
-            contrato, creado = crear_borrador(solicitud.pk, request.user)
+            contrato, creado = crear_borrador(solicitud.pk, request.user, modo_firma=modo_firma)
         except DjangoValidationError as exc:
             raise ValidationError({"detail": exc.messages}) from exc
+        if contrato.modo_firma == ContratoAdopcion.ModoFirma.CODIGO:
+            try:
+                contrato = sincronizar_version_codigo(contrato.pk)
+            except TerminosContratoNoConfigurados as exc:
+                contrato.refresh_from_db()
+                return Response({
+                    "detail": str(exc),
+                    "contrato": ContratoAdopcionSerializer(contrato).data,
+                }, status=status.HTTP_409_CONFLICT)
+            return Response(
+                ContratoAdopcionSerializer(contrato).data,
+                status=status.HTTP_201_CREATED if creado else status.HTTP_200_OK,
+            )
         try:
             contrato = enviar_a_firma(contrato.pk)
         except TerminosContratoNoConfigurados as exc:
@@ -186,6 +257,12 @@ class RegistrarEntregaContratoView(APIView):
                 return Response({"detail": "Solo el albergue propietario registra la entrega."}, status=403)
             if contrato.estado != ContratoAdopcion.Estado.FIRMADO or not contrato.documento_firmado:
                 return Response({"detail": "Se requieren ambas firmas y el documento final antes de la entrega."}, status=409)
+            if contrato.modo_firma == ContratoAdopcion.ModoFirma.CODIGO:
+                roles = set(ConsentimientoFirmaContrato.objects.filter(
+                    contrato=contrato, version_hash=contrato.contenido_sha256,
+                ).values_list("rol_firmante", flat=True))
+                if roles != set(CodigoFirmaContrato.RolFirmante.values):
+                    return Response({"detail": "Falta el consentimiento vigente del adoptante o del responsable del albergue."}, status=409)
             serializer = ConfirmarEntregaSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             try:

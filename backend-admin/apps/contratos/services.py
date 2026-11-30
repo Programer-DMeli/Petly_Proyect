@@ -21,16 +21,13 @@ class TerminosContratoNoConfigurados(Exception):
 def _datos_titular(solicitud):
     cuenta = solicitud.adoptante
     ficha = solicitud.postulante
-    if ficha and (not cuenta or not cuenta.usuario_spring_id):
-        nombre = ficha.nombre_completo.strip()
-        documento = ficha.documento_numero.strip()
-        correo = ((cuenta.email if cuenta else "") or ficha.email).strip()
-    elif cuenta:
+    verificacion = None
+    if cuenta:
         verificacion = VerificacionKyc.objects.select_for_update().filter(adoptante=cuenta).first()
-        if not verificacion:
-            raise ValidationError("Falta el documento de identidad del titular. El adoptante debe completar su verificación de identidad (KYC).")
+
+    if verificacion:
         if verificacion.estado not in (VerificacionKyc.Estado.VERIFICADO, VerificacionKyc.Estado.APROBADO_MANUAL):
-            raise ValidationError("El documento de identidad del titular requiere una verificación de identidad (KYC) aprobada.")
+            raise ValidationError("La verificación de identidad vinculada a la cuenta adoptante aún no está aprobada.")
         nombres = verificacion.nombres.strip()
         apellidos = verificacion.apellidos.strip()
         if not nombres or not apellidos:
@@ -38,6 +35,17 @@ def _datos_titular(solicitud):
         nombre = f"{nombres} {apellidos}"
         documento = verificacion.dni.strip()
         correo = cuenta.email.strip()
+    elif ficha and (not cuenta or not cuenta.usuario_spring_id):
+        # Compatibilidad histórica: solicitudes antiguas aún ligadas a una ficha
+        # de postulante pueden usar esos datos cuando no hay una cuenta federada.
+        nombre = ficha.nombre_completo.strip()
+        documento = ficha.documento_numero.strip()
+        correo = ((cuenta.email if cuenta else "") or ficha.email).strip()
+    elif cuenta:
+        raise ValidationError(
+            "No encontramos una verificación aprobada vinculada a la cuenta adoptante de esta solicitud. "
+            "Comprueba que el adoptante del caso sea la misma cuenta que completó la verificación."
+        )
     else:
         raise ValidationError("La solicitud no tiene un titular vinculado ni una ficha de postulante.")
 
@@ -68,12 +76,19 @@ def _renderizar_contrato(snapshot):
 
 
 @transaction.atomic
-def crear_borrador(solicitud_id, actor):
+def crear_borrador(solicitud_id, actor, modo_firma=ContratoAdopcion.ModoFirma.PROVEEDOR):
     solicitud = SolicitudAdopcion.objects.select_for_update().select_related(
         "postulante", "mascota", "albergue", "albergue__usuario", "adoptante"
     ).get(pk=solicitud_id)
     if solicitud.estado != SolicitudAdopcion.Estado.APROBADA:
         raise ValidationError("Solo se genera contrato para una solicitud aprobada.")
+    if modo_firma == ContratoAdopcion.ModoFirma.CODIGO:
+        if solicitud.estado_revision_veterinaria != SolicitudAdopcion.RevisionVeterinaria.APTA:
+            raise ValidationError("Aprueba la revisión veterinaria antes de generar el contrato.")
+        if not solicitud.fecha_recojo_programado:
+            raise ValidationError("Programa el recojo antes de generar el contrato.")
+        if not solicitud.adoptante_id:
+            raise ValidationError("La solicitud necesita una cuenta adoptante para enviarle su código privado.")
 
     existente = ContratoAdopcion.objects.filter(solicitud=solicitud).first()
     if existente:
@@ -107,6 +122,7 @@ def crear_borrador(solicitud_id, actor):
         contenido_sha256=hashlib.sha256(contenido.encode("utf-8")).hexdigest(),
         snapshot=snapshot,
         creado_por=actor,
+        modo_firma=modo_firma,
     )
     SolicitudEvento.objects.create(
         solicitud=solicitud,
@@ -116,6 +132,52 @@ def crear_borrador(solicitud_id, actor):
         actor=actor,
     )
     return contrato, True
+
+
+def validar_terminos_firma_codigo():
+    if not settings.ADOPTION_CONTRACT_TERMS.strip():
+        raise TerminosContratoNoConfigurados("Configura los términos del contrato antes de solicitar firmas.")
+    if not settings.ADOPTION_CONTRACT_TERMS_VERSION.strip():
+        raise TerminosContratoNoConfigurados("Configura la versión de los términos antes de solicitar firmas.")
+    if not settings.ADOPTION_CONTRACT_TERMS_APPROVED_BY.strip() or not settings.ADOPTION_CONTRACT_TERMS_APPROVED:
+        raise TerminosContratoNoConfigurados("Registra quién aprobó los términos y confirma su revisión antes de solicitar firmas.")
+
+
+@transaction.atomic
+def sincronizar_version_codigo(contrato_id):
+    """Fija el texto de términos actual e invalida códigos si cambia la versión."""
+    contrato = ContratoAdopcion.objects.select_for_update().get(pk=contrato_id)
+    if contrato.modo_firma != ContratoAdopcion.ModoFirma.CODIGO:
+        return contrato
+    validar_terminos_firma_codigo()
+    if contrato.estado == ContratoAdopcion.Estado.FIRMADO:
+        return contrato
+    snapshot = dict(contrato.snapshot)
+    snapshot.update({
+        "terminos": settings.ADOPTION_CONTRACT_TERMS.strip(),
+        "terminosVersion": settings.ADOPTION_CONTRACT_TERMS_VERSION.strip(),
+        "terminosAprobadosPor": settings.ADOPTION_CONTRACT_TERMS_APPROVED_BY.strip(),
+    })
+    contenido = _renderizar_contrato(snapshot)
+    nuevo_hash = hashlib.sha256(contenido.encode("utf-8")).hexdigest()
+    if nuevo_hash == contrato.contenido_sha256:
+        return contrato
+    from .models import CodigoFirmaContrato
+    ahora = timezone.now()
+    avisos = CodigoFirmaContrato.objects.filter(
+        contrato=contrato, usado_en__isnull=True, invalidado_en__isnull=True,
+    )
+    for codigo in avisos:
+        codigo.codigo_cifrado = ""
+        codigo.invalidado_en = ahora
+        codigo.save(update_fields=["codigo_cifrado", "invalidado_en"])
+        SolicitudEvento.objects.filter(pk=codigo.notificacion_id).update(descripcion="")
+    contrato.snapshot = snapshot
+    contrato.contenido_html = contenido
+    contrato.contenido_sha256 = nuevo_hash
+    contrato.estado = ContratoAdopcion.Estado.BORRADOR
+    contrato.save(update_fields=["snapshot", "contenido_html", "contenido_sha256", "estado", "actualizado_en"])
+    return contrato
 
 
 def enviar_a_firma(contrato_id):
