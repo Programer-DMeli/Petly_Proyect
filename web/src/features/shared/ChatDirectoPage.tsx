@@ -573,8 +573,8 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                     onChange={e => shelter ? setFile(e.target.files?.[0] ?? null) : chooseFile(e.target.files?.[0] ?? null)} disabled={!thread.conversacion.puede_enviar} />
                 </label>
                 {shelter && file && <p className="chat-directo-compose__filename">{file.name}</p>}
-                <button type="submit" aria-label={!shelter ? 'Enviar mensaje' : undefined} disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>
-                  {busy ? 'Enviando…' : shelter ? 'Enviar' : <PetlyIcon name="send" />}
+                <button type="submit" aria-label={!shelter ? (busy ? 'Enviando mensaje' : 'Enviar mensaje') : undefined} aria-busy={busy} disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>
+                  {shelter ? (busy ? 'Enviando…' : 'Enviar') : <PetlyIcon name="send" />}
                 </button>
                 {!shelter && <small className="adopter-chat__attachment-hint">Adjunto (JPG, PNG o PDF; máximo 10 MB)</small>}
               </form>
