@@ -243,6 +243,43 @@ class SesionRenovableTest {
     }
 
     @Test
+    void soloAdminDaDeBajaOtraCuentaYRevocaSusAccesos() throws Exception {
+        Usuario cuenta = usuario();
+        jdbc.update("INSERT INTO acceso_user (id, usuario_spring_id) VALUES (?, ?)", -cuenta.getId(), cuenta.getId());
+        var sesionCuenta = sesiones.iniciar(cuenta);
+        String autorizacionCuenta = "Bearer " + sesionCuenta.acceso().getToken();
+        String alias = UUID.randomUUID().toString();
+        Usuario admin = usuarios.saveAndFlush(
+                new Usuario(alias, alias + "@petly.test", passwords.encode(PASSWORD), Usuario.Rol.ADMIN));
+        String autorizacionAdmin = "Bearer " + sesiones.iniciar(admin).acceso().getToken();
+        String ruta = "/api/admin/usuarios/" + cuenta.getId();
+
+        mvc.perform(delete(ruta).header("Authorization", autorizacionCuenta)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/usuarios/" + admin.getId()).header("Authorization", autorizacionAdmin))
+                .andExpect(status().isConflict());
+        for (int intento = 0; intento < 2; intento++) {
+            mvc.perform(delete(ruta).header("Authorization", autorizacionAdmin)).andExpect(status().isNoContent());
+        }
+
+        assertTrue(usuarios.findById(cuenta.getId()).orElseThrow().isCuentaEliminada());
+        assertEquals(Boolean.FALSE, jdbc.queryForObject("SELECT is_active FROM acceso_user WHERE usuario_spring_id = ?",
+                Boolean.class, cuenta.getId()));
+        mvc.perform(get("/api/admin/usuarios").header("Authorization", autorizacionAdmin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + cuenta.getId() + ")]").isEmpty());
+        mvc.perform(get("/api/auth/me").header("Authorization", autorizacionCuenta)).andExpect(status().isUnauthorized());
+        refresh(sesionCuenta.renovacion(), UUID.randomUUID().toString(), 401);
+        mvc.perform(post("/api/auth/login").contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(java.util.Map.of("correo", cuenta.getCorreo(), "password", PASSWORD))))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/auditoria").header("Authorization", autorizacionAdmin)
+                .param("actorId", admin.getId().toString()).param("accion", "USUARIO_BAJA_ADMINISTRATIVA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].recursoId").value(cuenta.getId().toString()));
+    }
+
+    @Test
     void listadoYResumenDeUsuariosExcluyenLasBajas() throws Exception {
         String alias = UUID.randomUUID().toString();
         Usuario admin = usuarios.saveAndFlush(

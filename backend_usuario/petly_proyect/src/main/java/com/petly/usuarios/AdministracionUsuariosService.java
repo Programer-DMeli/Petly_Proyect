@@ -1,8 +1,10 @@
 package com.petly.usuarios;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,16 +23,18 @@ public class AdministracionUsuariosService {
     private final SincronizarRolDjango sincronizadorDjango;
     private final AuditoriaService auditoria;
     private final SesionRenovableService sesiones;
+    private final JdbcTemplate jdbc;
 
     public AdministracionUsuariosService(
             UsuarioRepository usuarios,
             SincronizarRolDjango sincronizadorDjango,
             AuditoriaService auditoria,
-            SesionRenovableService sesiones) {
+            SesionRenovableService sesiones, JdbcTemplate jdbc) {
         this.usuarios = usuarios;
         this.sincronizadorDjango = sincronizadorDjango;
         this.auditoria = auditoria;
         this.sesiones = sesiones;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -189,5 +193,33 @@ public class AdministracionUsuariosService {
                     Long.toString(usuarioId));
         }
         return UsuarioAdministracionResponse.desde(objetivo);
+    }
+
+    @Transactional
+    public void darDeBaja(long actorId, long usuarioId) {
+        if (actorId <= 0 || usuarioId <= 0) {
+            throw new ApiException(400, "Los identificadores de cuenta deben ser positivos.");
+        }
+        var ahora = java.time.LocalDateTime.now();
+        Usuario actor = usuarios.bloquearPorRol(Usuario.Rol.ADMIN).stream()
+                .filter(admin -> admin.getId().equals(actorId)
+                        && !admin.isCuentaEliminada() && !admin.tieneSuspensionVigente(ahora))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(403, "Solo ADMIN puede dar de baja cuentas."));
+        if (actorId == usuarioId) {
+            throw new ApiException(409, "No puedes dar de baja tu propia cuenta.");
+        }
+        Usuario objetivo = usuarios.bloquearPorId(usuarioId)
+                .orElseThrow(() -> new ApiException(404, "No se encontró la cuenta."));
+        if (objetivo.isCuentaEliminada()) return;
+
+        objetivo.setCuentaEliminada(true);
+        objetivo.setPasswordHash("!" + UUID.randomUUID());
+        objetivo.setTokenVersion(objetivo.getTokenVersion() + 1);
+        usuarios.saveAndFlush(objetivo);
+        jdbc.update("UPDATE acceso_user SET is_active = FALSE WHERE usuario_spring_id = ?", usuarioId);
+        sesiones.revocarTodas(usuarioId);
+        auditoria.registrar(actorId, actor.getRol().name(), "USUARIO_BAJA_ADMINISTRATIVA", "USUARIO",
+                Long.toString(usuarioId));
     }
 }

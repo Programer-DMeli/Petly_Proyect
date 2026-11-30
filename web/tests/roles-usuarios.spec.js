@@ -22,6 +22,11 @@ for (const ancho of [1440, 390]) {
       if (path === '/api/auth/login') return responder({ token: 'test-admin', expiresIn: 3600, user: identidad });
       if (path === '/api/auth/me') return responder(identidad);
       if (path === '/api/admin/usuarios') return fallar ? responder({ detail: 'Servicio no disponible.' }, 503) : responder(usuarios);
+      if (path === '/api/admin/usuarios/4' && route.request().method() === 'DELETE') {
+        cambios.push('baja');
+        usuarios = usuarios.filter(cuenta => cuenta.id !== 4);
+        return route.fulfill({ status: 204 });
+      }
       if (path.endsWith('/4/reactivacion')) {
         cambios.push('reactivacion');
         usuarios = usuarios.map(cuenta => cuenta.id === 4 ? { ...cuenta, cuentaSuspendida: false } : cuenta);
@@ -122,5 +127,19 @@ for (const ancho of [1440, 390]) {
     await reactivacion.getByRole('button', { name: 'Confirmar reactivación' }).press('Enter');
     await expect(fila.getByRole('button', { name: 'Activa. Suspender cuenta', exact: true })).toBeVisible();
     expect(cambios.at(-1)).toBe('reactivacion');
+
+    const papelera = fila.getByRole('button', { name: 'Eliminar cuenta de ' + correo, exact: true });
+    await papelera.press('Enter');
+    const baja = page.getByRole('dialog', { name: '¿Eliminar esta cuenta?' });
+    await expect(baja).toContainText(correo);
+    await baja.getByRole('button', { name: 'Cancelar' }).press('Enter');
+    await expect(papelera).toBeFocused();
+    expect(cambios).not.toContain('baja');
+    await papelera.click();
+    await baja.getByRole('button', { name: 'Eliminar cuenta', exact: true }).press('Enter');
+    await expect(fila).toHaveCount(0);
+    await expect(page.getByText(/se dio de baja/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Actualizar lista' })).toBeFocused();
+    expect(cambios.filter(cambio => cambio === 'baja')).toHaveLength(1);
   });
 }

@@ -2,7 +2,8 @@
 -- En produccion las crea Django; Spring solo las consulta por JDBC.
 CREATE TABLE IF NOT EXISTS acceso_user (
     id BIGINT PRIMARY KEY,
-    usuario_spring_id BIGINT NULL
+    usuario_spring_id BIGINT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE IF NOT EXISTS albergues (

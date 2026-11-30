@@ -102,6 +102,14 @@
 
 .admin-user-roles__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .admin-user-roles__controls > button { min-height: 2.75rem; padding-inline: 0.55rem; font-size: 0.8rem; }
+.admin-user-roles__controls > .admin-user-roles__delete {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.75rem;
+  padding: 0;
+  border-radius: .7rem;
+}
 .admin-user-roles .admin-user-roles__danger { background: #fce5e1; border-color: #e9beb9; color: var(--roles-danger); }
 .admin-user-roles .admin-user-roles__danger:not(:disabled):hover { background: #f9d5ce; }
 .admin-user-roles :is(a, button, input, select, summary, textarea):focus-visible { outline: 2px solid var(--petly-primary-dark); outline-offset: 2px; }
