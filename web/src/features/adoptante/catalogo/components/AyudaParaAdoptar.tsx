@@ -9,8 +9,24 @@ import './ayuda-para-adoptar.css';
 type Pregunta = { id: string; pregunta: string; respuesta: string };
 type Categoria = { id: string; nombre: string; preguntas: Pregunta[] };
 type Cuidados = { mensaje: string; consejos: { categoria: string; titulo: string; contenido: string }[] };
+type AyudaActiva = 'preguntas' | 'cuidados' | null;
 
 export default function AyudaParaAdoptar({ mascotas }: { mascotas: Pet[] }) {
+  const [activa, setActiva] = useState<AyudaActiva>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!activa) return;
+    const frame = window.requestAnimationFrame(() => {
+      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activa]);
+
+  function alternar(panel: Exclude<AyudaActiva, null>) {
+    setActiva(actual => actual === panel ? null : panel);
+  }
+
   return <section className="ayuda-adopcion" aria-labelledby="ayuda-adopcion-titulo">
     <header className="ayuda-adopcion__encabezado">
       <PetlyIcon name="message" />
@@ -19,29 +35,64 @@ export default function AyudaParaAdoptar({ mascotas }: { mascotas: Pet[] }) {
       <p>Resuelve tus dudas y descubre cómo cuidar a tu futuro compañero.</p>
     </header>
     <div className="ayuda-adopcion__columnas">
-      <details className="ayuda-adopcion__tarjeta">
-        <summary>
+      <article className={`ayuda-adopcion__tarjeta${activa === 'preguntas' ? ' ayuda-adopcion__tarjeta--activa' : ''}`}>
+        <button
+          type="button"
+          className="ayuda-adopcion__disparador"
+          aria-expanded={activa === 'preguntas'}
+          aria-controls={activa === 'preguntas' ? 'ayuda-adopcion-detalle' : undefined}
+          onClick={() => alternar('preguntas')}
+        >
           <span className="ayuda-adopcion__icono"><PetlyIcon name="message" /></span>
           <span className="ayuda-adopcion__texto">
             <strong>Preguntas frecuentes</strong>
             <span>Resuelve tus dudas sobre el proceso de adopción, las solicitudes y la compatibilidad.</span>
-            <span className="ayuda-adopcion__accion">Ver preguntas frecuentes <PetlyIcon name="forward" /></span>
+            <span className="ayuda-adopcion__accion">
+              {activa === 'preguntas' ? 'Ocultar preguntas frecuentes' : 'Ver preguntas frecuentes'} <PetlyIcon name="forward" />
+            </span>
           </span>
-        </summary>
-        <PreguntasFrecuentes />
-      </details>
-      <details className="ayuda-adopcion__tarjeta">
-        <summary>
+        </button>
+      </article>
+      <article className={`ayuda-adopcion__tarjeta${activa === 'cuidados' ? ' ayuda-adopcion__tarjeta--activa' : ''}`}>
+        <button
+          type="button"
+          className="ayuda-adopcion__disparador"
+          aria-expanded={activa === 'cuidados'}
+          aria-controls={activa === 'cuidados' ? 'ayuda-adopcion-detalle' : undefined}
+          onClick={() => alternar('cuidados')}
+        >
           <span className="ayuda-adopcion__icono"><PetlyIcon name="paw" /></span>
           <span className="ayuda-adopcion__texto">
             <strong>Cuidados por mascota</strong>
             <span>Conoce los cuidados que necesita tu futuro compañero.</span>
-            <span className="ayuda-adopcion__accion">Consultar cuidados <PetlyIcon name="forward" /></span>
+            <span className="ayuda-adopcion__accion">
+              {activa === 'cuidados' ? 'Ocultar cuidados' : 'Consultar cuidados'} <PetlyIcon name="forward" />
+            </span>
           </span>
-        </summary>
-        <CuidadosMascota mascotas={mascotas} />
-      </details>
+        </button>
+      </article>
     </div>
+    {activa && <section
+      className="ayuda-adopcion__detalle"
+      id="ayuda-adopcion-detalle"
+      ref={panelRef}
+      aria-labelledby={`ayuda-${activa}-titulo`}
+    >
+      <div className="ayuda-adopcion__detalle-cabecera">
+        <div>
+          <span className="ayuda-adopcion__detalle-icono">
+            <PetlyIcon name={activa === 'preguntas' ? 'message' : 'paw'} />
+          </span>
+          <h3 id={`ayuda-${activa}-titulo`}>
+            {activa === 'preguntas' ? 'Preguntas frecuentes' : 'Cuidados por mascota'}
+          </h3>
+        </div>
+        <button type="button" className="ayuda-adopcion__cerrar" onClick={() => setActiva(null)}>
+          Cerrar
+        </button>
+      </div>
+      {activa === 'preguntas' ? <PreguntasFrecuentes /> : <CuidadosMascota mascotas={mascotas} />}
+    </section>}
   </section>;
 }
 
@@ -59,8 +110,7 @@ function PreguntasFrecuentes() {
     return () => controller.abort();
   }, [intento]);
 
-  return <article className="ayuda-adopcion__articulo" aria-labelledby="ayuda-preguntas-titulo">
-    <h3 id="ayuda-preguntas-titulo" className="ayuda-adopcion__sr-only">Preguntas frecuentes</h3>
+  return <article className="ayuda-adopcion__articulo">
     <Feedback error={error} />
     {error && <button type="button" className="secondary" onClick={() => setIntento(valor => valor + 1)}>Reintentar</button>}
     {!categorias && !error && <p role="status">Cargando preguntas…</p>}
@@ -133,8 +183,7 @@ function CuidadosMascota({ mascotas }: { mascotas: Pet[] }) {
   const [seleccion, setSeleccion] = useState('');
   const mascota = mascotas.find(item => String(item.id) === seleccion);
 
-  return <article className="ayuda-adopcion__articulo" aria-labelledby="ayuda-cuidados-titulo">
-    <h3 id="ayuda-cuidados-titulo" className="ayuda-adopcion__sr-only">Cuidados por mascota</h3>
+  return <article className="ayuda-adopcion__articulo">
     {mascotas.length ? <label>Mascota del catálogo
       <select value={mascota ? seleccion : ''} onChange={event => setSeleccion(event.target.value)}>
         <option value="">Selecciona una mascota</option>

@@ -57,17 +57,37 @@
   border-radius: 1.2rem;
   background: var(--petly-surface);
   box-shadow: 0 2px 4px #174a3612;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
 
-.ayuda-adopcion__tarjeta > summary {
+.ayuda-adopcion__tarjeta--activa {
+  border-color: #5ca877;
+  box-shadow: 0 5px 14px #174a3620;
+}
+
+.ayuda-adopcion__tarjeta:has(.ayuda-adopcion__disparador:focus-visible) {
+  outline: 3px solid var(--petly-focus, #3d8d65);
+  outline-offset: 3px;
+}
+
+.ayuda-adopcion__disparador {
   display: flex;
   align-items: flex-start;
+  width: 100%;
   gap: clamp(0.8rem, 1.6vw, 1.4rem);
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
   list-style: none;
   padding: clamp(1rem, 2vw, 1.6rem);
 }
 
-.ayuda-adopcion__tarjeta > summary::-webkit-details-marker { display: none; }
+.ayuda-adopcion__disparador:hover .ayuda-adopcion__accion { text-decoration-thickness: 2px; }
+
+.ayuda-adopcion__tarjeta--activa .ayuda-adopcion__accion svg { transform: rotate(90deg); }
 
 .ayuda-adopcion__icono {
   display: grid;
@@ -110,8 +130,6 @@
 
 .ayuda-adopcion__accion svg { flex: none; }
 
-.ayuda-adopcion__tarjeta[open] .ayuda-adopcion__accion svg { transform: rotate(90deg); }
-
 .ayuda-adopcion__sr-only {
   position: absolute;
   width: 1px;
@@ -128,11 +146,61 @@
   gap: 1rem;
 }
 
+.ayuda-adopcion__detalle {
+  margin-top: 1rem;
+  border: 1px solid var(--petly-border);
+  border-radius: 1.2rem;
+  background: var(--petly-surface);
+  box-shadow: 0 2px 5px #174a3612;
+  overflow: hidden;
+}
+
+.ayuda-adopcion__detalle-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1rem, 2vw, 1.35rem) clamp(1rem, 2vw, 1.5rem);
+  border-bottom: 1px solid var(--petly-border);
+  background: #f7fbf7;
+}
+
+.ayuda-adopcion__detalle-cabecera > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .7rem;
+}
+
+.ayuda-adopcion__detalle-cabecera h3 { margin: 0; color: var(--petly-primary-dark); }
+
+.ayuda-adopcion__detalle-icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: .75rem;
+  color: var(--petly-primary-dark);
+  background: #dff1e4;
+}
+
+.ayuda-adopcion__detalle-icono svg { width: 1.45rem; height: 1.45rem; }
+
+.ayuda-adopcion__cerrar {
+  flex: none;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  color: var(--petly-primary-dark);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--petly-surface);
+  font-weight: 700;
+}
+
 .ayuda-adopcion__articulo {
   min-width: 0;
   padding: clamp(1rem, 2vw, 1.5rem);
-  border-top: 1px solid var(--petly-border);
-  background: var(--petly-surface);
 }
 
 .ayuda-adopcion__articulo h3,
@@ -170,4 +238,9 @@
 
 .ayuda-adopcion__cuidados ul {
   padding-inline-start: 1.25rem;
+}
+
+@media (max-width: 640px) {
+  .ayuda-adopcion__detalle-cabecera { align-items: flex-start; }
+  .ayuda-adopcion__cerrar { padding-inline: .75rem; }
 }
