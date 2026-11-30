@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Form, Link, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Form, Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../components/Feedback';
 import PetlyIcon from '../../../components/PetlyIcon';
 import { ApiError, errorMessage } from '../../../services/http';
@@ -15,7 +14,6 @@ const pageSize = 12;
 function VistaAlbergue({ id }: { id: number }) {
   const [params] = useSearchParams();
   const location = useLocation();
-  const footerContent = useOutletContext<HTMLDivElement | null>();
   const [mascotas, setMascotas] = useState<Pet[]>();
   const updatePreview = useCallback((_id: string, items?: Pet[]) => setMascotas(items), []);
   const resultsId = 'mascotas-del-albergue';
@@ -86,7 +84,7 @@ function VistaAlbergue({ id }: { id: number }) {
           href={href} onPreview={updatePreview}
         />
       </div>}
-      {footerContent && createPortal(<AyudaParaAdoptar mascotas={mascotas ?? []} />, footerContent)}
+      <AyudaParaAdoptar mascotas={mascotas ?? []} />
     </section>
   );
 }

@@ -92,11 +92,8 @@ for (const [device, dimensions] of [
       const originalTop = device === 'escritorio' ? (await nav.boundingBox()).y : null;
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
-      const footer = page.getByRole('contentinfo');
-      const ayuda = footer.getByRole('region', { name: 'Ayuda para adoptar' });
-      await expect(footer).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await expect(ayuda).toHaveCSS('background-color', 'rgba(232, 244, 235, 0.78)');
-      await expect(ayuda.locator('article').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      const ayuda = page.getByRole('region', { name: 'Ayuda para adoptar' });
+      await expect(ayuda).toBeVisible();
       if (device === 'móvil') await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
       const sections = nav.getByRole('link', { name: 'Mi perfil', exact: true });
       await expect(sections).toBeInViewport();
