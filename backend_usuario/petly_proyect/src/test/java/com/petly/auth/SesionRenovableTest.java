@@ -220,6 +220,26 @@ class SesionRenovableTest {
                 .andExpect(jsonPath("$.content[0].actorRol").value("ADMIN"))
                 .andExpect(jsonPath("$.content[0].recursoId").value(cuenta.getId().toString()))
                 .andExpect(jsonPath("$.content[0].ocurridoEn").exists());
+
+        String reactivacion = "/api/admin/usuarios/" + cuenta.getId() + "/reactivacion";
+        String autorizacionSinRolAdmin = "Bearer " + sesiones.iniciar(usuario()).acceso().getToken();
+        mvc.perform(patch(reactivacion).header("Authorization", autorizacionSinRolAdmin))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(reactivacion).header("Authorization", autorizacionAdmin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cuentaSuspendida").value(false));
+        mvc.perform(patch(reactivacion).header("Authorization", autorizacionAdmin))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").header("Authorization", autorizacionCuenta))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(java.util.Map.of("correo", cuenta.getCorreo(), "password", PASSWORD))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/auditoria").header("Authorization", autorizacionAdmin)
+                .param("actorId", admin.getId().toString()).param("accion", "USUARIO_SUSPENSION_LEVANTADA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].recursoId").value(cuenta.getId().toString()));
     }
 
     @Test

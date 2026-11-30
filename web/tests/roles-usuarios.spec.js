@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 const correo = 'persona.con.un.correo.muy.largo.para.verificar.que.se.puede.leer@example.test';
 const cuentas = [
   { id: 4, correo, username: 'perfil-de-prueba', nombres: 'María', apellidos: 'Cruz', rol: 'ADOPTANTE' },
+  { id: 6, correo: 'eliminado+6@petly.invalid', rol: 'ADMIN', cuentaEliminada: true },
+  { id: 7, correo: 'suspendida@example.test', rol: 'ALBERGUE', cuentaSuspendida: true },
   { id: 5, correo: 'refugio@example.test', nombres: 'Sol', apellidos: 'Flores', rol: 'ALBERGUE' },
 ];
 
@@ -11,7 +13,7 @@ for (const ancho of [1440, 390]) {
     await page.setViewportSize({ width: ancho, height: 900 });
     const identidad = { id: '1', correo: 'admin@example.test', rol: 'ADMIN' };
     const cambios = [];
-    let usuarios = cuentas.map(cuenta => ({ ...cuenta, cuentaSuspendida: false }));
+    let usuarios = cuentas.map(cuenta => ({ cuentaSuspendida: false, cuentaEliminada: false, ...cuenta }));
     let fallar = true;
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
@@ -20,6 +22,11 @@ for (const ancho of [1440, 390]) {
       if (path === '/api/auth/login') return responder({ token: 'test-admin', expiresIn: 3600, user: identidad });
       if (path === '/api/auth/me') return responder(identidad);
       if (path === '/api/admin/usuarios') return fallar ? responder({ detail: 'Servicio no disponible.' }, 503) : responder(usuarios);
+      if (path.endsWith('/4/reactivacion')) {
+        cambios.push('reactivacion');
+        usuarios = usuarios.map(cuenta => cuenta.id === 4 ? { ...cuenta, cuentaSuspendida: false } : cuenta);
+        return responder(usuarios[0]);
+      }
       if (path.endsWith('/4/rol') || path.endsWith('/4/suspension')) {
         const datos = route.request().postDataJSON();
         cambios.push(datos);
@@ -59,11 +66,16 @@ for (const ancho of [1440, 390]) {
       await expect(cuenta).toBeVisible();
     }
     await buscar.fill('Albergue');
-    await expect(tabla.locator('tbody tr')).toHaveCount(1);
+    await expect(tabla.locator('tbody tr')).toHaveCount(2);
     await expect(tabla.getByText('refugio@example.test', { exact: true })).toBeVisible();
     await buscar.fill('no-existe');
     await expect(page.getByText('No hay cuentas que coincidan con la búsqueda.')).toBeVisible();
+    await buscar.fill('eliminado+6');
+    await expect(page.getByText('No hay cuentas que coincidan con la búsqueda.')).toBeVisible();
+    await buscar.fill('suspendida@example.test');
+    await expect(tabla.getByText('Suspendida', { exact: true })).toBeVisible();
     await buscar.clear();
+    await expect(tabla.locator('tbody tr')).toHaveCount(3);
 
     const selector = fila.getByLabel('Nuevo rol para ' + correo);
     const guardar = fila.getByRole('button', { name: 'Guardar rol' });
@@ -89,18 +101,26 @@ for (const ancho of [1440, 390]) {
     await expect(cambio).toHaveCount(0);
     expect(cambios).toEqual([{ rol: 'ALBERGUE', motivo: 'Corrección de prueba' }]);
 
-    const acciones = fila.locator('summary');
-    await acciones.press('Enter');
-    const suspender = fila.getByRole('button', { name: 'Suspender cuenta' });
-    await expect(suspender).toBeVisible();
-    await acciones.press('Tab');
-    await expect(suspender).toBeFocused();
-    await suspender.press('Enter');
+    await expect(tabla.locator('summary')).toHaveCount(0);
+    await fila.getByRole('button', { name: 'Activa. Suspender cuenta', exact: true }).click();
     const suspension = page.getByRole('dialog', { name: 'Suspender cuenta' });
     await expect(suspension.getByRole('button', { name: 'Confirmar suspensión' })).toBeDisabled();
     await suspension.getByLabel('Motivo (obligatorio)').fill('Suspensión de prueba');
     await suspension.getByRole('button', { name: 'Confirmar suspensión' }).press('Enter');
     await expect(fila.getByText('Suspendida', { exact: true })).toBeVisible();
+    await expect(page.getByText(/quedó suspendida/)).toBeVisible();
+    await expect(tabla.locator('tbody tr')).toHaveCount(3);
     expect(cambios.at(-1)).toEqual({ motivo: 'Suspensión de prueba', hasta: null });
+
+    const suspendida = fila.getByRole('button', { name: 'Suspendida. Reactivar cuenta', exact: true });
+    await suspendida.press('Enter');
+    const reactivacion = page.getByRole('dialog', { name: 'Reactivar cuenta' });
+    await reactivacion.getByRole('button', { name: 'Cancelar' }).press('Enter');
+    await expect(suspendida).toBeFocused();
+    expect(cambios).not.toContain('reactivacion');
+    await suspendida.press('Enter');
+    await reactivacion.getByRole('button', { name: 'Confirmar reactivación' }).press('Enter');
+    await expect(fila.getByRole('button', { name: 'Activa. Suspender cuenta', exact: true })).toBeVisible();
+    expect(cambios.at(-1)).toBe('reactivacion');
   });
 }

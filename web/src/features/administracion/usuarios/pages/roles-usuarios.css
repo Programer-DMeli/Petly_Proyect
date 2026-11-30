@@ -82,38 +82,26 @@
 .admin-user-roles__badge--admin { background: #fff2db; color: #78520d; }
 .admin-user-roles__badge--albergue { background: #e9f3f5; color: #245b67; }
 .admin-user-roles__badge--suspendida { background: #fff0ed; color: var(--roles-danger); }
-.admin-user-roles__badge--activa::before,
-.admin-user-roles__badge--suspendida::before { width: 0.45rem; height: 0.45rem; flex: none; border-radius: 50%; background: currentColor; content: ''; }
-.admin-user-roles__suspension-detail { display: block; margin-top: 0.35rem; color: var(--petly-text-secondary); font-size: 0.76rem; }
+.admin-user-roles__badge--suspendida::before,
+.admin-user-roles__badge--activa::before { width: 0.45rem; height: 0.45rem; flex: none; border-radius: 50%; background: currentColor; content: ''; }
+
+.admin-user-roles button.admin-user-roles__estado {
+  min-height: 2rem;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+.admin-user-roles button.admin-user-roles__estado:hover:not(:disabled) {
+  border-color: currentColor;
+  background: var(--roles-mint);
+  color: var(--petly-primary-dark);
+}
+.admin-user-roles button.admin-user-roles__estado.admin-user-roles__badge--suspendida:hover:not(:disabled) {
+  background: #fff0ed;
+  color: var(--roles-danger);
+}
 
 .admin-user-roles__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .admin-user-roles__controls > button { min-height: 2.75rem; padding-inline: 0.55rem; font-size: 0.8rem; }
-.admin-user-roles__actions { position: relative; margin: 0; }
-.admin-user-roles__actions summary {
-  display: grid;
-  place-items: center;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.2rem;
-  font-size: 1.35rem;
-  cursor: pointer;
-  list-style: none;
-}
-.admin-user-roles__actions summary::-webkit-details-marker { display: none; }
-.admin-user-roles__actions-panel {
-  position: absolute;
-  z-index: 2;
-  inset-inline-end: 0;
-  inset-block-start: calc(100% + 0.3rem);
-  width: max-content;
-  padding: 0.35rem;
-  border: 1px solid var(--petly-border);
-  border-radius: 0.8rem;
-  background: #fff;
-  box-shadow: 0 0.45rem 1.15rem rgb(17 47 39 / 16%);
-}
-
-.admin-user-roles__actions-panel button { min-height: 2.75rem; }
 .admin-user-roles .admin-user-roles__danger { background: #fce5e1; border-color: #e9beb9; color: var(--roles-danger); }
 .admin-user-roles .admin-user-roles__danger:not(:disabled):hover { background: #f9d5ce; }
 .admin-user-roles :is(a, button, input, select, summary, textarea):focus-visible { outline: 2px solid var(--petly-primary-dark); outline-offset: 2px; }

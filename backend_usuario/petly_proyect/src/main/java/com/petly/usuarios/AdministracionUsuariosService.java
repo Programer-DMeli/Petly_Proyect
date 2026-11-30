@@ -1,7 +1,12 @@
 package com.petly.usuarios;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,21 +26,30 @@ public class AdministracionUsuariosService {
     private final SincronizarRolDjango sincronizadorDjango;
     private final AuditoriaService auditoria;
     private final SesionRenovableService sesiones;
+    private final Set<String> correosVisibles;
 
     public AdministracionUsuariosService(
             UsuarioRepository usuarios,
             SincronizarRolDjango sincronizadorDjango,
             AuditoriaService auditoria,
-            SesionRenovableService sesiones) {
+            SesionRenovableService sesiones,
+            @Value("${PETLY_ADMIN_CORREOS_VISIBLES:}") String correosVisibles) {
         this.usuarios = usuarios;
         this.sincronizadorDjango = sincronizadorDjango;
         this.auditoria = auditoria;
         this.sesiones = sesiones;
+        this.correosVisibles = Arrays.stream(correosVisibles.split(","))
+                .map(String::strip)
+                .filter(correo -> !correo.isEmpty())
+                .map(correo -> correo.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Transactional(readOnly = true)
     public List<UsuarioAdministracionResponse> listar() {
         return usuarios.findAllByOrderByIdAsc().stream()
+                .filter(usuario -> correosVisibles.isEmpty()
+                        || correosVisibles.contains(usuario.getCorreo().toLowerCase(Locale.ROOT)))
                 .map(UsuarioAdministracionResponse::desde)
                 .toList();
     }
@@ -78,9 +92,10 @@ public class AdministracionUsuariosService {
         // Serializa los cambios de administradores para evitar que dos peticiones
         // simultáneas retiren el último rol ADMIN.
         List<Usuario> administradores = usuarios.bloquearPorRol(Usuario.Rol.ADMIN);
-        Usuario actor = administradores.stream().filter(admin -> admin.getId().equals(actorId)).findFirst()
+        Usuario actor = administradores.stream().filter(admin -> admin.getId().equals(actorId) && !admin.isCuentaEliminada()).findFirst()
                 .orElseThrow(() -> new ApiException(403, "Solo ADMIN puede cambiar roles."));
         Usuario objetivo = usuarios.bloquearPorId(usuarioId)
+                .filter(usuario -> !usuario.isCuentaEliminada())
                 .orElseThrow(() -> new ApiException(404, "No se encontró la cuenta."));
         Usuario.Rol rolActual = objetivo.getRol();
         Usuario.Rol rolNuevo = request.rol();
@@ -89,7 +104,7 @@ public class AdministracionUsuariosService {
             throw new ApiException(409, "No puedes cambiar tu propio rol.");
         }
         if (rolActual == Usuario.Rol.ADMIN && rolNuevo != Usuario.Rol.ADMIN
-                && administradores.size() <= 1) {
+                && administradores.stream().filter(admin -> !admin.isCuentaEliminada()).count() <= 1) {
             throw new ApiException(409, "Debe permanecer al menos una cuenta ADMIN.");
         }
 
@@ -127,7 +142,7 @@ public class AdministracionUsuariosService {
         }
         Usuario actor = usuarios.findById(actorId)
                 .orElseThrow(() -> new ApiException(401, "La sesión no identifica una cuenta válida."));
-        if (actor.getRol() != Usuario.Rol.ADMIN) {
+        if (actor.getRol() != Usuario.Rol.ADMIN || actor.isCuentaEliminada()) {
             throw new ApiException(403, "Solo ADMIN puede suspender cuentas.");
         }
         if (actorId == usuarioId) {
@@ -137,10 +152,11 @@ public class AdministracionUsuariosService {
         // Serializa las suspensiones de administradores y evita dejar la plataforma sin uno activo.
         List<Usuario> administradores = usuarios.bloquearPorRol(Usuario.Rol.ADMIN);
         Usuario objetivo = usuarios.bloquearPorId(usuarioId)
+                .filter(usuario -> !usuario.isCuentaEliminada())
                 .orElseThrow(() -> new ApiException(404, "No se encontró la cuenta."));
         if (objetivo.getRol() == Usuario.Rol.ADMIN && administradores.stream()
                 .filter(admin -> !admin.getId().equals(usuarioId))
-                .noneMatch(admin -> !admin.tieneSuspensionVigente(ahora))) {
+                .noneMatch(admin -> !admin.isCuentaEliminada() && !admin.tieneSuspensionVigente(ahora))) {
             throw new ApiException(409, "Debe permanecer al menos una cuenta ADMIN activa.");
         }
 
@@ -154,6 +170,37 @@ public class AdministracionUsuariosService {
         sesiones.revocarTodas(usuarioId);
         auditoria.registrar(actorId, actor.getRol().name(), "USUARIO_SUSPENSION_APLICADA", "USUARIO",
                 Long.toString(usuarioId));
+        return UsuarioAdministracionResponse.desde(objetivo);
+    }
+
+    @Transactional
+    public UsuarioAdministracionResponse reactivarCuenta(long actorId, long usuarioId) {
+        if (actorId <= 0 || usuarioId <= 0) {
+            throw new ApiException(400, "Los identificadores de cuenta deben ser positivos.");
+        }
+
+        var ahora = java.time.LocalDateTime.now();
+        Usuario actor = usuarios.bloquearPorRol(Usuario.Rol.ADMIN).stream()
+                .filter(admin -> admin.getId().equals(actorId)
+                        && !admin.isCuentaEliminada() && !admin.tieneSuspensionVigente(ahora))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(403, "Solo ADMIN puede reactivar cuentas."));
+        Usuario objetivo = usuarios.bloquearPorId(usuarioId)
+                .filter(usuario -> !usuario.isCuentaEliminada())
+                .orElseThrow(() -> new ApiException(404, "No se encontró la cuenta."));
+
+        if (objetivo.isCuentaSuspendida()) {
+            objetivo.setCuentaSuspendida(false);
+            objetivo.setMotivoSuspension("");
+            objetivo.setSuspendidaEn(null);
+            objetivo.setSuspensionHasta(null);
+            objetivo.setSuspendidaPorId(null);
+            objetivo.setTokenVersion(objetivo.getTokenVersion() + 1);
+            usuarios.saveAndFlush(objetivo);
+            sesiones.revocarTodas(usuarioId);
+            auditoria.registrar(actorId, actor.getRol().name(), "USUARIO_SUSPENSION_LEVANTADA", "USUARIO",
+                    Long.toString(usuarioId));
+        }
         return UsuarioAdministracionResponse.desde(objetivo);
     }
 }

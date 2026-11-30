@@ -58,4 +58,11 @@ public class AdministracionUsuariosController {
         long actorId = Long.parseLong(claims.getSubject());
         return administracion.suspenderCuenta(actorId, usuarioId, request);
     }
+
+    @PatchMapping("/{usuarioId}/reactivacion")
+    public UsuarioAdministracionResponse reactivarCuenta(
+            @PathVariable long usuarioId, Authentication authentication) {
+        Claims claims = (Claims) authentication.getPrincipal();
+        return administracion.reactivarCuenta(Long.parseLong(claims.getSubject()), usuarioId);
+    }
 }

@@ -15,11 +15,8 @@ type UsuarioAdmin = {
   apellidos: string | null;
   rol: Role;
   creadoEn: string | null;
+  cuentaEliminada: boolean;
   cuentaSuspendida: boolean;
-  motivoSuspension: string | null;
-  suspendidaEn: string | null;
-  suspensionHasta: string | null;
-  suspendidaPorId: number | null;
 };
 
 const ROLES: Role[] = ['ADOPTANTE', 'ALBERGUE', 'ADMIN'];
@@ -30,42 +27,6 @@ const ETIQUETAS: Record<Role, string> = {
 };
 const ICONOS_ROL: Record<Role, PetlyIconName> = { ADOPTANTE: 'paw', ALBERGUE: 'home', ADMIN: 'shield' };
 
-function AccionesCuenta({ usuario, deshabilitada, suspender }: {
-  usuario: UsuarioAdmin;
-  deshabilitada: boolean;
-  suspender: () => void;
-}) {
-  return (
-    <details className="admin-user-roles__actions"
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && event.currentTarget.open) {
-          event.preventDefault();
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector('summary')?.focus();
-        }
-      }}>
-      <summary className="button secondary" aria-label={`Acciones para ${usuario.correo}`}>
-        <span aria-hidden="true">⋯</span>
-      </summary>
-      <div className="admin-user-roles__actions-panel">
-        <button type="button" className="admin-user-roles__danger" disabled={deshabilitada} onClick={event => {
-          const menu = event.currentTarget.closest('details');
-          if (menu) {
-            menu.open = false;
-            menu.querySelector('summary')?.focus();
-          }
-          suspender();
-        }}>
-          {usuario.cuentaSuspendida ? 'Cuenta suspendida' : 'Suspender cuenta'}
-        </button>
-      </div>
-    </details>
-  );
-}
-
 export default function RolesUsuariosPage() {
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
   const [roles, setRoles] = useState<Record<number, Role>>({});
@@ -74,10 +35,10 @@ export default function RolesUsuariosPage() {
   const [guardandoId, setGuardandoId] = useState<number | null>(null);
   const [pendiente, setPendiente] = useState<UsuarioAdmin | null>(null);
   const [motivoRol, setMotivoRol] = useState('');
-  const [suspensionPendiente, setSuspensionPendiente] = useState<UsuarioAdmin | null>(null);
+  const [estadoPendiente, setEstadoPendiente] = useState<UsuarioAdmin | null>(null);
   const [motivoSuspension, setMotivoSuspension] = useState('');
   const [hastaSuspension, setHastaSuspension] = useState('');
-  const [suspendiendoId, setSuspendiendoId] = useState<number | null>(null);
+  const [cambiandoEstadoId, setCambiandoEstadoId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const miId = Number(getSession()?.identity.id);
@@ -89,9 +50,9 @@ export default function RolesUsuariosPage() {
     requestAnimationFrame(() => document.getElementById(`rol-${pendiente.id}`)?.focus());
   };
   useDialogFocus(pendiente !== null, cerrandoRol);
-  useDialogFocus(suspensionPendiente !== null, () => {
-    if (suspendiendoId === null) {
-      setSuspensionPendiente(null);
+  useDialogFocus(estadoPendiente !== null, () => {
+    if (cambiandoEstadoId === null) {
+      setEstadoPendiente(null);
       setMotivoSuspension('');
       setHastaSuspension('');
       setError('');
@@ -119,22 +80,27 @@ export default function RolesUsuariosPage() {
     return () => controller.abort();
   }, [cargar]);
 
+  const cuentasVisibles = useMemo(
+    () => usuarios.filter(usuario => !usuario.cuentaEliminada),
+    [usuarios],
+  );
+
   const filtrados = useMemo(() => {
     const consulta = busqueda.trim().toLocaleLowerCase('es-PE');
-    if (!consulta) return usuarios;
-    return usuarios.filter(usuario => [
+    if (!consulta) return cuentasVisibles;
+    return cuentasVisibles.filter(usuario => [
       usuario.username,
       usuario.correo,
       [usuario.nombres, usuario.apellidos].filter(Boolean).join(' '),
       usuario.rol,
       ETIQUETAS[usuario.rol],
     ].some(valor => valor?.toLocaleLowerCase('es-PE').includes(consulta)));
-  }, [busqueda, usuarios]);
+  }, [busqueda, cuentasVisibles]);
 
   async function guardar(usuario: UsuarioAdmin) {
     const nuevoRol = roles[usuario.id];
     const motivo = motivoRol.trim();
-    if (!nuevoRol || nuevoRol === usuario.rol || !motivo || guardandoId !== null || suspendiendoId !== null) return;
+    if (!nuevoRol || nuevoRol === usuario.rol || !motivo || guardandoId !== null || cambiandoEstadoId !== null) return;
     setGuardandoId(usuario.id);
     setError('');
     setMensaje('');
@@ -154,33 +120,47 @@ export default function RolesUsuariosPage() {
     }
   }
 
-  async function suspender(usuario: UsuarioAdmin) {
+  function abrirCambioEstado(usuario: UsuarioAdmin) {
+    setError('');
+    setMotivoSuspension('');
+    setHastaSuspension('');
+    setEstadoPendiente(usuario);
+  }
+
+  async function guardarEstado(usuario: UsuarioAdmin) {
+    if (cambiandoEstadoId !== null || guardandoId !== null) return;
+    const reactivar = usuario.cuentaSuspendida;
     const motivo = motivoSuspension.trim();
-    if (!motivo || motivo.length > 500 || suspendiendoId !== null || guardandoId !== null) return;
-    if (hastaSuspension && new Date(hastaSuspension).getTime() <= Date.now()) {
+    if (!reactivar && (!motivo || motivo.length > 500)) return;
+    if (!reactivar && hastaSuspension && new Date(hastaSuspension).getTime() <= Date.now()) {
       setError('La fecha de vencimiento debe ser futura.');
       return;
     }
 
-    setSuspendiendoId(usuario.id);
+    setCambiandoEstadoId(usuario.id);
     setError('');
     setMensaje('');
     try {
-      const actualizado = await spring<UsuarioAdmin>(`/api/admin/usuarios/${usuario.id}/suspension`, {
+      const operacion = reactivar ? 'reactivacion' : 'suspension';
+      const actualizado = await spring<UsuarioAdmin>(`/api/admin/usuarios/${usuario.id}/${operacion}`, {
         method: 'PATCH',
-        body: json({ motivo, hasta: hastaSuspension || null }),
+        body: reactivar ? undefined : json({ motivo, hasta: hastaSuspension || null }),
       });
       setUsuarios(actuales => actuales.map(item => item.id === actualizado.id ? actualizado : item));
-      setMensaje(`La cuenta ${actualizado.correo} quedó suspendida y sus sesiones fueron cerradas.`);
-      setSuspensionPendiente(null);
+      setMensaje(reactivar
+        ? `La cuenta ${actualizado.correo} se reactivó y puede volver a iniciar sesión.`
+        : `La cuenta ${actualizado.correo} quedó suspendida y sus sesiones fueron cerradas.`);
+      setEstadoPendiente(null);
       setMotivoSuspension('');
       setHastaSuspension('');
     } catch (causa) {
       setError(errorMessage(causa));
     } finally {
-      setSuspendiendoId(null);
+      setCambiandoEstadoId(null);
     }
   }
+
+  const reactivando = estadoPendiente?.cuentaSuspendida;
 
   return <div className="admin-user-roles">
     <AdminSectionHeader
@@ -190,7 +170,7 @@ export default function RolesUsuariosPage() {
       icon="shield"
     />
 
-    <Feedback error={pendiente || suspensionPendiente ? '' : error} success={mensaje} />
+    <Feedback error={pendiente || estadoPendiente ? '' : error} success={mensaje} />
     <section className="card admin-user-roles__panel" aria-labelledby="roles-cuentas-titulo">
       <div className="admin-user-roles__notice">
         <span className="admin-user-roles__info" aria-hidden="true">i</span>
@@ -201,7 +181,7 @@ export default function RolesUsuariosPage() {
       </div>
 
       <div className="admin-user-roles__toolbar">
-        <button type="button" onClick={() => void cargar()} disabled={cargando || guardandoId !== null || suspendiendoId !== null}>
+        <button type="button" onClick={() => void cargar()} disabled={cargando || guardandoId !== null || cambiandoEstadoId !== null}>
           <PetlyIcon name="refresh" /> Actualizar lista
         </button>
         <label className="admin-user-roles__search">
@@ -230,6 +210,8 @@ export default function RolesUsuariosPage() {
                 const seleccionado = roles[usuario.id] ?? usuario.rol;
                 const propio = usuario.id === miId;
                 const cambiado = seleccionado !== usuario.rol;
+                const estado = usuario.cuentaSuspendida ? 'Suspendida' : 'Activa';
+                const accionesBloqueadas = propio || guardandoId !== null || cambiandoEstadoId !== null;
                 return <tr key={usuario.id} role="row">
                   <td role="cell" className="admin-user-roles__account-cell">
                     <div className="admin-user-roles__account">
@@ -255,32 +237,29 @@ export default function RolesUsuariosPage() {
                       .map(rol => <option key={rol} value={rol}>{ETIQUETAS[rol]}</option>)}</select>
                   </td>
                   <td role="cell" data-label="Estado de cuenta">
-                    <span className={`admin-user-roles__badge ${usuario.cuentaSuspendida ? 'admin-user-roles__badge--suspendida' : 'admin-user-roles__badge--activa'}`}>
-                      {usuario.cuentaSuspendida ? 'Suspendida' : 'Activa'}
-                    </span>
-                    {usuario.cuentaSuspendida && usuario.motivoSuspension && <small className="admin-user-roles__suspension-detail">
-                      {usuario.motivoSuspension} · {usuario.suspensionHasta
-                        ? `Hasta ${new Date(usuario.suspensionHasta).toLocaleString('es-PE')}`
-                        : 'Sin vencimiento'}
-                    </small>}
+                    <button
+                      type="button"
+                      className={`admin-user-roles__estado admin-user-roles__badge admin-user-roles__badge--${usuario.cuentaSuspendida ? 'suspendida' : 'activa'}`}
+                      aria-label={propio ? estado : `${estado}. ${usuario.cuentaSuspendida ? 'Reactivar cuenta' : 'Suspender cuenta'}`}
+                      aria-haspopup="dialog"
+                      disabled={accionesBloqueadas}
+                      onClick={() => abrirCambioEstado(usuario)}
+                    >{estado}</button>
                   </td>
                   <td role="cell" className="admin-user-roles__controls-cell">
                     <div className="admin-user-roles__controls">
                       <button type="button" className="button"
-                        disabled={!cambiado || propio || guardandoId !== null || suspendiendoId !== null}
+                        disabled={!cambiado || accionesBloqueadas}
                         onClick={() => { setError(''); setMotivoRol(''); setPendiente(usuario); }}
                       >Guardar rol</button>
-                      <AccionesCuenta usuario={usuario}
-                        deshabilitada={propio || usuario.cuentaSuspendida || guardandoId !== null || suspendiendoId !== null}
-                        suspender={() => { setError(''); setMotivoSuspension(''); setHastaSuspension(''); setSuspensionPendiente(usuario); }} />
                     </div>
                   </td>
                 </tr>;
               })}</tbody>
             </table>
           </div>}
-      {!cargando && usuarios.length > 0 && <p className="admin-user-roles__count" aria-live="polite">
-        {filtrados.length} de {usuarios.length} cuentas
+      {!cargando && cuentasVisibles.length > 0 && <p className="admin-user-roles__count" aria-live="polite">
+        {filtrados.length} de {cuentasVisibles.length} cuentas registradas
       </p>}
     </section>
     {pendiente && <div className="admin-user-roles__overlay">
@@ -321,7 +300,7 @@ export default function RolesUsuariosPage() {
         </div>
       </section>
     </div>}
-    {suspensionPendiente && <div className="admin-user-roles__overlay">
+    {estadoPendiente && <div className="admin-user-roles__overlay">
       <section
         className="card admin-user-roles__dialog"
         role="dialog"
@@ -330,45 +309,49 @@ export default function RolesUsuariosPage() {
         aria-describedby="confirmar-suspension-detalle"
       >
         <p className="eyebrow">Seguridad de la plataforma</p>
-        <h2 id="confirmar-suspension-titulo">Suspender cuenta</h2>
+        <h2 id="confirmar-suspension-titulo">{reactivando ? 'Reactivar cuenta' : 'Suspender cuenta'}</h2>
         <p id="confirmar-suspension-detalle">
-          La cuenta <strong>{suspensionPendiente.correo}</strong> perderá acceso y sus sesiones activas se cerrarán.
-          Si dejas la fecha vacía, la suspensión no tendrá vencimiento.
+          La cuenta <strong>{estadoPendiente.correo}</strong>{' '}
+          {reactivando
+            ? 'podrá volver a iniciar sesión.'
+            : 'perderá acceso y sus sesiones activas se cerrarán. Si dejas la fecha vacía, la suspensión no tendrá vencimiento.'}
         </p>
-        <label className="admin-user-roles__dialog-field" htmlFor="motivo-suspension">Motivo (obligatorio)
-          <textarea
-            id="motivo-suspension"
-            value={motivoSuspension}
-            maxLength={500}
-            rows={4}
-            required
-            onChange={event => setMotivoSuspension(event.target.value)}
-            placeholder="Describe por qué se restringe esta cuenta"
-          />
-          <small>{motivoSuspension.length}/500 caracteres</small>
-        </label>
-        <label className="admin-user-roles__dialog-field" htmlFor="hasta-suspension">Vigencia (opcional)
-          <input
-            id="hasta-suspension"
-            type="datetime-local"
-            value={hastaSuspension}
-            onChange={event => setHastaSuspension(event.target.value)}
-          />
-        </label>
+        {!reactivando && <>
+          <label className="admin-user-roles__dialog-field" htmlFor="motivo-suspension">Motivo (obligatorio)
+            <textarea
+              id="motivo-suspension"
+              value={motivoSuspension}
+              maxLength={500}
+              rows={4}
+              required
+              onChange={event => setMotivoSuspension(event.target.value)}
+              placeholder="Describe por qué se restringe esta cuenta"
+            />
+            <small>{motivoSuspension.length}/500 caracteres</small>
+          </label>
+          <label className="admin-user-roles__dialog-field" htmlFor="hasta-suspension">Vigencia (opcional)
+            <input
+              id="hasta-suspension"
+              type="datetime-local"
+              value={hastaSuspension}
+              onChange={event => setHastaSuspension(event.target.value)}
+            />
+          </label>
+        </>}
         {error && <p className="feedback error" role="alert">{error}</p>}
         <div className="admin-user-roles__dialog-actions">
           <button
             type="button"
             className="secondary"
-            disabled={suspendiendoId !== null}
-            onClick={() => { setSuspensionPendiente(null); setMotivoSuspension(''); setHastaSuspension(''); setError(''); }}
+            disabled={cambiandoEstadoId !== null}
+            onClick={() => { setEstadoPendiente(null); setMotivoSuspension(''); setHastaSuspension(''); setError(''); }}
           >Cancelar</button>
           <button
             type="button"
-            className="button admin-user-roles__danger"
-            disabled={suspendiendoId !== null || !motivoSuspension.trim() || motivoSuspension.length > 500}
-            onClick={() => void suspender(suspensionPendiente)}
-          >{suspendiendoId === suspensionPendiente.id ? 'Aplicando suspensión…' : 'Confirmar suspensión'}</button>
+            className={reactivando ? 'button' : 'button admin-user-roles__danger'}
+            disabled={cambiandoEstadoId !== null || (!reactivando && (!motivoSuspension.trim() || motivoSuspension.length > 500))}
+            onClick={() => void guardarEstado(estadoPendiente)}
+          >{cambiandoEstadoId !== null ? 'Guardando…' : reactivando ? 'Confirmar reactivación' : 'Confirmar suspensión'}</button>
         </div>
       </section>
     </div>}
