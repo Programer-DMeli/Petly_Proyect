@@ -53,7 +53,9 @@ function Metrica({ titulo, icono, total, nota }: {
   return (
     <div className="admin-home__metric">
       <dt><PetlyIcon name={icono} /> {titulo}</dt>
-      <dd>{typeof total === 'number' ? numeros.format(total) : total}</dd>
+      <dd className={typeof total === 'number' ? 'admin-home__metric-total' : 'admin-home__metric-status'}>
+        {typeof total === 'number' ? numeros.format(total) : total}
+      </dd>
       {nota && <dd className="admin-home__metric-note">{nota}</dd>}
     </div>
   );
@@ -183,33 +185,36 @@ export default function InicioAdminPage() {
           <div>
             <h1 id="admin-home-title">Bienvenido al Panel de Control</h1>
             <p>Gestiona y cuida a nuestra comunidad Petly</p>
-            <div className="admin-home__demo">
-              <button type="button" className="secondary" aria-pressed={simulacion}
-                onClick={() => {
-                  const siguiente = new URLSearchParams(parametros);
-                  if (simulacion) siguiente.delete('simulacion');
-                  else siguiente.set('simulacion', '1');
-                  setParametros(siguiente, { preventScrollReset: true });
-                }}>
-                Simular adopciones
-              </button>
-              {simulacion && <p role="status">Datos ficticios en adopciones y ranking.</p>}
-            </div>
           </div>
+          <PetlyIcon name="paw" />
         </header>
 
-        <dl className="admin-home__metrics">
-          <Metrica titulo="Adopciones" icono="paw"
-            total={simulacion ? adopcionesSimuladas.length
-              : adopciones.datos?.total_adopciones ?? (adopciones.cargando ? '…' : 'No disponible')}
-            nota={simulacion ? 'Entregas simuladas' : 'Entregas confirmadas · Histórico'} />
-          <Metrica titulo="Albergues" icono="home"
-            total={adopciones.datos?.total_albergues ?? (adopciones.cargando ? '…' : 'No disponible')}
-            nota="Albergues registrados" />
-          <Metrica titulo="Usuarios" icono="users"
-            total={usuarios.datos?.total ?? (usuarios.cargando ? '…' : 'No disponible')}
-            nota="Cuentas registradas" />
-        </dl>
+        <div className="admin-home__overview">
+          <dl className="admin-home__metrics">
+            <Metrica titulo="Adopciones" icono="paw"
+              total={simulacion ? adopcionesSimuladas.length
+                : adopciones.datos?.total_adopciones ?? (adopciones.cargando ? '…' : 'No disponible')}
+              nota={simulacion ? 'Entregas simuladas' : 'Entregas confirmadas · Histórico'} />
+            <Metrica titulo="Albergues" icono="home"
+              total={adopciones.datos?.total_albergues ?? (adopciones.cargando ? '…' : 'No disponible')}
+              nota="Albergues registrados" />
+            <Metrica titulo="Usuarios" icono="users"
+              total={usuarios.datos?.total ?? (usuarios.cargando ? '…' : 'No disponible')}
+              nota="Cuentas registradas" />
+          </dl>
+          <div className="admin-home__demo">
+            <button type="button" className="secondary" aria-pressed={simulacion}
+              onClick={() => {
+                const siguiente = new URLSearchParams(parametros);
+                if (simulacion) siguiente.delete('simulacion');
+                else siguiente.set('simulacion', '1');
+                setParametros(siguiente, { preventScrollReset: true });
+              }}>
+              Simular adopciones
+            </button>
+            {simulacion && <p role="status">Datos ficticios en adopciones y ranking.</p>}
+          </div>
+        </div>
 
         <div className="admin-home__ranking">
           <Tarjeta id="admin-home-ranking" titulo="Ranking de albergues" icono="trophy">

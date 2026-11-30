@@ -17,45 +17,72 @@
 }
 
 .admin-home__intro {
-  display: flex;
-  gap: 0.85rem;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  gap: clamp(.55rem, 1.35vw, 1rem);
+  min-width: 0;
 }
 
 .admin-home__intro > svg {
-  flex: none;
-  width: clamp(1.7rem, 4vw, 3rem);
+  width: clamp(1.65rem, 7.8cqi, 3.25rem);
   height: auto;
   fill: currentColor;
 }
 
+.admin-home__intro > svg:last-child { color: #b4decf; transform: rotate(17deg); }
+
 .admin-home :is(h1, h2, p, dl, dd, ol, ul) { margin: 0; }
-.admin-home h1 { font-size: clamp(1.6rem, 2.8vw, 2.55rem); line-height: 1.09; }
-.admin-home__intro p { margin-top: 0.35rem; color: var(--petly-text-secondary); }
-.admin-home__demo { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.75rem; margin-top: 0.65rem; }
-.admin-home__demo button { min-height: 2.75rem; border-radius: 1.4rem; padding: 0.35rem 0.85rem; font-size: 0.85rem; }
+.admin-home .admin-home__intro h1 {
+  font-size: clamp(1.35rem, 4.4cqi, 2.6rem);
+  line-height: 1.12;
+  letter-spacing: -.026em;
+  text-wrap: balance;
+}
+.admin-home__intro p { margin-top: .25rem; color: var(--petly-text-secondary); }
+
+.admin-home__overview { display: grid; gap: .7rem; min-width: 0; }
+.admin-home__demo { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .7rem; }
+.admin-home__demo button { min-height: 2.75rem; border-radius: 1.4rem; padding: .3rem .8rem; font-size: .82rem; }
 .admin-home__demo button[aria-pressed="true"] { color: var(--petly-surface); background: var(--home-ink); }
-.admin-home__demo p { margin: 0; font-size: 0.82rem; }
+.admin-home__demo p { font-size: .82rem; color: var(--petly-text-secondary); }
 
 .admin-home__metrics {
   display: grid;
-  gap: 0.75rem;
+  gap: clamp(.55rem, 1.25vw, .95rem);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .admin-home__metric {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
   min-width: 0;
-  border: 1px solid #daf0e5;
-  border-radius: 1.25rem;
-  padding: clamp(0.65rem, 1.4vw, 1.15rem);
-  background: var(--home-mint);
+  border: 1px solid #daeee5;
+  border-radius: clamp(1rem, 2vw, 1.55rem);
+  padding: clamp(.8rem, 1.55vw, 1.3rem);
+  background: linear-gradient(145deg, #e3f6ee, #ebf9f3);
   overflow-wrap: anywhere;
 }
 
-.admin-home__metric dt { display: grid; gap: 0.3rem; font-weight: 800; line-height: 1.2; }
-.admin-home__metric svg { width: 1.65rem; height: 1.65rem; }
-.admin-home__metric dd { font-size: clamp(1rem, 1.8vw, 1.85rem); font-weight: 900; }
-.admin-home__metric .admin-home__metric-note { font-size: 0.75rem; font-weight: 600; color: var(--petly-text-secondary); }
+.admin-home__metric dt { display: grid; justify-items: start; gap: .52rem; font-weight: 800; line-height: 1.2; }
+.admin-home__metric svg { width: clamp(1.55rem, 2.65vw, 2.3rem); height: auto; fill: currentColor; }
+.admin-home__metric .admin-home__metric-total {
+  font-size: clamp(1.75rem, 3vw, 2.65rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.admin-home__metric .admin-home__metric-status { font-size: .95rem; font-weight: 800; }
+.admin-home__metric .admin-home__metric-note {
+  margin-top: auto;
+  padding-top: .1rem;
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--petly-text-secondary);
+}
 
 .admin-home__card {
   min-width: 0;
@@ -176,7 +203,7 @@
     grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
   }
-  .admin-home__intro, .admin-home__metrics, .admin-home__banner { grid-column: 1; }
+  .admin-home__intro, .admin-home__overview, .admin-home__banner { grid-column: 1; }
   .admin-home__ranking { grid-column: 2; grid-row: 1 / span 3; min-block-size: 0; }
   .admin-home__ranking .admin-home__card {
     display: grid;
@@ -197,4 +224,12 @@
 
 @media (max-width: 480px) {
   .admin-home__metrics { grid-template-columns: minmax(0, 1fr); }
+  .admin-home__metric {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: .6rem;
+  }
+  .admin-home__metric dt { display: flex; align-items: center; gap: .45rem; }
+  .admin-home__metric .admin-home__metric-note { grid-column: 1 / -1; }
 }

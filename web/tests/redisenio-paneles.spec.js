@@ -207,10 +207,17 @@ async function login(page, role) {
 }
 const adminNav = page => page.locator('#workspace-navigation[aria-label="Navegación de administración"]');
 test('el inicio ADMIN separa la simulación de las cifras reales', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await mockApis(page, 'ADMIN');
   await login(page, 'ADMIN');
   const home = page.getByRole('region', { name: 'Bienvenido al Panel de Control' });
-  const valores = home.locator('.admin-home__metric dd:first-of-type');
+  const tarjetas = home.locator('.admin-home__metric');
+  const valores = tarjetas.locator('dd:first-of-type');
+  await expect(tarjetas.locator('dt')).toHaveText(['Adopciones', 'Albergues', 'Usuarios']);
+  await expect(home.locator('.admin-home__intro > svg')).toHaveCount(2);
+  const boxes = await Promise.all((await tarjetas.all()).map(tarjeta => tarjeta.boundingBox()));
+  expect(boxes[0].y).toBe(boxes[1].y);
+  expect(boxes[1].y).toBe(boxes[2].y);
   const toggle = home.getByRole('button', { name: 'Simular adopciones' });
   await expect(valores).toHaveText(['2', '1', '20']);
   await toggle.press('Enter');
@@ -242,6 +249,9 @@ test('el inicio ADMIN separa la simulación de las cifras reales', async ({ page
   await expect(home.getByRole('group', { name: 'Adopciones recientes' }).locator('li')).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await fits(page);
+  const mobileBoxes = await Promise.all((await tarjetas.all()).map(tarjeta => tarjeta.boundingBox()));
+  expect(mobileBoxes[1].y).toBeGreaterThan(mobileBoxes[0].y);
+  expect(mobileBoxes[2].y).toBeGreaterThan(mobileBoxes[1].y);
   const enlaceReal = home.getByRole('link', { name: 'Ver adopciones', exact: true });
   await enlaceReal.focus();
   await page.keyboard.press('Enter');
