@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
-import { errorMessage, json, mediaUrl, spring } from '../../../../services/http';
+import { django, errorMessage, json, mediaUrl, spring } from '../../../../services/http';
 import type { RespuestasAdopcion } from '../../../../services/formularioAdopcion';
 import type {
   CrearSolicitudAdopcion,
@@ -10,10 +10,11 @@ import type {
   SolicitudAdopcion,
 } from '../../../../services/types';
 import FormularioAdopcion from '../components/FormularioAdopcion';
+import './formulario-adopcion.css';
 
 type AccesoFormulario =
   | { pet: Pet; disponible: false }
-  | { pet: Pet; disponible: true; perfilFinalizado: boolean; autorizacionActiva: boolean };
+  | { pet: Pet; disponible: true; perfilFinalizado: boolean; autorizacionActiva: boolean; perfil: Profile };
 
 export default function FormularioAdopcionPage() {
   const { id } = useParams();
@@ -31,6 +32,24 @@ function SolicitudParaMascota({ id }: { id: number }) {
   const [errorEnvio, setErrorEnvio] = useState('');
   const [enviando, setEnviando] = useState(false);
   const envioActivo = useRef(false);
+  const cambios = useRef(false);
+  const envioExitoso = useRef(false);
+  const [iniciales, setIniciales] = useState<RespuestasAdopcion>({});
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    cambios.current && !envioExitoso.current && currentLocation.pathname !== nextLocation.pathname);
+
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (window.confirm('Tienes cambios sin guardar. ¿Quieres salir del formulario?')) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    const salir = (event: BeforeUnloadEvent) => {
+      if (cambios.current && !envioExitoso.current) { event.preventDefault(); event.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', salir);
+    return () => window.removeEventListener('beforeunload', salir);
+  }, []);
 
   useEffect(() => {
     if (!idValido) return;
@@ -49,11 +68,21 @@ function SolicitudParaMascota({ id }: { id: number }) {
           spring<Profile>('/api/perfil', options),
           spring<{ albergueId: number; estado: string }[]>('/api/autorizaciones', options),
         ]);
+        try {
+          type Identidad = { dni?: string; nombres?: string; apellidos?: string };
+          const resultado = await django<Identidad[] | { results: Identidad[] }>('/api/acceso/verificaciones-kyc/', options);
+          const identidad = Array.isArray(resultado) ? resultado[0] : resultado.results?.[0];
+          if (identidad && !controller.signal.aborted) {
+            const nombre = [identidad.nombres, identidad.apellidos].filter(Boolean).join(' ').trim();
+            setIniciales({ ...(nombre ? { nombreCompleto: nombre } : {}), ...(identidad.dni ? { dni: identidad.dni } : {}) });
+          }
+        } catch { /* La identidad es opcional para rellenar el formulario. */ }
         if (!controller.signal.aborted)
           setAcceso({
             pet,
             disponible: true,
             perfilFinalizado: perfil.finalizado,
+            perfil,
             autorizacionActiva: autorizaciones.some(
               item => item.albergueId === pet.albergueId && item.estado === 'ACTIVA'
             ),
@@ -84,6 +113,7 @@ function SolicitudParaMascota({ id }: { id: number }) {
         method: 'POST',
         body: json(payload),
       });
+      envioExitoso.current = true;
       void navigate(`/adoptante/solicitudes/${solicitud.id}`, {
         replace: true,
         state: { recienEnviada: true },
@@ -102,6 +132,7 @@ function SolicitudParaMascota({ id }: { id: number }) {
         {idValido ? 'Volver al detalle' : 'Volver al catálogo'}
       </Link>
       <h1>Formulario de adopción</h1>
+      <p>Completa tus datos para solicitar la adopción de tu futuro compañero.</p>
       {!idValido && <Feedback error="La mascota indicada no es válida." />}
       {cargando && <p role="status">Cargando formulario…</p>}
       {errorCarga && (
@@ -118,13 +149,13 @@ function SolicitudParaMascota({ id }: { id: number }) {
       )}
       {acceso && (
         <>
-          <div className="adoption-pet">
+          {!puedeEnviar && <div className="adoption-pet">
             {acceso.pet.fotografiaUrl && <img src={mediaUrl(acceso.pet.fotografiaUrl)} alt="" />}
             <div>
               <h2>{acceso.pet.nombre}</h2>
               <p>{acceso.pet.albergue}</p>
             </div>
-          </div>
+          </div>}
           {!acceso.disponible && (
             <p role="status">Esta mascota no está disponible para solicitudes.</p>
           )}
@@ -142,12 +173,11 @@ function SolicitudParaMascota({ id }: { id: number }) {
           )}
           {puedeEnviar && (
             <>
-              <p className="muted">
-                Tus respuestas se compartirán con {acceso.pet.albergue} mientras tu autorización
-                esté vigente.
-              </p>
               <FormularioAdopcion
                 detalle={detalle}
+                mascota={acceso.pet}
+                iniciales={iniciales}
+                onDirty={() => { cambios.current = true; }}
                 enviando={enviando}
                 error={errorEnvio}
                 onEnviar={respuestas => void enviar(respuestas)}

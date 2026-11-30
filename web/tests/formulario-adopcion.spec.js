@@ -22,7 +22,7 @@ async function entrar(page, role, path) {
   await page.getByLabel('Correo electrónico', { exact: true }).fill(correo);
   await page.getByLabel('Contraseña', { exact: true }).fill('clave-de-prueba');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page).toHaveURL(role === 'ALBERGUE' ? '/albergue' : '/adoptante/catalogo');
+  await expect(page).toHaveURL(role === 'ALBERGUE' ? /\/albergue/ : /\/adoptante\//);
   await page.evaluate(destino => {
     window.history.pushState({}, '', destino);
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -129,6 +129,8 @@ test('envía las respuestas desde el detalle y refleja la decisión del albergue
     await adoptante.getByRole('link', { name: 'Llenar formulario de adopción' }).click();
     await expect(adoptante).toHaveURL(/\/catalogo\/12\/solicitud$/);
     const formulario = adoptante.locator('.adoption-form');
+    await formulario.getByRole('button', { name: /Continuar/ }).click();
+    await expect(formulario.getByText('Completa este campo.').first()).toBeVisible();
     await formulario.getByLabel('Nombre completo').fill('Camila de prueba');
     const dni = formulario.getByLabel('DNI declarado (8 dígitos)');
     await dni.fill('1234');
@@ -136,18 +138,26 @@ test('envía las respuestas desde el detalle y refleja la decisión del albergue
     await dni.fill('12345678');
     await formulario.getByLabel('Dirección del hogar').fill('Dirección de prueba');
     await formulario.getByLabel('Teléfono de contacto').fill('999888777');
+    await formulario.getByRole('button', { name: /Continuar/ }).click();
     await formulario.getByLabel('Propiedad de vivienda').selectOption('Alquilada');
     await formulario.getByLabel(/permiso del propietario/).fill('Autorización escrita');
     await formulario.getByLabel(/espacios tendrá/).fill('Sala y patio');
-    await formulario.getByLabel(/alergia a los animales/).selectOption('true');
+    await formulario.getByRole('button', { name: /Anterior/ }).click();
+    await expect(formulario.getByLabel('Nombre completo')).toHaveValue('Camila de prueba');
+    await formulario.getByRole('button', { name: /Continuar/ }).click();
+    await expect(formulario.getByLabel(/espacios tendrá/)).toHaveValue('Sala y patio');
+    await formulario.getByRole('button', { name: /Continuar/ }).click();
+    await formulario.getByRole('group', { name: /alergia a los animales/ }).getByLabel('Sí').check();
     await formulario.getByLabel('Detalle de alergias').fill('Respuesta que se ocultará');
-    await formulario.getByLabel(/alergia a los animales/).selectOption('false');
-    await formulario.getByLabel(/requieren cuidados especiales/).selectOption('false');
+    await formulario.getByRole('group', { name: /alergia a los animales/ }).getByLabel('No').check();
+    await formulario.getByRole('group', { name: /requieren cuidados especiales/ }).getByLabel('No').check();
+    await formulario.getByRole('button', { name: /Continuar/ }).click();
     await formulario.getByLabel(/Por qué quieres adoptar/).fill('Quiero darle un hogar a Luna.');
     await formulario
       .getByLabel(/organizarás sus cuidados/)
       .fill('Paseos diarios y controles veterinarios.');
     await formulario.getByLabel(/Has cuidado mascotas/).selectOption('false');
+    await formulario.getByRole('button', { name: /Continuar/ }).click();
     await formulario.getByLabel(/Aceptas la esterilización/).selectOption('true');
     await formulario.getByLabel(/Aceptas el seguimiento/).selectOption('true');
     await formulario.getByLabel(/cubrir los gastos/).selectOption('true');

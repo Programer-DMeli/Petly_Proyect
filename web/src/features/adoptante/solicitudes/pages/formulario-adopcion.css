@@ -1,0 +1,98 @@
+.workspace .adoption-application { max-width: 1400px; margin: 0 auto; padding: clamp(1.25rem, 2.5vw, 2.5rem); border-radius: 1.5rem; }
+.adoption-application > a { color: #006846; font-weight: 700; }
+.adoption-application > h1 { margin: 1rem 0 .15rem; color: #064d3c; font-size: clamp(2rem, 3vw, 2.7rem); }
+.adoption-application > p { margin: 0 0 1rem; }
+.adoption-form__sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.adoption-form__steps { display: flex; list-style: none; padding: 0; margin: 2rem 0; }
+.adoption-form__steps li { position: relative; flex: 1; min-width: 0; text-align: center; }
+.adoption-form__steps li:not(:last-child)::after { content: ''; position: absolute; top: 1.4rem; left: 50%; width: 100%; height: 3px; background: #c7dfd1; }
+.adoption-form__steps li.is-complete:not(:last-child)::after { background: #079449; }
+.adoption-form__steps button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: .5rem; width: 100%; padding: 0 .25rem; border: 0; background: transparent; color: #193d35; font-size: .95rem; line-height: 1.2; }
+.adoption-form__steps button:disabled { opacity: 1; cursor: default; }
+.adoption-form__steps li.is-active button { color: #006944; font-weight: 800; }
+.adoption-form__step-circle { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border: 1px solid #8bc9a5; border-radius: 50%; background: #f0faf2; font-size: 1.2rem; }
+.adoption-form__steps .is-active .adoption-form__step-circle, .adoption-form__steps .is-complete .adoption-form__step-circle { background: #078d48; border-color: #078d48; color: white; }
+.adoption-application .adoption-pet { display: flex; align-items: center; gap: 1.25rem; margin: 0 0 1.25rem; padding: .9rem 1.3rem; border-radius: 1rem; background: #e4f4e9; }
+.adoption-application .adoption-pet img, .adoption-pet__placeholder { width: 115px; height: 78px; object-fit: cover; border-radius: .8rem; }
+.adoption-pet__placeholder { display: grid; place-items: center; background: #d4ead9; }
+.adoption-application .adoption-pet h2, .adoption-application .adoption-pet p { margin: 0; }
+.adoption-pet p { display: flex; align-items: center; gap: .4rem; }
+.adoption-pet__paw { margin-left: auto; color: #a9d9b9; }
+.adoption-pet__paw svg { width: 3.5rem; height: 3.5rem; }
+.workspace .adoption-section { display: block; min-width: 0; margin: 0; padding: 1.35rem; border: 1px solid #d3e5db; border-radius: 1.1rem; animation: adoption-step-in .2s ease-out; }
+.adoption-form__section-heading { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.3rem; }
+.adoption-form__section-heading h2 { margin: 0; color: #064d3c; font-size: 1.6rem; }
+.adoption-form__section-heading p { margin: .2rem 0 0; }
+.adoption-form__section-icon { display: grid; place-items: center; flex: none; width: 4rem; height: 4rem; color: #006640; background: #d8f2df; border-radius: 1rem; }
+.adoption-form__section-icon svg { width: 2.3rem; height: 2.3rem; }
+.adoption-form__step-badge { margin-left: auto; padding: .35rem .8rem; border-radius: 2rem; background: #dff3e4; color: #075a3b; white-space: nowrap; font-weight: 700; }
+.adoption-section .adoption-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 2rem; }
+.adoption-form__field { min-width: 0; }
+.adoption-form__field > label, .adoption-form__radio-group legend { display: block; margin-bottom: .4rem; color: #103f35; font-weight: 700; }
+.adoption-form__field input:not([type=radio]), .adoption-form__field select, .adoption-form__field textarea { width: 100%; }
+.adoption-form__field textarea { min-height: 5.5rem; resize: vertical; }
+.adoption-form__radio-group { margin: 0; padding: 0; border: 0; }
+.adoption-form__radio-options { display: flex; gap: .75rem; }
+.adoption-form__radio-options label { display: flex; align-items: center; gap: .5rem; min-width: 7rem; padding: .65rem .85rem; border: 1px solid #c9ded1; border-radius: .6rem; }
+.adoption-form__radio-options input { accent-color: #087c4a; }
+.adoption-form__required, .adoption-form__error { color: #b7252d; }
+.adoption-form__error { margin: .3rem 0 0; font-size: .88rem; }
+.adoption-form__privacy { display: flex; align-items: center; gap: .75rem; margin: 1.3rem 0 0; padding: 1rem; border-radius: .8rem; background: #eff8f1; }
+.adoption-form__privacy svg { flex: none; color: #087447; }
+.adoption-form__privacy strong { color: #064d3c; }
+.adoption-form__privacy p { margin: .2rem 0 0; }
+.adoption-section--compromisos .adoption-form__section-heading { padding-bottom: 1rem; border-bottom: 1px solid #dce9e1; }
+.adoption-section--compromisos .adoption-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.adoption-section--compromisos .adoption-form__field > label { min-height: 3em; }
+.adoption-form__send-note { display: flex; align-items: center; gap: .6rem; flex: 1; margin: 0; padding-left: 1.25rem; border-left: 1px solid #dce9e1; color: #07583b; font-weight: 700; }
+.adoption-form__send-note svg { flex: none; }
+.adoption-form__actions { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
+.adoption-form__actions button, .adoption-form__actions a { min-width: 10rem; text-align: center; }
+.adoption-form__actions button[type=submit] svg { display: inline-block; vertical-align: middle; margin-left: .5rem; }
+.workspace .adoption-section--motivacion { padding: 0; overflow: hidden; }
+.adoption-section--motivacion .adoption-form__section-heading { margin: 0; padding: 1rem 1.3rem; background: #f0f9f1; }
+.adoption-section--motivacion .adoption-form__step-badge { display: none; }
+.adoption-section--motivacion .adoption-fields { padding: 1.3rem; align-items: start; }
+.adoption-section--motivacion .adoption-form__field--motivoAdopcion { order: 1; grid-column: auto; }
+.adoption-section--motivacion .adoption-form__field--haCuidadoMascotasAntes { order: 2; }
+.adoption-section--motivacion .adoption-form__field--planCuidado { order: 3; grid-column: 1 / -1; }
+.adoption-section--motivacion .adoption-form__field--experienciaPreviaDetalle { order: 4; grid-column: 1 / -1; }
+.adoption-section--motivacion .adoption-form__field { position: relative; }
+.adoption-section--motivacion textarea { display: block; padding-bottom: 1.7rem; }
+.adoption-form__counter { display: block; margin: -1.5rem .65rem .25rem 0; position: relative; text-align: right; color: #66777b; font-size: .8rem; pointer-events: none; }
+.workspace .adoption-section--convivencia { padding: 0; border: 0; }
+.adoption-section--convivencia .adoption-form__section-heading { margin: 0 0 .8rem; padding: .75rem 1rem; border-radius: .85rem; background: #eef8f0; }
+.adoption-section--convivencia .adoption-form__section-icon { width: 3.3rem; height: 3.3rem; border-radius: .65rem; }
+.adoption-section--convivencia .adoption-form__section-icon svg { width: 2rem; height: 2rem; }
+.adoption-section--convivencia .adoption-form__step-badge { display: none; }
+.adoption-form__heading-paw { margin-left: auto; color: #bde3c9; }
+.adoption-form__heading-paw svg { width: 2.8rem; height: 2.8rem; }
+.adoption-section--convivencia .adoption-fields { display: block; padding: .3rem 1rem; border: 1px solid #d3e5db; border-radius: 1rem; }
+.adoption-section--convivencia .adoption-form__field { padding: .9rem 0; }
+.adoption-section--convivencia .adoption-form__field + .adoption-form__field { border-top: 1px solid #dce9e1; }
+.adoption-section--convivencia .adoption-form__radio-group { position: relative; min-height: 3.5rem; padding-left: 4rem; }
+.adoption-section--convivencia .adoption-form__radio-group legend { float: left; width: 48%; padding: 0 1rem 0 0; margin: 0; }
+.adoption-form__question-icon { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: .7rem; color: #087747; background: #e6f6e9; }
+.adoption-form__question-icon svg { width: 1.8rem; height: 1.8rem; }
+.adoption-form__question-help { display: block; margin-top: .25rem; color: #28463f; font-size: .9rem; line-height: 1.35; font-weight: 400; }
+.adoption-section--convivencia .adoption-form__radio-options { min-height: 3rem; align-items: center; }
+.adoption-section--convivencia .adoption-form__radio-options label { flex: 1; min-width: 0; max-width: 12rem; min-height: 2.75rem; padding: .45rem .8rem; }
+.adoption-section--convivencia .adoption-form__radio-options input[type=radio] { flex: none; width: 1.15rem; height: 1.15rem; min-width: 1.15rem; min-height: 1.15rem; margin: 0; padding: 0; }
+@keyframes adoption-step-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .workspace .adoption-section { animation: none; } }
+@media (max-width: 700px) {
+  .adoption-form__steps { gap: .15rem; }
+  .adoption-form__steps button { font-size: .7rem; overflow-wrap: anywhere; }
+  .adoption-form__step-circle { width: 2.3rem; height: 2.3rem; }
+  .adoption-form__steps li:not(:last-child)::after { top: 1.1rem; }
+  .adoption-section .adoption-fields { grid-template-columns: 1fr; }
+  .adoption-form__step-badge { display: none; }
+  .adoption-form__actions button, .adoption-form__actions a { min-width: 0; flex: 1; }
+  .adoption-pet__paw { display: none; }
+  .adoption-section--convivencia .adoption-form__radio-group legend { float: none; width: 100%; margin-bottom: .7rem; }
+  .adoption-section--convivencia .adoption-form__radio-options label { min-width: 0; flex: 1; }
+  .adoption-section--compromisos .adoption-fields { grid-template-columns: 1fr; }
+  .adoption-section--compromisos .adoption-form__field > label { min-height: 0; }
+  .adoption-form__actions:has(.adoption-form__send-note) { flex-wrap: wrap; }
+  .adoption-form__send-note { flex-basis: 100%; order: -1; padding: 0; border: 0; }
+}
