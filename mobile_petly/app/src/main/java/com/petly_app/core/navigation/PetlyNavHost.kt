@@ -246,6 +246,7 @@ fun PetlyNavHost(
                         onRetryCatalog = catalogVm::retry,
                         onDetailPet = { nav.navigate("mascota/$it") { launchSingleTop = true } },
                         onEditPerfil = perfilVm::edit,
+                        onPerfilExamplesChange = perfilVm::setExamplesEnabled,
                         onSavePerfil = perfilVm::save,
                         onLoadPerfil = perfilVm::load,
                         onRefreshProfile = perfilVm::refreshSummary,
@@ -277,10 +278,22 @@ fun PetlyNavHost(
                     }
                     val vm: PerfilViewModel = viewModel(factory = factory)
                     val state by vm.state.collectAsStateWithLifecycle()
-                    CuestionarioScreen(state, onRefreshProfile = vm::refreshSummary, preview = isPreview, onEdit = vm::edit, onSave = vm::save, onRetry = vm::load, onBack = { nav.popBackStack() }, onShare = if(isPreview) null else ({ nav.navigate("autorizaciones") }), onOpenNotifications = { nav.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true } }, onOpenSeguimientos = { nav.navigate("seguimientos") { launchSingleTop = true } },
+                    CuestionarioScreen(
+                        state = state,
+                        onRefreshProfile = vm::refreshSummary,
+                        preview = isPreview,
+                        onEdit = vm::edit,
+                        onExamplesChange = vm::setExamplesEnabled,
+                        onSave = vm::save,
+                        onRetry = vm::load,
+                        onBack = { nav.popBackStack() },
+                        onShare = if (isPreview) null else ({ nav.navigate("autorizaciones") }),
+                        onOpenNotifications = { nav.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true } },
+                        onOpenSeguimientos = { nav.navigate("seguimientos") { launchSingleTop = true } },
                         onOpenAgendaVacunas = { solicitud -> nav.navigate("agenda-vacunas/$solicitud") { launchSingleTop = true } },
                         historiasRepository = container.historiasAdopcion,
-                        reportReminders = { RecordatoriosReporte(container.reportesSeguimiento) })
+                        reportReminders = { RecordatoriosReporte(container.reportesSeguimiento) }
+                    )
                 }
                 if (!isPreview) composable(
                     "agenda-vacunas/{solicitud}",

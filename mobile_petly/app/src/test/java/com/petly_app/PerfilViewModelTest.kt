@@ -66,4 +66,43 @@ class PerfilViewModelTest {
             assertTrue(vm.state.value.errors.isNotEmpty())
         } finally { Dispatchers.resetMain() }
     }
+
+    @Test fun ejemplosRestauranElCuestionarioAnteriorYSeGuardanSoloAlConfirmar() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val original = complete.copy(
+                vivienda = "Departamento",
+                finalizado = true,
+                fotosViviendaUrls = listOf("content://hogar/foto")
+            )
+            val saved = mutableListOf<PerfilDraft>()
+            val repo = object : PerfilRepository {
+                override suspend fun load() = original
+                override suspend fun save(draft: PerfilDraft) { saved.add(draft) }
+            }
+            val vm = PerfilViewModel(repo, false)
+            advanceUntilIdle()
+
+            vm.setExamplesEnabled(true)
+            val examples = vm.state.value.form
+            assertEquals("Casa", examples.vivienda)
+            assertEquals(original.fotosViviendaUrls, examples.fotosViviendaUrls)
+            assertTrue(vm.state.value.examplesEnabled)
+            assertTrue(vm.state.value.dirty)
+            assertFalse(examples.finalizado)
+            assertTrue(saved.isEmpty())
+
+            vm.setExamplesEnabled(false)
+            assertEquals(original, vm.state.value.form)
+            assertFalse(vm.state.value.dirty)
+            assertTrue(saved.isEmpty())
+
+            vm.setExamplesEnabled(true)
+            vm.save(true)
+            advanceUntilIdle()
+            assertEquals(listOf(examples.copy(finalizado = true)), saved)
+            assertFalse(vm.state.value.examplesEnabled)
+            assertFalse(vm.state.value.dirty)
+        } finally { Dispatchers.resetMain() }
+    }
 }

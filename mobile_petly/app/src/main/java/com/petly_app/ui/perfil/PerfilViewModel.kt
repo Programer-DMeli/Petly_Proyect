@@ -23,7 +23,23 @@ data class PerfilUiState(
     val user: UserDto? = null,
     val applications: Int? = null,
     val verified: Boolean? = null,
-    val summaryError: String? = null
+    val summaryError: String? = null,
+    val examplesEnabled: Boolean = false
+)
+
+private val exampleProfile = PerfilDraft(
+    vivienda = "Casa",
+    espacioExterior = "Jardín cercado",
+    horasFuera = "5",
+    tiempoPaseos = "1–2 horas",
+    rutinaHabitual = "Moderadamente activa",
+    tieneNinos = false,
+    ninosDetalle = "No",
+    tieneOtrasMascotas = false,
+    otrosAnimales = "Ninguno",
+    experienciaMascotas = "Básica",
+    cuidadosAsumibles = listOf("Medicación", "Entrenamiento"),
+    presupuesto = "350"
 )
 
 class PerfilViewModel(
@@ -34,6 +50,7 @@ class PerfilViewModel(
     private val loadVerified: (suspend () -> Boolean)? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(PerfilUiState())
+    private var beforeExamples: PerfilUiState? = null
     val state = _state.asStateFlow()
     init { load() }
 
@@ -43,7 +60,13 @@ class PerfilViewModel(
         viewModelScope.launch {
             try {
                 val form = repository.load() ?: PerfilDraft()
-                _state.update { it.copy(form = form, loaded = true, loading = false, dirty = false, errors = emptyMap(), message = null) }
+                beforeExamples = null
+                _state.update {
+                    it.copy(
+                        form = form, loaded = true, loading = false, dirty = false,
+                        errors = emptyMap(), message = null, examplesEnabled = false
+                    )
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _state.update { it.copy(loading = false, error = apiErrorMessage(e)) }
@@ -75,6 +98,37 @@ class PerfilViewModel(
             error = null, errors = emptyMap()) }
     }
 
+    fun setExamplesEnabled(enabled: Boolean) {
+        val current = _state.value
+        if (current.loading || current.saving || !current.loaded || current.examplesEnabled == enabled) return
+        val photos = current.form.fotosViviendaUrls
+
+        if (enabled) {
+            beforeExamples = current
+            _state.update {
+                it.copy(form = exampleProfile.copy(fotosViviendaUrls = photos), dirty = true,
+                    errors = emptyMap(), error = null, message = null, examplesEnabled = true)
+            }
+        } else {
+            val previous = beforeExamples ?: return
+            val photosChanged = previous.form.fotosViviendaUrls != photos
+            _state.update {
+                it.copy(
+                    form = previous.form.copy(
+                        fotosViviendaUrls = photos,
+                        finalizado = previous.form.finalizado && !photosChanged
+                    ),
+                    dirty = previous.dirty || photosChanged,
+                    errors = previous.errors,
+                    error = null,
+                    message = null,
+                    examplesEnabled = false
+                )
+            }
+            beforeExamples = null
+        }
+    }
+
     fun save(finalizar: Boolean) {
         if (_state.value.loading || _state.value.saving || !_state.value.loaded) return
         val form = _state.value.form.copy(finalizado = finalizar)
@@ -87,8 +141,10 @@ class PerfilViewModel(
         viewModelScope.launch {
             try {
                 repository.save(form)
+                beforeExamples = null
                 _state.update { it.copy(form = form, saving = false, dirty = false,
                     saveRevision = it.saveRevision + 1,
+                    examplesEnabled = false,
                     message = if (preview) "Guardado temporal de prueba. Se pierde al cerrar el proceso o salir de la vista de prueba."
                     else if (finalizar) "Cuestionario guardado." else "Borrador guardado.") }
             } catch (e: Exception) {

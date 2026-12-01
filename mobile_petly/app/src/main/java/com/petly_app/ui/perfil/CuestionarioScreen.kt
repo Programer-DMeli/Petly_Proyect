@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
@@ -36,6 +38,10 @@ import com.petly_app.data.model.PerfilDraft
 import com.petly_app.data.repository.HistoriasAdopcionRepository
 import com.petly_app.ui.common.PreviewNotice
 import com.petly_app.ui.screen.HomeIcons
+import com.petly_app.ui.theme.PrimaryDark
+import com.petly_app.ui.theme.Secondary
+import com.petly_app.ui.theme.TextPrimary
+import com.petly_app.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 
 private val defaultHomePhotoSamples = listOf(
@@ -50,6 +56,7 @@ fun CuestionarioScreen(
     disponibilidadState: DisponibilidadUiState = DisponibilidadUiState(),
     preview: Boolean,
     onEdit: (PerfilDraft) -> Unit,
+    onExamplesChange: (Boolean) -> Unit,
     onSave: (Boolean) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
@@ -103,6 +110,7 @@ fun CuestionarioScreen(
                 state = state,
                 preview = preview,
                 onEdit = onEdit,
+                onExamplesChange = onExamplesChange,
                 onSave = onSave,
                 onRetry = onRetry,
                 onBack = { currentSubScreen = "DASHBOARD" },
@@ -115,7 +123,7 @@ fun CuestionarioScreen(
 @Composable
 private fun CuestionarioFormScreen(
     state: PerfilUiState, preview: Boolean,
-    onEdit: (PerfilDraft) -> Unit, onSave: (Boolean) -> Unit,
+    onEdit: (PerfilDraft) -> Unit, onExamplesChange: (Boolean) -> Unit, onSave: (Boolean) -> Unit,
     onRetry: () -> Unit, onBack: () -> Unit, onShare: (() -> Unit)? = null
 ) {
     var confirmExit by remember { mutableStateOf(false) }
@@ -163,7 +171,13 @@ private fun CuestionarioFormScreen(
         onDismissRequest = { confirmExit = false },
         title = { Text("¿Salir sin guardar?") },
         text = { Text("Los cambios no guardados se perderán.") },
-        confirmButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text("Salir") } },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmExit = false
+                if (state.examplesEnabled) onExamplesChange(false)
+                onBack()
+            }) { Text("Salir") }
+        },
         dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Continuar editando") } }
     )
 
@@ -255,6 +269,44 @@ private fun CuestionarioFormScreen(
                     color = Color(0xFF13614B),
                     trackColor = Color(0xFFC8E8DA)
                 )
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = Secondary)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = state.examplesEnabled,
+                            enabled = editable,
+                            role = Role.Switch,
+                            onValueChange = onExamplesChange
+                        )
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Ejemplos", fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text(
+                            text = "Rellena las 10 respuestas. Desactiva para deshacer.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Switch(
+                        checked = state.examplesEnabled,
+                        onCheckedChange = null,
+                        enabled = editable,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = PrimaryDark,
+                            checkedThumbColor = Color.White,
+                            uncheckedTrackColor = Secondary,
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedBorderColor = TextSecondary
+                        )
+                    )
+                }
             }
         }
 
