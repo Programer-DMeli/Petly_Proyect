@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ShelterFormCard from '../ShelterFormCard';
+import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
 import { django, downloadDjango, errorMessage, json } from '../../../../services/http';
 import { Hito, Reporte } from '../../../seguimiento/Cronograma';
@@ -95,17 +96,26 @@ export default function SeguimientosPage() {
     <Feedback error={error} success={success} />
     {loading ? <p role="status">Cargando expedientes…</p> : id
       ? detalle && String(detalle.id) === id && <Detalle key={id} expediente={detalle} busy={busy} ejecutar={ejecutar} />
-      : lista && <section className="card">
-        <h2>Expedientes de adopción</h2>
+      : lista && <section className="card seguimiento-expedientes" aria-labelledby="expedientes-titulo">
+        <h2 id="expedientes-titulo"><PetlyIcon name="file" /> Expedientes de adopción</h2>
         {lista.results.length === 0 ? <p>Aún no hay adopciones entregadas para hacer seguimiento.</p> :
           <div className="seguimiento-lista">
-            {lista.results.map(expediente => <Link className="seguimiento-expediente"
-              key={expediente.id} to={`?expediente=${expediente.id}`}>
-              <strong>{expediente.mascota_nombre}</strong>
-              <span>{expediente.adoptante_nombre} · Expediente #{expediente.id}</span>
-              <span>{expediente.evaluacion?.cerrado_en ? 'Cerrado' :
-                vencimientos(expediente).length ? `⚠ Entregas vencidas: ${vencimientos(expediente).length}` : 'Abierto'}</span>
-            </Link>)}
+            {lista.results.map(expediente => {
+              const vencidas = vencimientos(expediente).length;
+              const estado = expediente.evaluacion?.cerrado_en ? 'cerrado' : vencidas ? 'vencido' : 'abierto';
+              return <Link className="seguimiento-expediente" key={expediente.id} to={`?expediente=${expediente.id}`}>
+                <div className="seguimiento-expediente__encabezado">
+                  <span className="seguimiento-expediente__icono"><PetlyIcon name="paw" /></span>
+                  <span>Expediente #{expediente.id}</span>
+                </div>
+                <h3>{expediente.mascota_nombre}</h3>
+                <span className="seguimiento-expediente__adoptante">{expediente.adoptante_nombre}</span>
+                <span className="seguimiento-expediente__estado" data-estado={estado}>
+                  {estado === 'cerrado' ? 'Cerrado' : estado === 'vencido' ? `⚠ Entregas vencidas: ${vencidas}` : 'Abierto'}
+                </span>
+                <span className="seguimiento-expediente__accion"><span aria-hidden="true">📂</span> Ver expediente</span>
+              </Link>;
+            })}
           </div>}
         <div className="actions">
           {pagina > 1 && <button type="button" className="secondary" onClick={() => setPagina(pagina - 1)}>Anterior</button>}
