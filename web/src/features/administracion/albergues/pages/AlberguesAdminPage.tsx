@@ -1,16 +1,22 @@
 import AdminSectionHeader from '../../../../components/AdminSectionHeader';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useDialogFocus } from '../../../../services/useDialogFocus';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useController, useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
+import { z } from 'zod';
 import PetlyIcon from '../../../../components/PetlyIcon';
 import Feedback from '../../../../components/Feedback';
+import PrivateDjangoImage from '../../../../components/PrivateDjangoImage';
 import { django, json, errorMessage } from '../../../../services/http';
 import { observarAvisos } from '../../../../services/avisosEnVivo';
 import { INTERVALO_AVISOS_MS } from '../../../../services/notificacionesApi';
 import type { Shelter, Page } from '../../../../services/types';
 import CamposInstitucion from '../../../albergue/perfil/CamposInstitucion';
+import SelectorImagen from '../../../albergue/perfil/pages/SelectorImagen';
 import { institucionVacia } from '../../../albergue/perfil/datosInstitucion';
 import { rutaRevisionAlta } from '../../../albergue/perfil/altaAlbergue';
+import '../../../albergue/perfil/ficha-veterinaria.css';
 import './albergues-admin.css';
 
 interface Account {
@@ -18,11 +24,20 @@ interface Account {
   correo: string;
   asignada: boolean;
 }
+const { foto_url: _fotoUrl, ...institucionSinFoto } = institucionVacia;
 const initial = {
-  ...institucionVacia,
+  ...institucionSinFoto,
   propietario_spring_id: '',
   activo: true,
 };
+const limiteFoto = 5;
+const esquemaFoto = z.object({
+  foto_perfil: z.file().min(1, 'El archivo está vacío.')
+    .max(limiteFoto * 1024 * 1024, 'La foto debe pesar como máximo 5 MB.')
+    .refine(foto => !foto.type || ['image/jpeg', 'image/png'].includes(foto.type), 'Selecciona una foto JPEG o PNG.')
+    .nullable(),
+});
+
 export default function AlberguesAdminPage() {
   const [items, setItems] = useState<Shelter[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -32,6 +47,7 @@ export default function AlberguesAdminPage() {
   const [registeredTotal, setRegisteredTotal] = useState(0);
   const [pendientesAlta, setPendientesAlta] = useState(0);
   const [listError, setListError] = useState('');
+  const [accountsError, setAccountsError] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(true);
@@ -39,6 +55,14 @@ export default function AlberguesAdminPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(initial);
+  const [fotoActual, setFotoActual] = useState<Pick<Shelter, 'foto_perfil_url' | 'foto_url'> | null>(null);
+  const { control, handleSubmit, reset } = useForm<z.infer<typeof esquemaFoto>>({
+    resolver: zodResolver(esquemaFoto),
+    defaultValues: { foto_perfil: null },
+    mode: 'onChange',
+  });
+  const { field: foto, fieldState: estadoFoto } = useController({ name: 'foto_perfil', control });
+  const enviando = useRef(false);
   const [detail, setDetail] = useState<Shelter | null>(null);
   const [deleting, setDeleting] = useState<Shelter | null>(null);
   useDialogFocus(detail !== null || deleting !== null);
@@ -80,17 +104,24 @@ export default function AlberguesAdminPage() {
       const allSheltersRequest = query
         ? django<Page<Shelter>>('/api/albergues/?page=1&search=', { signal })
         : listRequest;
-      const [data, owners, allShelters] = await Promise.all([
+      const [lista, propietarios, conteo] = await Promise.allSettled([
         listRequest,
         django<Account[]>('/api/albergues/cuentas-disponibles/', { signal }),
         allSheltersRequest,
       ]);
       if (signal?.aborted) return;
+      if (propietarios.status === 'fulfilled') {
+        setAccounts(propietarios.value);
+        setAccountsError('');
+      } else {
+        setAccountsError(errorMessage(propietarios.reason));
+      }
+      if (lista.status === 'rejected') throw lista.reason;
+      const data = lista.value;
       setItems(data.results);
       setNext(data.next !== null);
       setTotal(data.count);
-      setRegisteredTotal(allShelters.count);
-      setAccounts(owners);
+      if (conteo.status === 'fulfilled') setRegisteredTotal(conteo.value.count);
       setReady(true);
     } catch (e) {
       if (!signal?.aborted) setListError(errorMessage(e));
@@ -130,6 +161,8 @@ export default function AlberguesAdminPage() {
     formTrigger.current = trigger;
     setEditing(null);
     setDraft(initial);
+    setFotoActual(null);
+    reset();
     setOpen(true);
     setSuccess('');
     setError('');
@@ -137,11 +170,12 @@ export default function AlberguesAdminPage() {
   function edit(s: Shelter, trigger: HTMLButtonElement) {
     formTrigger.current = trigger;
     setEditing(s.id);
+    setFotoActual({ foto_perfil_url: s.foto_perfil_url, foto_url: s.foto_url });
+    reset();
     setDraft({
       nombre: s.nombre,
       direccion: s.direccion,
       descripcion: s.descripcion,
-      foto_url: s.foto_url ?? '',
       telefono: s.telefono,
       email: s.email,
       sitio_web: s.sitio_web,
@@ -158,18 +192,29 @@ export default function AlberguesAdminPage() {
     setError('');
     setSuccess('');
   }
-  async function save() {
+  async function save({ foto_perfil }: z.infer<typeof esquemaFoto>) {
+    if (enviando.current) return;
+    enviando.current = true;
     setBusy(true);
     setError('');
     setSuccess('');
     try {
       const { propietario_spring_id, ...fields } = draft;
-      const body = editing
+      const datos = editing
         ? fields
         : { ...fields, propietario_spring_id: Number(propietario_spring_id) };
+      let body: FormData | string;
+      if (foto_perfil) {
+        const formulario = new FormData();
+        for (const [campo, valor] of Object.entries(datos)) formulario.append(campo, String(valor));
+        formulario.append('foto_perfil', foto_perfil);
+        body = formulario;
+      } else {
+        body = json(datos);
+      }
       await django(editing ? `/api/albergues/${editing}/` : '/api/albergues/', {
         method: editing ? 'PATCH' : 'POST',
-        body: json(body),
+        body,
       });
       setOpen(false);
       setSuccess(
@@ -179,6 +224,7 @@ export default function AlberguesAdminPage() {
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      enviando.current = false;
       setBusy(false);
     }
   }
@@ -224,10 +270,10 @@ export default function AlberguesAdminPage() {
           </div>
           <div>
             <dt><span className="admin-shelters__icon" aria-hidden="true"><PetlyIcon name="users" /></span>Responsables vinculados</dt>
-            <dd>{ready ? accounts.filter(account => account.asignada).length.toLocaleString('es-PE') : '—'}</dd>
+            <dd>{ready && !accountsError ? accounts.filter(account => account.asignada).length.toLocaleString('es-PE') : '—'}</dd>
           </div>
         </dl>
-        <button type="button" className="admin-shelters__create" disabled={!ready || busy}
+        <button type="button" className="admin-shelters__create" disabled={!ready || busy || !!accountsError}
           aria-controls={open && editing === null ? 'admin-shelters-form' : undefined} aria-expanded={open && editing === null} onClick={event => create(event.currentTarget)}>
           <span aria-hidden="true">+</span> Registrar albergue
         </button>
@@ -255,6 +301,9 @@ export default function AlberguesAdminPage() {
           </button>
         </div>
       </form>
+      {accountsError && !listError && (
+        <Feedback error={'No se pudieron cargar las cuentas propietarias. Usa «Actualizar lista» para reintentar.'} />
+      )}
 
       {success === 'Albergue eliminado correctamente' && (
         <div className="shelter-success" role="status">
@@ -274,12 +323,7 @@ export default function AlberguesAdminPage() {
               Cancelar
             </button>
           </div>
-          <form
-            onSubmit={e => {
-              e.preventDefault();
-              void save();
-            }}
-          >
+          <form onSubmit={handleSubmit(save)}>
             <fieldset disabled={busy}>
               <h3>Cuenta e información institucional</h3>
               <label>
@@ -306,6 +350,19 @@ export default function AlberguesAdminPage() {
                 institución.
               </p>
               <CamposInstitucion datos={draft} onChange={datos => setDraft(actual => ({ ...actual, ...datos }))} />
+              <fieldset className="admin-shelters__photo">
+                <legend><PetlyIcon name="upload" /> Fotografía</legend>
+                <SelectorImagen key={editing ?? 'nuevo'} title="Subir foto del albergue" file={foto.value} maxMb={limiteFoto}
+                  removeLabel="Quitar selección" error={estadoFoto.error?.message}
+                  inputRef={foto.ref} onSelect={foto.onChange} onRemove={() => foto.onChange(null)} />
+                {!foto.value && (fotoActual?.foto_perfil_url || fotoActual?.foto_url) && (
+                  <div className="pet-vet-preview">
+                    {fotoActual.foto_perfil_url
+                      ? <PrivateDjangoImage src={fotoActual.foto_perfil_url} alt="Foto actual del albergue" />
+                      : <img src={fotoActual.foto_url} alt="Foto actual del albergue" referrerPolicy="no-referrer" />}
+                  </div>
+                )}
+              </fieldset>
               <label>
                 <input
                   type="checkbox"

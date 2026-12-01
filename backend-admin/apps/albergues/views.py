@@ -1,6 +1,5 @@
 """Vistas de albergues (US-46, US-18)."""
 import logging
-import urllib.error
 from contextlib import contextmanager
 from functools import partial
 
@@ -12,7 +11,6 @@ from rest_framework.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction, models
 from rest_framework.exceptions import APIException
-from apps.acceso.authentication import spring_get, AuthorityUnavailable
 
 from .models import Albergue, Infraestructura
 from .serializers import (
@@ -21,6 +19,7 @@ from .serializers import (
     AlbergueCreateUpdateSerializer,
     InfraestructuraSerializer,
     InfraestructuraCreateUpdateSerializer,
+    consultar_cuentas_albergue,
 )
 
 logger = logging.getLogger(__name__)
@@ -165,15 +164,19 @@ class AlbergueViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='cuentas-disponibles')
     def cuentas_disponibles(self, request):
-        if request.user.rol != 'ADMIN': return Response({'error':'acceso denegado','campos':{}}, status=403)
-        try:
-            identities = spring_get('/api/admin/cuentas-albergue', request.headers.get('Authorization'))
-        except urllib.error.HTTPError:
-            raise AuthorityUnavailable()
+        if request.user.rol != 'ADMIN':
+            return Response({'error': 'acceso denegado', 'campos': {}}, status=403)
         from django.contrib.auth import get_user_model
-        technical = set(get_user_model().objects.filter(models.Q(is_staff=True)|models.Q(is_superuser=True)).values_list('usuario_spring_id',flat=True))
-        assigned = set(Albergue.objects.values_list('usuario__usuario_spring_id',flat=True))
-        return Response([dict(u, asignada=u['id'] in assigned) for u in identities if u['id'] not in technical])
+
+        cuentas = consultar_cuentas_albergue()
+        tecnicas = set(get_user_model().objects.filter(
+            models.Q(is_staff=True) | models.Q(is_superuser=True)
+        ).values_list('usuario_spring_id', flat=True))
+        asignadas = set(Albergue.objects.values_list('usuario__usuario_spring_id', flat=True))
+        return Response([
+            {'id': uid, 'correo': correo, 'rol': 'ALBERGUE', 'asignada': uid in asignadas}
+            for uid, correo in cuentas if uid not in tecnicas
+        ])
 
     @action(detail=True, methods=["get", "post"], url_path="infraestructura")
     def infraestructura_list_create(self, request, pk=None):

@@ -1,10 +1,39 @@
 """Serializadores de albergues (US-46)."""
+import logging
 from pathlib import PurePosixPath
 
-from rest_framework import serializers
+from django.db import OperationalError, connection
 from django.urls import reverse
+from rest_framework import serializers
+from rest_framework.exceptions import APIException
+
 from .fotos_perfil import normalizar_foto_perfil
 from .models import Albergue, Infraestructura
+
+logger = logging.getLogger(__name__)
+
+
+class VerificacionPropietarioNoDisponible(APIException):
+    status_code = 503
+    default_detail = "No se pudo verificar la cuenta propietaria. Inténtalo de nuevo."
+
+
+def consultar_cuentas_albergue(uid=None):
+    # Django y Spring comparten la tabla de cuentas.
+    consulta = "SELECT id, correo FROM usuarios WHERE rol = %s AND cuenta_eliminada = FALSE"
+    parametros = ["ALBERGUE"]
+    if uid is not None:
+        consulta += " AND id = %s"
+        parametros.append(uid)
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(consulta + " ORDER BY id", parametros)
+            return cursor.fetchall()
+    except OperationalError as error:
+        if not error.args or error.args[0] not in (2002, 2003, 2006, 2013):
+            raise
+        logger.warning("No se pudo consultar la cuenta propietaria (MariaDB %s).", error.args[0])
+        raise VerificacionPropietarioNoDisponible() from error
 
 
 class InfraestructuraSerializer(serializers.ModelSerializer):
@@ -144,17 +173,13 @@ class AlbergueCreateUpdateSerializer(DatosInstitucionSerializer):
         if admin and self.instance is None and 'propietario_spring_id' not in attrs:
             raise serializers.ValidationError({'propietario_spring_id':'Selecciona una cuenta ALBERGUE.'})
         if 'propietario_spring_id' in attrs:
-            from apps.acceso.authentication import spring_get, AuthorityUnavailable
-            import urllib.error
             uid = attrs.pop('propietario_spring_id')
             if self.instance and self.instance.usuario.usuario_spring_id != uid:
                 raise serializers.ValidationError({'propietario_spring_id':'El propietario no se transfiere desde este formulario.'})
-            try:
-                identity = spring_get('/api/admin/cuentas-albergue/'+str(uid), request.headers.get('Authorization'))
-            except urllib.error.HTTPError as error:
-                if error.code == 404:
-                    raise serializers.ValidationError({'propietario_spring_id':'La cuenta no tiene rol ALBERGUE.'})
-                raise AuthorityUnavailable()
+            cuentas = consultar_cuentas_albergue(uid)
+            if not cuentas:
+                raise serializers.ValidationError({'propietario_spring_id': 'La cuenta no tiene rol ALBERGUE.'})
+            _, correo = cuentas[0]
             from django.contrib.auth import get_user_model
             User = get_user_model()
             owner = User.objects.filter(usuario_spring_id=uid).first()
@@ -165,8 +190,7 @@ class AlbergueCreateUpdateSerializer(DatosInstitucionSerializer):
                 if self.instance: existing = existing.exclude(pk=self.instance.pk)
                 if existing.exists():
                     raise serializers.ValidationError({'propietario_spring_id':'Esta cuenta ya tiene un albergue.'})
-            # Solo se resuelve la identidad después de validar el rol con Spring.
-            self.owner_identity = identity
+            self.owner_identity = {'id': uid, 'correo': correo}
         return attrs
 
     def _owner(self):

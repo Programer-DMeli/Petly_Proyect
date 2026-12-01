@@ -110,6 +110,81 @@ async function iniciarSesion(page, rol, atender) {
   await expect(page).not.toHaveURL('/acceso');
 }
 
+test('Admin valida y sube una foto al crear un albergue', async ({ page }) => {
+  const foto = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2QAAAAASUVORK5CYII=', 'base64');
+  const altas = [];
+  let registros = [];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await iniciarSesion(page, 'ADMIN', (url, responder, route) => {
+    if (url.pathname === '/api/albergues/cuentas-disponibles/') {
+      return responder([{ id: 30, correo: 'libre@example.test', asignada: false }]);
+    }
+    if (url.pathname !== '/api/albergues/') return;
+    const request = route.request();
+    if (request.method() === 'POST') {
+      return new Response(request.postDataBuffer(), {
+        headers: { 'Content-Type': request.headers()['content-type'] },
+      }).formData().then(formulario => {
+        altas.push(formulario);
+        registros = [{ ...refugio, nombre: formulario.get('nombre'), activo: false, propietario_spring_id: 30 }];
+        return responder(registros[0], 201);
+      });
+    }
+    return responder({ count: registros.length, next: null, results: registros });
+  });
+  await page.getByRole('link', { name: 'Albergues y responsables', exact: true }).click();
+  await page.getByRole('button', { name: 'Registrar albergue' }).click();
+  await expect(page.getByLabel('URL de la foto del albergue')).toHaveCount(0);
+  await page.getByLabel('Cuenta propietaria ALBERGUE').selectOption('30');
+  await page.getByLabel('Nombre del albergue', { exact: true }).fill('Refugio de prueba');
+  await page.getByLabel('Ubicación / dirección').fill('Lima');
+  await page.getByLabel('Albergue activo y visible en el catálogo').uncheck();
+  const selector = page.getByLabel('Subir foto del albergue');
+  await selector.setInputFiles({ name: 'archivo.txt', mimeType: 'text/plain', buffer: Buffer.from('texto') });
+  await expect(page.getByText('Selecciona una foto JPEG o PNG.')).toBeVisible();
+  await page.getByRole('button', { name: 'Crear albergue' }).click();
+  await expect(selector).toBeFocused();
+  expect(altas).toHaveLength(0);
+
+  await selector.setInputFiles({ name: 'fachada.png', mimeType: 'image/png', buffer: foto });
+  const vistaPrevia = page.getByRole('img', { name: 'Vista previa: subir foto del albergue' });
+  await expect(vistaPrevia).toBeVisible();
+  await expect.poll(() => vistaPrevia.evaluate(imagen => imagen.naturalWidth)).toBe(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Crear albergue' }).click();
+  await expect(page.getByText('Albergue registrado y vinculado a su propietario.')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Refugio de prueba' })).toContainText('Inactivo');
+  expect(altas).toHaveLength(1);
+  expect(altas[0].get('propietario_spring_id')).toBe('30');
+  expect(altas[0].get('activo')).toBe('false');
+  expect(altas[0].get('foto_perfil').name).toBe('fachada.png');
+  expect(altas[0].has('foto_url')).toBe(false);
+});
+
+test('Admin puede consultar albergues mientras se recupera el selector de cuentas', async ({ page }) => {
+  let cuentasDisponibles = false;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await iniciarSesion(page, 'ADMIN', (url, responder) => {
+    if (url.pathname === '/api/albergues/cuentas-disponibles/') {
+      return cuentasDisponibles
+        ? responder([{ id: 30, correo: 'libre@example.test', asignada: false }])
+        : responder({ detail: 'Servicio no disponible.' }, 503);
+    }
+    if (url.pathname === '/api/albergues/') return responder({ count: 1, next: null, results: [refugio] });
+  });
+  await page.getByRole('link', { name: 'Albergues y responsables', exact: true }).click();
+  await expect(page.getByRole('article', { name: refugio.nombre })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('No se pudieron cargar las cuentas propietarias.');
+  const registrar = page.getByRole('button', { name: 'Registrar albergue' });
+  await expect(registrar).toBeDisabled();
+  cuentasDisponibles = true;
+  await page.getByRole('button', { name: 'Actualizar lista' }).click();
+  await expect(registrar).toBeEnabled();
+  await registrar.click();
+  await expect(page.getByLabel('Cuenta propietaria ALBERGUE').getByRole('option', { name: 'libre@example.test' })).toBeAttached();
+});
+
 for (const ancho of [1440, 390]) {
   test('Albergues y responsables mantiene consulta y acciones a ' + ancho + 'px', async ({ page }) => {
     const consultas = [];

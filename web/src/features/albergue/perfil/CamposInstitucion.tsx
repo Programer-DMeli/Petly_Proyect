@@ -2,14 +2,17 @@ import {
   camposInstitucion, limiteCampoInstitucion, tipoCampoInstitucion, type DatosInstitucion,
 } from './datosInstitucion';
 
+type DatosSinFoto = Omit<DatosInstitucion, 'foto_url'>;
+
 export default function CamposInstitucion({ datos, onChange }: {
-  datos: DatosInstitucion;
-  onChange: (datos: DatosInstitucion) => void;
+  datos: DatosSinFoto;
+  onChange: (datos: DatosSinFoto) => void;
 }) {
   return (
     <>
       <div className="grid">
-        {(Object.keys(camposInstitucion) as (keyof typeof camposInstitucion)[]).map(campo => (
+        {(Object.keys(camposInstitucion) as (keyof typeof camposInstitucion)[])
+          .filter(campo => campo !== 'foto_url').map(campo => (
           <label key={campo}>
             {camposInstitucion[campo]}
             <input type={tipoCampoInstitucion(campo)}
