@@ -32,6 +32,14 @@ function fechaPublicacion(value: string) {
   return new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' }).format(fecha);
 }
 
+function FotoHistoria({ foto, nombre, index }: { foto?: FotoPublicada; nombre: string; index: number }) {
+  const [fallo, setFallo] = useState(false);
+  return <figure className="success-story-post__photo">
+    {foto && !fallo ? <img src={mediaUrl(foto.descarga_url)} alt={`Foto ${index + 1} de ${nombre}`} loading="lazy" onError={() => setFallo(true)} />
+      : <div className="success-story-post__photo-placeholder"><PetlyIcon name="paw" /><span>Fotografía no disponible</span></div>}
+  </figure>;
+}
+
 export default function HistoriasExitoPublicasPage() {
   const [historias, setHistorias] = useState<HistoriaPublicada[]>([]);
   const [siguientePagina, setSiguientePagina] = useState<number | null>(1);
@@ -107,7 +115,7 @@ export default function HistoriasExitoPublicasPage() {
             <p>Pronto podrás conocer las experiencias de nuestra comunidad de adoptantes.</p>
           </div>
         </div>
-          : <div className="success-stories-grid">
+          : <div className={`success-stories-grid${historias.length === 1 ? ' success-stories-grid--single' : historias.length === 2 ? ' success-stories-grid--pair' : ''}`}>
             {historias.map(historia => <article className="card success-story-card success-story-post" key={historia.id}>
               <header className="success-story-post__header">
                 <span className="success-story-post__avatar" aria-hidden="true"><PetlyIcon name="paw" /></span>
@@ -115,16 +123,15 @@ export default function HistoriasExitoPublicasPage() {
                   <h3>{historia.mascota_nombre}</h3>
                   <p>Una historia de <Link to={`/albergues/${historia.albergue_id}`}>{historia.albergue_nombre}</Link></p>
                 </div>
-                <time dateTime={historia.publicado_en}>{fechaPublicacion(historia.publicado_en)}</time>
+                <time dateTime={historia.publicado_en}><PetlyIcon name="calendar" />{fechaPublicacion(historia.publicado_en)}</time>
               </header>
-              {historia.fotos.length > 0 && <div className="case-story-photos">
-                {historia.fotos.map((foto, index) => <figure key={foto.id}>
-                  <img src={mediaUrl(foto.descarga_url)}
-                    alt={`Foto ${index + 1} de ${historia.mascota_nombre}`} loading="lazy" />
-                </figure>)}
-              </div>}
-              <p className="case-story success-story-post__caption"><strong>{historia.mascota_nombre}</strong> {historia.historia}</p>
-              <CasoExitoInteracciones casoId={historia.id} />
+              <div className="success-story-post__content">
+                <div className="case-story-photos">
+                  {historia.fotos.length ? historia.fotos.map((foto, index) => <FotoHistoria key={foto.id} foto={foto} nombre={historia.mascota_nombre} index={index} />) : <FotoHistoria nombre={historia.mascota_nombre} index={0} />}
+                </div>
+                <p className="case-story success-story-post__caption">{historia.historia}</p>
+              </div>
+              <CasoExitoInteracciones casoId={historia.id} compacto />
             </article>)}
           </div>}
       {siguientePagina !== null && !loading && (historias.length > 0 || error) && <button type="button" className="secondary"

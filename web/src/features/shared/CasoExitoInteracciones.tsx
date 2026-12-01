@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import Feedback from '../../components/Feedback';
 import { errorMessage, json, request, springBase } from '../../services/http';
 import { getSession, subscribe } from '../../services/session';
+import PetlyIcon from '../../components/PetlyIcon';
 
 type ComentarioCaso = {
   id: number;
@@ -27,7 +28,7 @@ function fecha(value: string) {
     : new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
-export default function CasoExitoInteracciones({ casoId }: { casoId: number }) {
+export default function CasoExitoInteracciones({ casoId, compacto = false }: { casoId: number; compacto?: boolean }) {
   const session = useSyncExternalStore(subscribe, getSession);
   const autenticado = Boolean(session && session.expires > Date.now());
   const token = session?.token;
@@ -37,6 +38,7 @@ export default function CasoExitoInteracciones({ casoId }: { casoId: number }) {
   const [comentario, setComentario] = useState('');
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
+  const [comentariosAbiertos, setComentariosAbiertos] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -111,18 +113,18 @@ export default function CasoExitoInteracciones({ casoId }: { casoId: number }) {
           aria-pressed={datos.me_gusta_usuario}
           disabled={procesando}
           onClick={() => void cambiarMeGusta()}>
-          <span aria-hidden="true">♥</span>
+          {compacto ? <PetlyIcon name="heart" /> : <span aria-hidden="true">♥</span>}
           {datos.me_gusta_usuario ? 'Te gusta' : 'Me gusta'}
           <span className="case-interactions__count">{datos.total_me_gusta}</span>
         </button> : <span className="case-interactions__count-label">
           <span aria-hidden="true">♥</span> {datos.total_me_gusta} Me gusta
         </span>}
-        <span className="case-interactions__count-label">
+        {compacto ? <button type="button" className="case-interactions__comments-toggle" aria-expanded={comentariosAbiertos} aria-controls={`comentarios-caso-${casoId}`} onClick={() => setComentariosAbiertos(value => !value)}><PetlyIcon name="message" /> Comentar ({datos.total_comentarios})</button> : <span className="case-interactions__count-label">
           {datos.total_comentarios} {datos.total_comentarios === 1 ? 'comentario' : 'comentarios'}
-        </span>
+        </span>}
       </div>
 
-      {datos.comentarios.length > 0 && <div className="case-interactions__comments" aria-live="polite">
+      {(!compacto || comentariosAbiertos) && datos.comentarios.length > 0 && <div id={`comentarios-caso-${casoId}`} className="case-interactions__comments" aria-live="polite">
         <h4 className="case-interactions__comments-title">Comentarios</h4>
         {datos.comentarios.map(item => <article className="case-interactions__comment" key={item.id}>
           <div className="case-interactions__comment-heading">
