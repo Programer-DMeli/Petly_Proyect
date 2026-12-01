@@ -21,8 +21,8 @@ const placeholders: Record<string, string> = {
   planCuidado: 'Ej. Paseos, alimentación, limpieza y visitas veterinarias.',
 };
 
-export default function FormularioAdopcion({ detalle, albergue, iniciales, enviando, error, onEnviar, onDirty }: {
-  detalle: string; albergue: string; iniciales: RespuestasAdopcion; enviando: boolean; error: string;
+export default function FormularioAdopcion({ catalogo, albergue, iniciales, enviando, error, onEnviar, onDirty }: {
+  catalogo: string; albergue: string; iniciales: RespuestasAdopcion; enviando: boolean; error: string;
   onEnviar: (respuestas: RespuestasAdopcion) => void; onDirty: () => void;
 }) {
   const [respuestas, setRespuestas] = useState<RespuestasAdopcion>(iniciales);
@@ -148,7 +148,7 @@ export default function FormularioAdopcion({ detalle, albergue, iniciales, envia
     </fieldset>
     <Feedback error={error} />
     <div className="adoption-form__actions">
-      {paso === 0 ? <Link className="button secondary" to={detalle}>Cancelar</Link> :
+      {paso === 0 ? <Link className="button secondary" to={catalogo}>Cancelar</Link> :
         <button className="secondary" type="button" disabled={enviando} onClick={() => ir(paso - 1)}>← Anterior</button>}
       {paso === 4 && <p className="adoption-form__send-note"><PetlyIcon name="info" /> La solicitud solo se envía al albergue al pulsar «Enviar solicitud».</p>}
       <button type="submit" disabled={enviando}>{enviando ? 'Enviando…' : paso === 4 ? <>Enviar solicitud <PetlyIcon name="send" /></> : 'Continuar →'}</button>

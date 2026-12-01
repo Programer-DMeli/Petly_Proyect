@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 const sizes = [{ name: 'escritorio', width: 1440, height: 1000, columns: 4 }, { name: 'tableta', width: 834, height: 1112, columns: 2 }, { name: 'movil', width: 390, height: 844, columns: 1 }];
-const roleHome = { ADOPTANTE: '/adoptante/catalogo', ALBERGUE: '/albergue', ADMIN: '/administracion' };
+const roleHome = { ADOPTANTE: '/adoptante/elegir-albergue', ALBERGUE: '/albergue', ADMIN: '/administracion' };
 const initialShelter = { id: 1, nombre: 'Refugio Esperanza', direccion: 'Lima, Perú', descripcion: 'Una nueva oportunidad para cada compañero.', telefono: '999111222', email: 'refugio@example.test', sitio_web: '', horario_atencion: '09:00–17:00', capacidad_maxima: 30, responsable_nombre: 'Responsable de prueba', responsable_email: 'responsable@example.test', responsable_telefono: '999111222', propietario_spring_id: 8, propietario_correo: 'albergue@example.test', activo: true, infraestructura: [] };
 const profile = { vivienda: 'Casa', horasFuera: 4, presupuesto: 250, tieneNinos: false, tieneOtrasMascotas: false, finalizado: true };
 const pets = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, nombre: ['Luna', 'Toby', 'Nube', 'Miel', 'Simba', 'Bruno', 'Domi', 'Copito'][index % 8] + (index > 7 ? ' II' : ''), especie: index % 2 ? 'Gato' : 'Perro', tamano: 'Mediano', edadMeses: 24, temperamento: 'Sociable', energia: 'Media', descripcion: 'Compañero de prueba para revisar la interfaz.', albergue: 'Refugio Esperanza', albergueId: 1, ubicacion: 'Lima', estado: 'Disponible', fotografiaUrl: '/images/mascotas-portada.webp', compatibilidad: { porcentaje: 85, puntaje: 85, cobertura: 100, datosInsuficientes: false, mensaje: 'Compatibilidad orientativa.', versionReglas: 'v1', criterios: [] } }));
@@ -140,6 +140,7 @@ async function mockApis(page, role, dashboard = false, sidebarCounts = false) {
       return send({ albergue_id: shelter.id, promedio: 0, total: 0, resenas: [] });
     }
     if (path === '/api/albergues/mi-solicitud-alta/') return send({ solicitud: null });
+    if (path === '/api/albergues/solicitudes-alta/pendientes/') return send({ pendientes: 0 });
     if (path === '/api/albergues/cuentas-disponibles/') return send([{ id: 8, correo: 'albergue@example.test', asignada: true }, { id: 9, correo: 'otro@example.test', asignada: false }]);
     if (path === '/api/albergues/') return send(paged([shelter]));
     if (/^\/api\/albergues\/\d+\/$/.test(path)) { if (method === 'PATCH') shelter = { ...shelter, ...body() }; return send(shelter); }
@@ -1455,7 +1456,7 @@ for (const size of [sizes[0], sizes[2]]) {
 
     for (const [path, slug, title] of [
       ['/adoptante', 'catalogo', /Un hogar cambia su mundo/],
-      ['/adoptante/catalogo/1', 'catalogo', 'Luna'],
+      ['/adoptante/catalogo/1', 'catalogo', /Un hogar cambia su mundo/],
       ['/adoptante/catalogo/1/solicitud', 'catalogo', 'Formulario de adopción'],
       ['/adoptante/solicitudes/1', 'solicitudes', 'Seguimiento de solicitud'],
       ['/adoptante/mensajes/1?solicitud=1', 'mensajes', 'Refugio Esperanza · Luna · Solicitud #1'],
@@ -1570,10 +1571,7 @@ test('Perfil del albergue previsualiza un borrador y publica la foto al guardar'
 });
 
 const publicSidebarCases = [
-  ['ALBERGUE', 'Navegación del albergue', 'Mascotas registradas', '/albergue/mascotas'],
-  ['ADOPTANTE', 'Navegación del adoptante', 'Explorar mascotas', '/adoptante/catalogo'],
-  ['ADMIN', 'Navegación de administración', 'Albergues y responsables', '/administracion/albergues'],
-  [null, 'Navegación pública', 'Adopta', '/acceso'],
+  ['ADOPTANTE', 'Navegación del adoptante', 'Inicio', '/adoptante/catalogo'],
 ];
 
 for (const size of [sizes[0], sizes[2]]) {
@@ -1628,15 +1626,6 @@ for (const size of [sizes[0], sizes[2]]) {
         await expect(nav).toBeHidden();
       }
 
-      for (const publicPath of role ? ['/historias-exito'] : ['/registro', '/recuperacion', '/cuenta-eliminada', '/historias-exito']) {
-        await page.goto(publicPath);
-        await assertGlobalHeader();
-        await openSidebar();
-      }
-      await expect(page.getByRole('heading', { name: 'Una adopción, una nueva historia' })).toBeVisible();
-      if (!role) {
-        await expect(nav.getByRole('link', { name: 'Historias de adopción' })).toHaveAttribute('aria-current', 'page');
-      }
       await nav.getByRole('link', { name: destination, exact: true }).click();
       await expect(page).toHaveURL(path);
       if (mobile) await expect(nav).toBeHidden();

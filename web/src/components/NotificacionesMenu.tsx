@@ -212,7 +212,7 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                       : aviso.seguimiento_id
                       ? `/adoptante/seguimientos-postadopcion?${programacion ? 'seguimiento' : 'entrega'}=${aviso.seguimiento_id}#seguimiento-${aviso.seguimiento_id}`
                       : nuevaMascota && aviso.mascota_id
-                        ? `/adoptante/catalogo/${aviso.mascota_id}` : null;
+                        ? `/adoptante/catalogo${aviso.mascota_nombre ? `?search=${encodeURIComponent(aviso.mascota_nombre)}` : ''}` : null;
                     const clase = `workspace-notifications__item${aviso.leido_en ? '' : ' is-unread'}`;
                     const contenido = <>
                       <IconoNotificacion tipo={aviso.tipo} />

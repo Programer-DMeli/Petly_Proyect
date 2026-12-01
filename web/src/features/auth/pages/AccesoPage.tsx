@@ -22,9 +22,11 @@ export default function AccesoPage({ register = false }: { register?: boolean })
   const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const navigate = useNavigate();
-  const accessState: unknown = useLocation().state;
+  const location = useLocation();
+  const accessState: unknown = location.state;
+  const registroCompletado = !register && typeof accessState === 'object'
+    && accessState !== null && 'registroCompletado' in accessState;
   const [locks, setLocks] = useState<Record<string, number>>({});
   const [rateUntil, setRateUntil] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -67,7 +69,6 @@ export default function AccesoPage({ register = false }: { register?: boolean })
     if (busy || remaining > 0) return;
     setErrorStatus(0);
     setError('');
-    setSuccess('');
     setBusy(true);
     try {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))
@@ -82,12 +83,21 @@ export default function AccesoPage({ register = false }: { register?: boolean })
           { method: 'POST', body: json({ correo: normalizedEmail, password }) },
           false
         );
-        try {
-          const { identity } = await iniciarSesion();
-          await navigate(altaAlbergue ? accessDestination(identity.rol, { altaAlbergue: true }) : '/adoptante', { replace: true });
-        } catch {
-          await navigate('/acceso', { replace: true, state: { altaAlbergue, registroCreado: true } });
+        if (altaAlbergue) {
+          const destino = { altaAlbergue: true };
+          try {
+            const { identity } = await iniciarSesion();
+            await navigate(accessDestination(identity.rol, destino), { replace: true });
+          } catch {
+            // La cuenta ya existe. Permite iniciar sesión sin repetir el registro.
+            await navigate('/acceso', { replace: true, state: destino });
+          }
+          return;
         }
+        const estadoAcceso = typeof accessState === 'object' && accessState !== null && !Array.isArray(accessState)
+          ? { ...accessState, registroCompletado: true }
+          : { registroCompletado: true };
+        await navigate('/acceso', { replace: true, state: estadoAcceso });
         return;
       } else {
         const { identity } = await iniciarSesion();
@@ -145,7 +155,8 @@ export default function AccesoPage({ register = false }: { register?: boolean })
         <h2 id={`${formId}-heading`}>Inicia sesión</h2>
       )}
       <Feedback error={error || (register || notice === avisoAccesoAlbergue ? '' : notice)}
-        success={success || (!register && !error && typeof accessState === 'object' && accessState !== null && 'registroCreado' in accessState && accessState.registroCreado === true ? 'Cuenta creada. Inicia sesión para continuar.' : '') || (!register && !error && notice === avisoAccesoAlbergue ? notice : '')} />
+        success={registroCompletado ? 'Cuenta creada. Ya puedes iniciar sesión.'
+          : !register && !error && notice === avisoAccesoAlbergue ? notice : ''} />
       {remaining > 0 && (
         <p role="status" className="feedback error">
           {rateRemaining > 0 ? 'Límite de peticiones alcanzado' : 'Cuenta bloqueada temporalmente'}.

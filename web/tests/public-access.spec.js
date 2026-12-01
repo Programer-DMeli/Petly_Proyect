@@ -30,6 +30,15 @@ async function mockPublicSession(page, handleLogin, handleFeatured) {
     if (path === '/api/catalogo/opciones') {
       return route.fulfill({ headers, json: { especies: [], tamanos: [], temperamentos: [] } });
     }
+    if (path === '/api/catalogo/albergues') {
+      return route.fulfill({ headers, json: [{ id: 1, nombre: 'Patitas y Sonrisas', mascotas_disponibles: 4, mascotas_en_albergue: 7 }] });
+    }
+    if (path === '/api/albergues/1/publico/') {
+      return route.fulfill({ headers, json: { id: 1, nombre: 'Patitas y Sonrisas', descripcion: 'Albergue de prueba', direccion: 'Lima' } });
+    }
+    if (path === '/api/albergues/1/resenas') {
+      return route.fulfill({ headers, json: { albergue_id: 1, promedio: 0, total: 0, resenas: [] } });
+    }
     const id = path.match(/^\/api\/catalogo\/(\d+)$/)?.[1];
     if (id) {
       const pet = featured.find(item => String(item.id) === id);
@@ -469,8 +478,24 @@ test('la portada muestra cinco tarjetas y conserva la mascota elegida hasta el a
   await page.getByRole('link', { name: 'Volver al acceso' }).click();
   await page.reload();
   await signIn(page);
-  await expect(page).toHaveURL('/adoptante/catalogo/42');
-  await expect(page.getByRole('heading', { name: 'Nube', exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/adoptante/elegir-albergue');
+  await expect(page.getByRole('heading', { name: 'Albergues disponibles' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver albergue Patitas y Sonrisas' }).click();
+  await expect(page).toHaveURL('/adoptante/albergue/1');
+});
+
+test('las rutas de detalle antiguas redirigen al catálogo y no muestran una ficha obsoleta', async ({ page }) => {
+  await mockPublicSession(page, adopterLogin);
+  await page.goto('/acceso');
+  await signIn(page);
+  await expect(page).toHaveURL('/adoptante/elegir-albergue');
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/adoptante/catalogo/45');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page).toHaveURL('/adoptante/catalogo');
+  await expect(page.getByRole('heading', { name: 'Un hogar cambia su mundo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Laika', exact: true })).toHaveCount(0);
 });
 
 test('la flecha de Bienvenida permite abrir el catálogo tras iniciar sesión', async ({ page }) => {
@@ -479,7 +504,7 @@ test('la flecha de Bienvenida permite abrir el catálogo tras iniciar sesión', 
   await page.getByRole('link', { name: 'Ir a iniciar sesión' }).last().click();
   await expect(page).toHaveURL('/acceso');
   await signIn(page);
-  await expect(page).toHaveURL('/adoptante/catalogo');
+  await expect(page).toHaveURL('/adoptante/elegir-albergue');
 });
 
 test.describe('portada táctil', () => {

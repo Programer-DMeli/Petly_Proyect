@@ -26,7 +26,7 @@ export default function FormularioAdopcionPage() {
 
 function SolicitudParaMascota({ id }: { id: number }) {
   const navigate = useNavigate();
-  const detalle = `/adoptante/catalogo/${id}`;
+  const catalogo = '/adoptante/catalogo';
   const idValido = Number.isSafeInteger(id) && id > 0;
   const [acceso, setAcceso] = useState<AccesoFormulario | null>(null);
   const [cargando, setCargando] = useState(idValido);
@@ -134,8 +134,8 @@ function SolicitudParaMascota({ id }: { id: number }) {
     <section className="adoption-application" aria-labelledby="adoption-application-title">
       <AdopcionEncabezado id="adoption-application-title" titulo="Formulario de adopción" icono="clipboard"
         descripcion="Completa tus datos para solicitar la adopción de tu futuro compañero."
-        enlace={<Link className="adoption-application__back" to={idValido ? detalle : '/adoptante/catalogo'}>
-          <PetlyIcon name="left" /> {idValido ? 'Volver al detalle' : 'Volver al catálogo'}
+        enlace={<Link className="adoption-application__back" to={catalogo}>
+          <PetlyIcon name="left" /> Volver al catálogo
         </Link>} />
       <div className="adoption-application__content">
         {!idValido && <Feedback error="La mascota indicada no es válida." />}
@@ -195,7 +195,7 @@ function SolicitudParaMascota({ id }: { id: number }) {
             )}
             {puedeEnviar && (
               <FormularioAdopcion
-                detalle={detalle}
+                catalogo={catalogo}
                 albergue={acceso.pet.albergue}
                 iniciales={iniciales}
                 onDirty={() => { cambios.current = true; }}

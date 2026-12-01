@@ -13,7 +13,8 @@ const pet = {
   energia: 'Media',
   descripcion: 'Disfruta los paseos.',
 };
-const detalle = '/adoptante/catalogo/12';
+const catalogo = '/adoptante/catalogo';
+const solicitudPath = `${catalogo}/12/solicitud`;
 const fecha = '2026-11-15T15:00:00Z';
 
 async function entrar(page, role, path) {
@@ -52,10 +53,10 @@ test('el formulario muestra los requisitos pendientes con el encabezado de adopc
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await entrar(page, 'ADOPTANTE', detalle + '/solicitud');
+  await entrar(page, 'ADOPTANTE', solicitudPath);
   const formulario = page.getByRole('region', { name: 'Formulario de adopción' });
   await expect(formulario.locator('header img')).toHaveAttribute('src', '/images/historia-adopcion-mascotas.png');
-  await expect(formulario.getByRole('link', { name: 'Volver al detalle' })).toHaveAttribute('href', detalle);
+  await expect(formulario.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', catalogo);
   await expect(formulario.getByRole('img', { name: pet.nombre })).toBeVisible();
   await expect(formulario.getByText('Pendiente de completar', { exact: true })).toBeVisible();
   await expect(formulario.getByText(pet.descripcion, { exact: true })).toBeVisible();
@@ -76,7 +77,7 @@ test('el formulario muestra los requisitos pendientes con el encabezado de adopc
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('envía las respuestas desde el detalle y refleja la decisión del albergue sin recargar', async ({
+test('envía las respuestas desde el formulario del catálogo y refleja la decisión del albergue sin recargar', async ({
   browser,
   baseURL,
 }) => {
@@ -165,14 +166,7 @@ test('envía las respuestas desde el detalle y refleja la decisión del albergue
   try {
     await mock(adoptante, 'ADOPTANTE');
     await mock(albergue, 'ALBERGUE');
-    await entrar(adoptante, 'ADOPTANTE', detalle);
-    await expect(
-      adoptante.getByRole('heading', { name: 'Solicitar adopción', exact: true })
-    ).toHaveCount(0);
-    await expect(adoptante.getByRole('heading', { name: pet.nombre, level: 1 })).toBeVisible();
-    const refugio = adoptante.getByRole('region', { name: pet.albergue, exact: true });
-    await refugio.getByText('Elegir una acción', { exact: true }).click();
-    await adoptante.getByRole('link', { name: 'Llenar formulario de adopción' }).click();
+    await entrar(adoptante, 'ADOPTANTE', solicitudPath);
     await expect(adoptante).toHaveURL(/\/catalogo\/12\/solicitud$/);
     const formulario = adoptante.locator('.adoption-form');
     await formulario.getByRole('button', { name: /Continuar/ }).click();

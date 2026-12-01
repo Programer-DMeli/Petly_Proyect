@@ -25,7 +25,7 @@ import AutorizacionesPage from '../features/adoptante/perfil/pages/Autorizacione
 import ElegirAlbergue from '../features/adoptante/elegir-albergue/ElegirAlbergue';
 import CatalogoAlbergue from '../features/adoptante/elegir-albergue/CatalogoAlbergue';
 import { rutaElegirAlbergue } from '../features/adoptante/elegir-albergue/rutas';
-import CatalogoPage, { DetallePage } from '../features/adoptante/catalogo/pages/CatalogoPage';
+import CatalogoPage from '../features/adoptante/catalogo/pages/CatalogoPage';
 import CuestionarioPage from '../features/adoptante/perfil/pages/CuestionarioPage';
 import FormularioAdopcionPage from '../features/adoptante/solicitudes/pages/FormularioAdopcionPage';
 import SeguimientoSolicitudPage from '../features/adoptante/solicitudes/pages/SeguimientoSolicitudPage';
@@ -94,7 +94,7 @@ export const router = createBrowserRouter([
           { path: 'favoritos', element: <FavoritosPage /> },
           { path: 'albergue/:albergueId', element: <CatalogoAlbergue /> },
           { path: 'catalogo', element: <CatalogoPage /> },
-          { path: 'catalogo/:id', element: <DetallePage /> },
+          { path: 'catalogo/:id', loader: () => replace('/adoptante/catalogo') },
           { path: 'catalogo/:id/solicitud', element: <FormularioAdopcionPage /> },
           {
             path: 'mi-perfil',
