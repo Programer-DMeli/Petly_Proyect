@@ -111,6 +111,10 @@ fun MainAppScreen(
                         onEditCatalogFilters = onEditFilters,
                         onApplyCatalogFilters = onApplyFilters,
                         onClearCatalogFilters = onClearFilters,
+                        catalogItems = catalogoState.items,
+                        appliedCatalogFilters = catalogoState.appliedFilters,
+                        catalogTotal = catalogoState.total,
+                        catalogLoading = catalogoState.loading,
                     )
                 }
                 PetlyTab.CATALOGO -> {
