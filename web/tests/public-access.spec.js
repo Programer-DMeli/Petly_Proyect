@@ -239,7 +239,8 @@ for (const viewport of [
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
-    await expect(forward.first()).toBeFocused();
+    await expect(forward).toHaveAttribute('href', '/acceso');
+    await expect(forward).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL('/acceso');
     const access = page.getByRole('region', { name: 'Inicia sesión' });
@@ -247,20 +248,26 @@ for (const viewport of [
     await expectCenteredPair(switcher.getByRole('link'), access);
     await expect(stories.getByText('Historias de adopción')).toHaveCount(0);
 
-    await stories.click();
-    await expect(page).toHaveURL('/historias-exito');
+    const screens = {
+      '/': page.getByRole('heading', { name: 'Tu próximo mejor amigo te espera' }),
+      '/acceso': access,
+      '/historias-exito': page.getByRole('heading', { name: 'Una adopción, una nueva historia' }),
+    };
+
+    async function followArrow(link, destination) {
+      await expect(link).toHaveAttribute('href', destination);
+      await link.click();
+      await expect(page).toHaveURL(destination);
+      await expect(screens[destination]).toBeVisible();
+    }
+
+    await followArrow(stories, '/historias-exito');
     await expect(header.getByRole('link', { name: 'Volver al inicio' })).toHaveCount(0);
-    await switcher.getByRole('link', { name: 'Ir a iniciar sesión' }).click();
-    await expect(page).toHaveURL('/acceso');
-    await stories.click();
-    await expect(page).toHaveURL('/historias-exito');
-    await back.click();
-    await expect(page).toHaveURL('/');
-    await forward.last().click();
-    await expect(page).toHaveURL('/acceso');
-    await back.first().click();
-    await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { name: 'Tu próximo mejor amigo te espera' })).toBeVisible();
+    await followArrow(forward, '/acceso');
+    await followArrow(stories, '/historias-exito');
+    await followArrow(back, '/');
+    await followArrow(forward, '/acceso');
+    await followArrow(back, '/');
     await page.goBack();
     await expect(page).toHaveURL('/acceso');
     await expect(access).toBeVisible();
@@ -590,4 +597,35 @@ test('Historias de adopción desde Inicio y registro sin panel lateral', async (
 
   await brand.click();
   await expect(page).toHaveURL('/');
+});
+
+test('publicar un comentario desde una historia actualiza la tarjeta', async ({ page }) => {
+  await mockPublicSession(page, adopterLogin);
+  const respond = (route, json) => route.fulfill({ headers: apiHeaders, json });
+  await page.route('**/api/contratos/casos-exito/publicados/**', route => respond(route, {
+    results: [{ id: 1, albergue_id: 1, mascota_nombre: 'Luna', albergue_nombre: 'Refugio Esperanza',
+      historia: 'Luna encontró un hogar.', publicado_en: '2026-11-30T12:00:00Z', fotos: [] }],
+    next: null,
+  }));
+  const interacciones = { caso_id: 1, total_me_gusta: 0, me_gusta_usuario: false, total_comentarios: 0, comentarios: [] };
+  await page.route('**/api/casos-exito/1/interacciones', route => respond(route, interacciones));
+  await page.route('**/api/casos-exito/1/interacciones/comentarios', route => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ comentario: 'Qué bonita historia.' });
+    return respond(route, { ...interacciones, total_comentarios: 1,
+      comentarios: [{ id: 1, autor: 'Adoptante', comentario: 'Qué bonita historia.', creado_en: '2026-11-30T12:00:00Z' }] });
+  });
+  await page.goto('/acceso');
+  await signIn(page);
+  await expect(page).toHaveURL('/adoptante/elegir-albergue');
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/historias-exito');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const comentario = page.getByRole('textbox', { name: 'Escribe un comentario' });
+  await comentario.fill('  Qué bonita historia.  ');
+  await page.getByRole('button', { name: 'Comentar', exact: true }).click();
+  await expect(page.getByText('Tu comentario se publicó.')).toBeVisible();
+  await expect(page.getByText('Qué bonita historia.', { exact: true })).toBeVisible();
+  await expect(comentario).toHaveValue('');
 });

@@ -42,3 +42,18 @@ export function fecha(value: string) {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima',
   });
 }
+
+export const entregas = {
+  PENDIENTE: 'Entrega pendiente',
+  VENCIDA: 'Entrega vencida',
+  ENVIADA: 'Reporte enviado',
+  FUERA_DE_PLAZO: 'Recibido fuera de plazo',
+  CANCELADA: 'Entrega cancelada',
+  SIN_ENTREGA: 'Cerrado sin entrega',
+};
+const actividades: Record<string, string> = { PROGRAMADO: 'Programada', REALIZADO: 'Realizada', CANCELADO: 'Cancelada' };
+
+export function etiquetaSeguimiento(row: Seguimiento, adoptante = false) {
+  return row.estado_entrega === 'FUERA_DE_PLAZO' && adoptante ? 'Enviado fuera de plazo'
+    : row.estado_entrega ? entregas[row.estado_entrega] : actividades[row.estado] ?? row.estado;
+}
