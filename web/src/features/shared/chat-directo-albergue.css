@@ -120,3 +120,11 @@
 .shelter-welcome__tips li svg { flex: none; color: #249b5c; }
 @media (max-width: 900px) { .shelter-welcome__content { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .shelter-welcome__tips { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .shelter-welcome__header { flex-wrap: wrap; } .shelter-welcome__content { grid-template-columns: 1fr; } .shelter-welcome__art img { margin: auto; } .shelter-welcome__tips { grid-column: auto; } }
+.app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading > .shelter-chat-heading__decoration { inset: 0; display: block; }
+.app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading__decoration img { position: absolute; left: 52%; bottom: -26px; width: 270px; height: 155px; max-width: none; transform: translateX(-50%); object-fit: contain; }
+.app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading__decoration svg { position: absolute; top: 22px; width: 58px; height: 58px; opacity: .52; }
+.app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading__decoration svg:nth-of-type(1) { left: 41%; }
+.app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading__decoration svg:nth-of-type(2) { left: 65%; }
+.app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading__decoration svg:nth-of-type(3) { left: 80%; }
+.app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading__decoration svg:nth-of-type(4) { left: 94%; }
+@media (max-width: 1000px) { .app--shelter .workspace--albergue .chat-directo-panel--shelter .shelter-chat-heading > .shelter-chat-heading__decoration { display: none; } }

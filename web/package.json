@@ -17,6 +17,7 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
     "framer-motion": "^12.43.0",
+    "lucide-react": "^1.84.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-hook-form": "^7.92.0",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { avisosConectados, observarAvisos } from '../services/avisosEnVivo';
 import { errorMessage } from '../services/http';
@@ -16,6 +16,7 @@ import { fecha as fechaSeguimiento } from '../features/seguimiento/cronogramaDat
 import { rutaRevisionAlta } from '../features/albergue/perfil/altaAlbergue';
 import type { AvisoAdoptante } from '../services/types';
 import PetlyIcon from './PetlyIcon';
+import IconoNotificacion from './IconoNotificacion';
 
 type AvisoBandeja = Pick<AvisoAdoptante, 'id' | 'solicitud_id' | 'mascota_id' | 'mascota_nombre' |
   'tipo' | 'titulo' | 'mensaje' | 'ocurrido_en' | 'leido_en' | 'seguimiento_id' | 'evento_adopcion_id' | 'publicacion_afiche_id' | 'programado_para' | 'fecha_limite'> &
@@ -39,6 +40,7 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
   const [loading, setLoading] = useState(!habilitacionEnVivo);
   const [error, setError] = useState('');
   const [markingAll, setMarkingAll] = useState(false);
+  const [soloNoLeidas, setSoloNoLeidas] = useState(false);
   const carga = useRef(0);
 
   const cargarAvisos = useCallback(async () => {
@@ -105,6 +107,17 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
 
   const noLeidas = habilitacionEnVivo ? 1 : (bandeja?.no_leidas ?? 0);
   const avisos = habilitacionEnVivo ? [] : (bandeja?.results ?? []);
+  const avisosVisibles = role === 'ALBERGUE' && soloNoLeidas ? avisos.filter(aviso => !aviso.leido_en) : avisos;
+
+  function diaAviso(value: string) {
+    const fechaAviso = new Date(value);
+    if (Number.isNaN(fechaAviso.getTime())) return 'Otras fechas';
+    const hoy = new Date();
+    const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+    if (fechaAviso.toDateString() === hoy.toDateString()) return 'Hoy';
+    if (fechaAviso.toDateString() === ayer.toDateString()) return 'Ayer';
+    return fechaAviso.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
 
   async function marcarTodasComoLeidas() {
     if (markingAll || noLeidas === 0) return;
@@ -153,12 +166,14 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
         {noLeidas > 0 && <span className="workspace-notifications__count" aria-label={`${noLeidas} sin leer`}>{noLeidas}</span>}
       </button>
       {open && (
-        <div id="workspace-notifications-menu" className="workspace-menu workspace-menu--notifications">
-          <p>{role === 'ADMIN' ? 'Avisos de administración' : 'Avisos de adopción'}</p>
+        <div id="workspace-notifications-menu" className={`workspace-menu workspace-menu--notifications${role === 'ALBERGUE' ? ' shelter-notifications' : ''}`}>
+          {role === 'ALBERGUE' ? <header className="shelter-notifications__heading"><IconoNotificacion tipo="" /><div><h2>Notificaciones</h2><p>Mantente al día con las novedades de tu albergue.</p></div><span className="shelter-notifications__paw" aria-hidden="true"><PetlyIcon name="paw" /></span></header> : <p>{role === 'ADMIN' ? 'Avisos de administración' : 'Avisos de adopción'}</p>}
           {role === 'ADOPTANTE' && (
             <Link to="/adoptante/mi-perfil/preferencias-notificacion#aviso-mascotas">Configurar avisos de nuevas mascotas</Link>
           )}
-          {noLeidas > 0 && !habilitacionEnVivo && <button
+          {role === 'ALBERGUE' && <div className="shelter-notifications__filters"><button type="button" aria-pressed={!soloNoLeidas} onClick={() => setSoloNoLeidas(false)}>Todas ({avisos.length})</button><button type="button" aria-pressed={soloNoLeidas} onClick={() => setSoloNoLeidas(true)}>No leídas ({noLeidas})</button>
+            <button type="button" className="shelter-notifications__mark" disabled={markingAll || noLeidas === 0} onClick={() => void marcarTodasComoLeidas()}><PetlyIcon name="check" /> {markingAll ? 'Actualizando…' : 'Marcar todas como leídas'}</button></div>}
+          {role !== 'ALBERGUE' && noLeidas > 0 && !habilitacionEnVivo && <button
             type="button"
             className="workspace-notifications__mark-all"
             disabled={markingAll}
@@ -169,6 +184,7 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
           {habilitacionEnVivo && (
             <button type="button" className="workspace-notifications__item workspace-notifications__item--action is-unread"
               onClick={iniciarSesionAlbergue}>
+              <IconoNotificacion tipo="ALTA_ALBERGUE_APROBADA" />
               <strong>Tu cuenta de albergue ya está habilitada</strong>
               <span>Iniciar sesión</span>
             </button>
@@ -176,8 +192,8 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
           {loading ? <p role="status">Cargando avisos…</p>
             : error ? <p role="alert">No se pudieron cargar los avisos.</p>
               : avisos.length === 0 ? !habilitacionEnVivo && <p>No tienes avisos por ahora.</p>
-                : <div className="workspace-notifications__list">
-                  {avisos.map(aviso => {
+                : avisosVisibles.length === 0 ? <p>No tienes avisos sin leer.</p> : <div className="workspace-notifications__list">
+                  {avisosVisibles.map((aviso, indice) => {
                     const programacion = aviso.tipo === 'SEGUIMIENTO_PROGRAMADO';
                     const nuevaMascota = aviso.tipo === 'NUEVA_MASCOTA' || aviso.tipo === 'NUEVA_COINCIDENCIA';
                     const nuevoEvento = role === 'ADOPTANTE' && aviso.tipo === 'NUEVO_EVENTO_ADOPCION';
@@ -199,6 +215,7 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                         ? `/adoptante/catalogo/${aviso.mascota_id}` : null;
                     const clase = `workspace-notifications__item${aviso.leido_en ? '' : ' is-unread'}`;
                     const contenido = <>
+                      <IconoNotificacion tipo={aviso.tipo} />
                       <strong>{aviso.titulo}</strong>
                       <p>{aviso.mensaje}</p>
                       {aviso.tipo === 'COMPATIBILIDAD' && <span>Ver solicitud</span>}
@@ -217,16 +234,17 @@ export default function NotificacionesMenu({ role, open, onToggle, compact = fal
                         : aviso.fecha_limite && <span>Fecha límite: {fechaSeguimiento(aviso.fecha_limite)} (Lima)</span>}
                       <time dateTime={aviso.ocurrido_en}>{fecha(aviso.ocurrido_en)}</time>
                     </>;
-                    if (codigoFirma) return <article className={`${clase} workspace-notifications__item--action`} key={`${aviso.tipo}-${aviso.id}`}>
+                    const item = codigoFirma ? <article className={`${clase} workspace-notifications__item--action`}>
                       {contenido}<Link to={role === 'ALBERGUE' ? `/albergue/solicitudes?solicitud=${aviso.solicitud_id}` : '/adoptante/solicitudes'}>Abrir contrato en Petly</Link>
-                    </article>;
-                    return destino ? <button type="button" className={`${clase} workspace-notifications__item--action`}
-                      key={`${aviso.tipo}-${aviso.id}`}
+                    </article> : destino ? <button type="button" className={`${clase} workspace-notifications__item--action`}
                       onClick={() => {
                         if (habilitacion && role === 'ADOPTANTE') iniciarSesionAlbergue();
                         else void abrirAviso(aviso, destino);
                       }}>{contenido}</button>
-                      : <article className={clase} key={`${aviso.tipo}-${aviso.id}`}>{contenido}</article>;
+                      : <article className={clase}>{contenido}</article>;
+                    const dia = diaAviso(aviso.ocurrido_en);
+                    const mostrarDia = role === 'ALBERGUE' && (indice === 0 || diaAviso(avisosVisibles[indice - 1].ocurrido_en) !== dia);
+                    return <Fragment key={`${aviso.tipo}-${aviso.id}`}>{mostrarDia && <div className="shelter-notifications__day"><span>{dia}</span></div>}{item}</Fragment>;
                   })}
                 </div>}
         </div>
