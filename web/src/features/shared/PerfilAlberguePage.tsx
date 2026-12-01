@@ -61,7 +61,10 @@ function PerfilFoto({ url, privada, nombre }: { url?: string; privada?: string; 
   return <div className="shelter-profile__photo">
     {privada ? <PrivateDjangoImage src={privada} alt={`Foto de ${nombre}`} /> : url && !fallida
       ? <img src={url} alt={`Foto de ${nombre}`} referrerPolicy="no-referrer" onError={() => setFallida(true)} />
-      : <span aria-hidden="true" className="shelter-profile__photo-placeholder"><PetlyIcon name="paw" /></span>}
+      : <span aria-hidden="true" className="shelter-profile__photo-placeholder">
+        <span className="shelter-profile__mark"><PetlyIcon name="home" /><PetlyIcon name="paw" /></span>
+        <span>{nombre}</span>
+      </span>}
   </div>;
 }
 
@@ -75,16 +78,21 @@ function PerfilDatos({ perfil }: { perfil: VistaPerfil['datos'] }) {
       href: /^https?:\/\//i.test(perfil.sitio_web) ? perfil.sitio_web : undefined },
   ];
   const visibles = datos.filter(({ valor }) => valor?.trim());
-  return <section className="shelter-profile__section" aria-labelledby="perfil-contacto-titulo">
-    <h2 id="perfil-contacto-titulo"><PetlyIcon name="building" /> Ubicación y contacto</h2>
-    {visibles.length > 0 ? <dl className="shelter-profile__details">
-      {visibles.map(({ etiqueta, valor, icono, href }) => <div key={etiqueta}>
+  const web = visibles.find(({ etiqueta }) => etiqueta === 'Sitio web');
+  const contacto = visibles.filter(({ etiqueta }) => etiqueta !== 'Sitio web');
+  return <section className="shelter-profile__section shelter-profile__contact" aria-labelledby="perfil-contacto-titulo">
+    <h2 id="perfil-contacto-titulo"><PetlyIcon name="mapPin" /> Ubicación y contacto</h2>
+    {contacto.length > 0 ? <dl className="shelter-profile__details">
+      {contacto.map(({ etiqueta, valor, icono, href }) => <div key={etiqueta}>
         <dt><PetlyIcon name={icono} /> {etiqueta}</dt>
         <dd>{href ? <a href={href} target={icono === 'globe' ? '_blank' : undefined} rel="noreferrer">
           {valor}
         </a> : valor}</dd>
       </div>)}
-    </dl> : <p className="shelter-profile__empty">El albergue aún no ha añadido datos de contacto.</p>}
+    </dl> : !web && <p className="shelter-profile__empty">El albergue aún no ha añadido datos de contacto.</p>}
+    {web && <div className="shelter-profile__website"><PetlyIcon name="globe" /><span><strong>Sitio web</strong><br />
+      {web.href ? <a href={web.href} target="_blank" rel="noreferrer">{web.valor}</a> : web.valor}
+    </span>{web.href && <a className="shelter-profile__website-open" href={web.href} target="_blank" rel="noreferrer" aria-label="Abrir sitio web del albergue">↗</a>}</div>}
   </section>;
 }
 
@@ -183,7 +191,8 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
   const foto = fotoNueva ?? mediaUrl(perfil?.foto_perfil_url || perfil?.foto_url);
   const nombre = vista?.nombre.trim() || 'Perfil del albergue';
 
-  return <section className="shelter-profile" aria-label="Perfil del albergue">
+  const vistaPublica = !gestion || previsualizando;
+  return <section className={`shelter-profile${vistaPublica ? ' shelter-profile--public' : ''}`} aria-label="Perfil del albergue">
     <Feedback error={error} />
     {previsualizando && <div className="shelter-profile__preview-bar">
       <div>
@@ -199,10 +208,12 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
     </div>}
     {loading ? <p role="status">Cargando perfil del albergue…</p>
       : !error && <>
+        {vistaPublica && <Link className="shelter-profile__back" to="/adoptante/catalogo"><PetlyIcon name="left" /> Volver a albergues</Link>}
         <header className={`shelter-profile__hero${previsualizando ? ' shelter-profile__hero--preview' : ''}`}>
           <PerfilFoto key={foto} url={foto} privada={fotoPrivada} nombre={nombre} />
           <div className="shelter-profile__intro">
             <p className="shelter-profile__label">Perfil del albergue</p>
+            {perfil?.activo && <span className="shelter-profile__status"><i /> Albergue activo</span>}
             <h1 ref={tituloVista} tabIndex={previsualizando ? -1 : undefined}>{nombre}</h1>
             <p className="shelter-profile__description">
               {vista?.descripcion?.trim() || 'Este albergue todavía no ha añadido una descripción.'}
@@ -214,12 +225,17 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
               </button>
             </div>}
           </div>
+          {vistaPublica && <div className="shelter-profile__hero-pets" aria-hidden="true"><img src="/images/perfil-albergue-mascotas.png" alt="" /></div>}
         </header>
 
         {vista && <div className="shelter-profile__grid">
           <PerfilDatos perfil={vista} />
-          <section className="shelter-profile__section" aria-labelledby="testimonios-destacados-titulo">
-            <h2 id="testimonios-destacados-titulo"><PetlyIcon name="heart" /> Testimonios destacados</h2>
+          <section className="shelter-profile__section shelter-profile__testimonials" aria-labelledby="testimonios-destacados-titulo">
+            <div className="shelter-profile__section-heading"><h2 id="testimonios-destacados-titulo"><PetlyIcon name="star" /> Testimonios destacados</h2>
+              <Link className="shelter-profile__stories-link" to={mostrarGestion ? '/albergue/testimonios' : '/historias-exito'}>
+                {mostrarGestion ? 'Gestionar testimonios' : 'Ver todas las historias de adopción'} <PetlyIcon name="forward" />
+              </Link>
+            </div>
             {perfilId && testimoniosCargando ? <p role="status">Cargando testimonios…</p>
               : testimoniosError ? <Feedback error={testimoniosError} />
               : testimonio ? <div className="testimonials-carousel" aria-roledescription="carrusel">
@@ -251,13 +267,9 @@ export default function PerfilAlberguePage({ gestion = false }: { gestion?: bool
                 aria-label="Ver siguiente testimonio" disabled={testimonios.length < 2} onClick={siguiente}>
                 <span aria-hidden="true">→</span>
               </button>
-            </div> : <p className="shelter-profile__empty">
-              Este albergue todavía no tiene testimonios destacados.
-            </p>}
-            <Link className="shelter-profile__stories-link" to={mostrarGestion ? '/albergue/testimonios' : '/historias-exito'}>
-              {mostrarGestion ? 'Gestionar testimonios' : 'Ver todas las historias de adopción'}
-              <PetlyIcon name="forward" />
-            </Link>
+            </div> : <div className="shelter-profile__empty-story"><img src="/images/historia-adopcion-mascotas.png" alt="" />
+              <p><strong>Este albergue todavía</strong><br />no tiene testimonios destacados.</p>
+            </div>}
           </section>
         </div>}
         {perfilId && <ResenasPerfilAlbergue key={perfilId} albergueId={perfilId} nombre={nombre}

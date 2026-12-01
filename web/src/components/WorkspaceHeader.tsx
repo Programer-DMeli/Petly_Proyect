@@ -234,10 +234,8 @@ export default function WorkspaceHeader({
     ? isShelterHome(location.pathname, location.search)
     : adminWorkspace ? currentPath === home
       : matchesPath(home) || catalogoAlbergue || (adopterWorkspace && currentPath === '/adoptante');
-  const homeLabel = adminWorkspace ? 'Inicio'
-    : adopterWorkspace ? 'Explorar mascotas' : 'Inicio';
-  const homeIcon = adopterWorkspace ? 'paw' : 'home';
-  const catalogOverview = adopterWorkspace && (currentPath === '/adoptante' || currentPath === home);
+  const homeLabel = 'Inicio';
+  const homeIcon = 'home';
 
   useLayoutEffect(() => {
     setOpen(null);
@@ -342,15 +340,9 @@ export default function WorkspaceHeader({
           </button>
           <nav ref={sidebarRef} id="workspace-navigation" className={`shelter-sidebar${mobile ? ' is-open' : ''}`}
             aria-label={sidebarLabel}>
-            {catalogOverview && (
-              <a className="adopter-catalog-start" href="#contenido-principal">
-                <PetlyIcon name="home" /> <span>Inicio</span>
-              </a>
-            )}
             <Link to={home} aria-current={sidebarHomeCurrent ? 'page' : undefined}
               onClick={closeSidebar}>
-              <PetlyIcon name={homeIcon} />
-              <span>{homeLabel}</span>
+              <PetlyIcon name={homeIcon} /> <span>{homeLabel}</span>
             </Link>
             {adopterWorkspace && <div className="shelter-sidebar__group" role="group" aria-label="Mi albergue">
               <p aria-hidden="true">Mi albergue</p>
@@ -391,10 +383,10 @@ export default function WorkspaceHeader({
                 </Link>
               </>
             )}
-            {catalogOverview && (
+            {adopterWorkspace && (
               <div className="adopter-catalog-help">
                 <Link
-                  to={{ pathname: currentPath, search: location.search, hash: '#ayuda-adopcion-titulo' }}
+                  to={{ pathname: home, hash: '#ayuda-adopcion-titulo' }}
                   onClick={closeSidebar}
                 >
                   <PetlyIcon name="info" /> <span>Ayuda para adoptar</span>

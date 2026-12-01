@@ -44,6 +44,8 @@ export default function ResenasPerfilAlbergue({ albergueId, nombre, cuenta }: {
   return <section className="shelter-profile__section shelter-reviews" aria-labelledby="resenas-albergue-titulo">
     <div className="shelter-reviews__heading">
       <h2 id="resenas-albergue-titulo"><PetlyIcon name="star" /> Reseñas de {nombre}</h2>
+    </div>
+    <div className={`shelter-reviews__layout${cuenta ? ' shelter-reviews__layout--interactive' : ''}`}>
       <div className="shelter-reviews__summary" aria-live="polite">
         {cargando ? <span role="status">Cargando reseñas…</span>
           : resumen && <>
@@ -51,19 +53,20 @@ export default function ResenasPerfilAlbergue({ albergueId, nombre, cuenta }: {
             <span>{resumen.total} {resumen.total === 1 ? 'reseña' : 'reseñas'}</span>
           </>}
       </div>
+      {cuenta && <div className="shelter-reviews__options" key={cuenta}>
+        <OpinionesAlbergue albergueId={albergueId} enPerfil tipo="DIRECTA" onPublicada={mostrarPublicada} />
+      </div>}
+      <aside className="shelter-reviews__adoption">
+        <h3><PetlyIcon name="heart" /> Reseña de adopción</h3>
+        <p>Disponible cuando el albergue valide el cierre de tu adopción.</p>
+        {cuenta && <OpinionesAlbergue albergueId={albergueId} enPerfil onPublicada={mostrarPublicada} />}
+        <Link to="/adoptante/solicitudes">Ver mis solicitudes <PetlyIcon name="forward" /></Link>
+      </aside>
     </div>
     {error && <Feedback error={error} />}
-    {cuenta && <div className="shelter-reviews__options" key={cuenta}>
-      <OpinionesAlbergue albergueId={albergueId} enPerfil tipo="DIRECTA" onPublicada={mostrarPublicada} />
-      <aside className="shelter-reviews__adoption">
-        <h3><PetlyIcon name="check" /> Reseña de adopción</h3>
-        <p>Disponible cuando el albergue valide el cierre de tu adopción.</p>
-        <OpinionesAlbergue albergueId={albergueId} enPerfil onPublicada={mostrarPublicada} />
-        <Link to="/adoptante/solicitudes">Ver mis solicitudes</Link>
-      </aside>
-    </div>}
     {cargando ? null : resumen?.resenas.length ? <div className="shelter-reviews__list" role="region" aria-label="Reseñas publicadas">
       {resumen.resenas.map(resena => <article className="shelter-review" key={resena.id}>
+        <span className="shelter-review__avatar" aria-hidden="true"><PetlyIcon name="paw" /></span>
         <div className="shelter-review__heading">
           <span aria-label={`${resena.calificacion} de 5 estrellas`} className="shelter-review__stars">
             {'★'.repeat(resena.calificacion)}{'☆'.repeat(5 - resena.calificacion)}

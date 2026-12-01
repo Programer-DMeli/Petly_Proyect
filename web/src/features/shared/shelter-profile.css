@@ -296,3 +296,208 @@
     grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
   }
 }
+
+/* Perfil público: composición de portada y tarjetas de la referencia visual. */
+.shelter-profile--public {
+  --profile-ink: #073f35;
+  --profile-green: #08785a;
+  --profile-mint: #e2f7ed;
+  --profile-line: #cdeadd;
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  padding: clamp(0.75rem, 2.6vw, 1.75rem);
+  gap: clamp(0.8rem, 1.8vw, 1.25rem);
+  color: #102b35;
+  background:
+    radial-gradient(circle at 14% 26%, #d7e3d8 0 0.28rem, transparent 0.32rem),
+    radial-gradient(circle at 16% 28%, #d7e3d8 0 0.23rem, transparent 0.27rem),
+    radial-gradient(circle at 85% 44%, #f8e5d8 0 0.32rem, transparent 0.36rem),
+    radial-gradient(circle at 90% 64%, #d7e3d8 0 0.3rem, transparent 0.34rem),
+    linear-gradient(#fffefa, #fafffc);
+  background-size: 8.5rem 8.5rem, 8.5rem 8.5rem, 12rem 10rem, 11rem 9rem, auto;
+}
+
+.shelter-profile--public .shelter-profile__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  color: var(--profile-green);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.shelter-profile--public .shelter-profile__back svg { width: 1.35rem; height: 1.35rem; }
+
+.shelter-profile--public .shelter-profile__hero {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) minmax(12rem, 34%);
+  min-height: clamp(15rem, 24vw, 19rem);
+  gap: clamp(1rem, 3vw, 1.9rem);
+  overflow: hidden;
+  padding: clamp(1rem, 2vw, 1.75rem);
+  border: 0;
+  border-radius: 2rem;
+  background:
+    radial-gradient(ellipse at 79% 52%, rgb(181 238 215 / 83%) 0 39%, transparent 40%),
+    radial-gradient(ellipse at 41% 53%, rgb(225 248 237 / 92%) 0 55%, transparent 56%),
+    linear-gradient(105deg, #def5e9, #f1fff8 59%, #e0f7ec);
+  box-shadow: 0 0.6rem 2rem rgb(12 104 75 / 8%);
+}
+
+.shelter-profile--public .shelter-profile__photo {
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 0.3rem solid #fff;
+  border-radius: 1.7rem;
+  background: rgb(255 255 255 / 90%);
+  box-shadow: 0 0.8rem 1.5rem rgb(10 90 65 / 10%);
+}
+
+.shelter-profile--public .shelter-profile__photo img { object-fit: contain; }
+.shelter-profile--public .shelter-profile__photo-placeholder { color: var(--profile-green); background: #fff; }
+.shelter-profile--public .shelter-profile__photo-placeholder { display: grid; gap: 0.2rem; width: 100%; padding: 0.7rem; color: var(--profile-ink); font-family: Nunito, Inter, system-ui, sans-serif; font-size: clamp(0.9rem, 1.45vw, 1.2rem); font-weight: 850; line-height: 1.05; text-align: center; }
+.shelter-profile--public .shelter-profile__mark { position: relative; display: grid; width: 4.5rem; aspect-ratio: 1.1; place-items: center; justify-self: center; }
+.shelter-profile--public .shelter-profile__mark svg:first-child { width: 100%; height: 100%; stroke-width: 1.8; }
+.shelter-profile--public .shelter-profile__mark svg:last-child { position: absolute; top: 37%; left: 32%; width: 37%; height: 37%; stroke-width: 2.4; }
+.shelter-profile--public .shelter-profile__intro { z-index: 1; min-width: 0; }
+.shelter-profile--public .shelter-profile__label { display: none; }
+.shelter-profile--public .shelter-profile__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 99px;
+  background: #9be99f;
+  color: #104c38;
+  font-weight: 800;
+}
+.shelter-profile--public .shelter-profile__status i { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #088354; }
+.shelter-profile--public .shelter-profile__intro h1 { color: var(--profile-ink); font-size: clamp(2rem, 3.3vw, 2.8rem); letter-spacing: -0.04em; }
+.shelter-profile--public .shelter-profile__description { margin-top: 0.75rem; font-size: clamp(1rem, 1.4vw, 1.2rem); line-height: 1.4; }
+.shelter-profile--public .shelter-profile__hero-pets { z-index: 1; align-self: end; width: 112%; margin: 0 -1rem -1.75rem -1rem; }
+.shelter-profile--public .shelter-profile__hero-pets img {
+  display: block;
+  width: 100%;
+  max-height: 18rem;
+  object-fit: contain;
+  object-position: bottom right;
+  -webkit-mask-image: radial-gradient(ellipse 88% 108% at 55% 65%, #000 70%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 108% at 55% 65%, #000 70%, transparent 100%);
+}
+
+.shelter-profile--public .shelter-profile__grid { grid-template-columns: minmax(0, 1fr); gap: clamp(0.8rem, 1.8vw, 1.25rem); }
+.shelter-profile--public .shelter-profile__section {
+  padding: clamp(1.1rem, 2.3vw, 1.8rem);
+  border-color: var(--profile-line);
+  border-radius: 1.65rem;
+  background: rgb(255 255 255 / 91%);
+  box-shadow: 0 0.4rem 1.5rem rgb(23 97 72 / 5%);
+  backdrop-filter: blur(7px);
+}
+.shelter-profile--public .shelter-profile__section h2 { color: var(--profile-green); font-size: clamp(1.35rem, 2.2vw, 1.75rem); }
+.shelter-profile--public .shelter-profile__section h2 > svg { width: 1.65rem; height: 1.65rem; }
+.shelter-profile--public .shelter-profile__contact h2 { margin: 0 0 1rem; }
+.shelter-profile--public .shelter-profile__details { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; margin-top: 0; }
+.shelter-profile--public .shelter-profile__details > div {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 8rem;
+  padding: 0.8rem;
+  border: 1px solid var(--profile-line);
+  border-radius: 1.1rem;
+  background: linear-gradient(145deg, #fff, #f4fbf7);
+  text-align: center;
+}
+.shelter-profile--public .shelter-profile__details dt { flex-direction: column; gap: 0.5rem; color: var(--profile-ink); font-size: 1rem; }
+.shelter-profile--public .shelter-profile__details dt svg { width: 2rem; height: 2rem; color: var(--profile-green); }
+.shelter-profile--public .shelter-profile__details dd { margin: 0.45rem 0 0; line-height: 1.45; }
+.shelter-profile--public .shelter-profile__details a { min-height: 0; }
+.shelter-profile--public .shelter-profile__website {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.9rem 1.2rem;
+  border-radius: 1.2rem;
+  background: linear-gradient(100deg, #e5f7ed, #dff5e9);
+  color: var(--profile-ink);
+}
+.shelter-profile--public .shelter-profile__website > svg { flex: none; width: 2rem; height: 2rem; color: var(--profile-green); }
+.shelter-profile--public .shelter-profile__website span { min-width: 0; overflow-wrap: anywhere; }
+.shelter-profile--public .shelter-profile__website a { color: var(--profile-green); }
+.shelter-profile--public .shelter-profile__website-open { margin-inline-start: auto; font-size: 1.5rem; }
+
+.shelter-profile--public .shelter-profile__section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.shelter-profile--public .shelter-profile__stories-link { margin: 0; padding-inline: 1rem; border: 1px solid var(--profile-green); border-radius: 99px; color: var(--profile-green); text-decoration: none; }
+.shelter-profile--public .shelter-profile__empty-story { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.25fr); align-items: center; gap: clamp(1rem, 4vw, 3rem); min-height: 10rem; padding: 0.75rem clamp(0.5rem, 5vw, 4rem); }
+.shelter-profile--public .shelter-profile__empty-story img { display: block; width: min(100%, 22rem); max-height: 11rem; justify-self: center; object-fit: contain; }
+.shelter-profile--public .shelter-profile__empty-story p { margin: 0; color: #152e39; font-size: clamp(1.2rem, 2.2vw, 1.6rem); line-height: 1.35; }
+.shelter-profile--public .shelter-profile__empty-story strong { font-weight: 850; }
+.shelter-profile--public .testimonials-carousel { align-items: center; margin-top: 1rem; }
+
+.shelter-profile--public .shelter-reviews__heading { margin-bottom: 1rem; }
+.shelter-profile--public .shelter-reviews__layout { display: block; }
+.shelter-profile--public .shelter-reviews__layout--interactive { display: grid; grid-template-columns: minmax(10rem, 0.7fr) minmax(0, 2fr); align-items: stretch; gap: 1.5rem; }
+.shelter-profile--public .shelter-reviews__summary { align-content: center; justify-items: center; min-height: 13rem; padding-inline: 1.25rem; border-right: 1px solid var(--profile-green); text-align: center; }
+.shelter-profile--public .shelter-reviews__summary strong { color: var(--profile-ink); font-size: clamp(3.5rem, 7vw, 5rem); line-height: 1; }
+.shelter-profile--public .shelter-reviews__summary strong span { color: #ff8915; }
+.shelter-profile--public .shelter-reviews__summary > span { font-size: 1.2rem; }
+.shelter-profile--public .shelter-reviews__options { display: contents; }
+.shelter-profile--public .shelter-review-form--direct { align-self: center; padding: 0; border: 0; background: transparent; }
+.shelter-profile--public .shelter-review-form--direct h3 { color: var(--profile-ink); font-size: 1.3rem; }
+.shelter-profile--public .shelter-review-form__rating legend,
+.shelter-profile--public .shelter-review-form__comment label { font-size: 1rem; }
+.shelter-profile--public .shelter-review-form__star { width: 2.5rem; height: 2.5rem; color: #8592a3; }
+.shelter-profile--public .shelter-review-form--direct textarea { min-height: 5.5rem; border-radius: 0.9rem; font-size: 1rem; }
+.shelter-profile--public .shelter-review-form__footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem 1rem; margin-top: 0.75rem; }
+.shelter-profile--public .shelter-review-form__footer small { grid-column: 1; }
+.shelter-profile--public .shelter-review-form__send { grid-column: 2; grid-row: 1 / span 2; min-height: 3rem; padding-inline: 1.2rem; border-radius: 99px; }
+.shelter-profile--public .shelter-reviews__adoption { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.2rem 1rem; padding: 1rem 1.4rem; border: 1px solid var(--profile-line); border-radius: 1.25rem; background: linear-gradient(100deg, #e4f8ed, #fff); }
+.shelter-profile--public .shelter-reviews__adoption h3 { grid-column: 1; margin: 0; color: var(--profile-ink); }
+.shelter-profile--public .shelter-reviews__adoption p { grid-column: 1; margin: 0; }
+.shelter-profile--public .shelter-reviews__adoption > a { grid-column: 2; grid-row: 1 / span 2; }
+.shelter-profile--public .shelter-reviews__adoption .secondary { grid-column: 1 / -1; justify-self: start; }
+.shelter-profile--public .shelter-reviews__adoption > a { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid var(--profile-green); border-radius: 999px; color: var(--profile-ink); font-weight: 800; text-decoration: none; }
+.shelter-profile--public .shelter-reviews__adoption > a svg { width: 1rem; height: 1rem; }
+.shelter-profile--public .shelter-reviews__list { margin-top: 0.75rem; }
+.shelter-profile--public .shelter-review { display: grid; grid-template-columns: 4rem minmax(0, 1fr); align-items: center; gap: 0 1rem; padding: 1rem 0; border-top: 1px solid var(--profile-line); }
+.shelter-profile--public .shelter-review__avatar { display: grid; width: 4rem; aspect-ratio: 1; grid-row: span 2; place-items: center; border-radius: 50%; background: #d9f1e5; color: #43836f; }
+.shelter-profile--public .shelter-review__avatar svg { width: 2rem; height: 2rem; }
+.shelter-profile--public .shelter-review__heading { flex-wrap: wrap; justify-content: flex-start; gap: 0.35rem 0.75rem; }
+.shelter-profile--public .shelter-review p { grid-column: 2; margin-top: 0.4rem; }
+.shelter-profile--public .shelter-review__stars { color: #ff8915; font-size: 1.3rem; }
+
+@media (max-width: 760px) {
+  .shelter-profile--public .shelter-profile__hero { grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr); min-height: 13rem; }
+  .shelter-profile--public .shelter-profile__mark { width: 3.25rem; }
+  .shelter-profile--public .shelter-profile__hero-pets { position: absolute; inset: auto 0 0 auto; width: 47%; max-height: 8rem; opacity: 0.32; pointer-events: none; }
+  .shelter-profile--public .shelter-profile__details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shelter-profile--public .shelter-reviews__layout--interactive { grid-template-columns: minmax(0, 1fr); }
+  .shelter-profile--public .shelter-reviews__summary { min-height: auto; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid var(--profile-line); }
+  .shelter-profile--public .shelter-review-form--direct { grid-column: 1; }
+  .shelter-profile--public .shelter-reviews__adoption { grid-column: 1; }
+}
+
+@media (max-width: 480px) {
+  .shelter-profile--public .shelter-profile__hero { grid-template-columns: minmax(3.5rem, 4.5rem) minmax(0, 1fr); gap: 0.6rem; padding: 0.9rem; border-radius: 1.35rem; }
+  .shelter-profile--public .shelter-profile__photo { border-radius: 1rem; }
+  .shelter-profile--public .shelter-profile__photo-placeholder { padding: 0.3rem; font-size: 0.75rem; }
+  .shelter-profile--public .shelter-profile__mark { width: 2.7rem; }
+  .shelter-profile--public .shelter-profile__intro h1 { font-size: 1.55rem; }
+  .shelter-profile--public .shelter-profile__description { font-size: 0.95rem; }
+  .shelter-profile--public .shelter-profile__section-heading { align-items: flex-start; flex-direction: column; }
+  .shelter-profile--public .shelter-profile__empty-story { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding: 0.8rem; text-align: center; }
+  .shelter-profile--public .shelter-profile__empty-story img { max-height: 8rem; }
+  .shelter-profile--public .shelter-review-form__footer { grid-template-columns: minmax(0, 1fr); }
+  .shelter-profile--public .shelter-review-form__footer small,
+  .shelter-profile--public .shelter-review-form__send { grid-column: 1; grid-row: auto; }
+  .shelter-profile--public .shelter-reviews__adoption { grid-template-columns: minmax(0, 1fr); }
+  .shelter-profile--public .shelter-reviews__adoption > a { grid-column: 1; grid-row: auto; }
+}
