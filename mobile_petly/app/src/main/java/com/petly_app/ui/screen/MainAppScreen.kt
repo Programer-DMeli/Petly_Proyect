@@ -101,7 +101,10 @@ fun MainAppScreen(
                             onSelectTab(PetlyTab.CATALOGO)
                         },
                         onNavigateProfile = { onSelectTab(PetlyTab.PERFIL) },
-                        onNavigateDetail = onDetailPet
+                        onNavigateDetail = onDetailPet,
+                        notificationsCount = notificacionesState.noLeidas,
+                        onOpenNotifications = { onSelectTab(PetlyTab.NOVEDADES) },
+                        onNavigateEvents = { onSelectTab(PetlyTab.NOVEDADES) },
                     )
                 }
                 PetlyTab.CATALOGO -> {
