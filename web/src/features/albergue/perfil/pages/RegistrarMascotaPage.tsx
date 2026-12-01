@@ -31,6 +31,12 @@ const initial: MascotaFormulario = {
   estado_salud_general: '',
   alerta_clinica: '',
 };
+const ejemploMascota = {
+  nombre: 'Luna', especie: 'PERRO', raza: 'Mestiza', sexo: 'HEMBRA',
+  tamanio: 'MEDIANO', temperamento: 'SOCIABLE', energia: 'MEDIA',
+  edad_anos: '2', edad_meses: '0',
+  descripcion: 'Luna es cariñosa y disfruta los paseos y los juegos. Busca una familia que le brinde tiempo y compañía.',
+} satisfies Partial<MascotaFormulario>;
 const choices = {
   especie: ['PERRO', 'GATO', 'OTRO'],
   sexo: ['POR_EVAL', 'HEMBRA', 'MACHO'],
@@ -160,6 +166,7 @@ function MascotaForm({ pet }: { pet?: AdminPet }) {
     reset: resetFields,
     getValues,
     setValue,
+    clearErrors,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -210,7 +217,23 @@ function MascotaForm({ pet }: { pet?: AdminPet }) {
   const [success, setSuccess] = useState('');
   const [descriptionSuggestion, setDescriptionSuggestion] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmarEjemplo, setConfirmarEjemplo] = useState(false);
+  function aplicarEjemplo() {
+    for (const key of Object.keys(ejemploMascota) as (keyof typeof ejemploMascota)[]) {
+      setValue(key, ejemploMascota[key], { shouldDirty: true });
+    }
+    clearErrors(Object.keys(ejemploMascota) as (keyof typeof ejemploMascota)[]);
+    setConfirmarEjemplo(false);
+  }
+  function solicitarEjemplo() {
+    const valores = getValues();
+    const hayDatos = (Object.keys(ejemploMascota) as (keyof typeof ejemploMascota)[])
+      .some(key => valores[key] !== initial[key]);
+    if (hayDatos) setConfirmarEjemplo(true);
+    else aplicarEjemplo();
+  }
   function reset() {
+    setConfirmarEjemplo(false);
     setDescriptionSuggestion('');
     resetFields(initial);
     setRegistros([]);
@@ -355,6 +378,23 @@ function MascotaForm({ pet }: { pet?: AdminPet }) {
         </Link>
       </header>
       <Feedback error={error} success={success} />
+      {import.meta.env.DEV && !pet && (
+        <div className="shelter-pets__example">
+          <button type="button" className="shelter-pets__example-chip" disabled={busy} onClick={solicitarEjemplo}>
+            <PetlyIcon name="sparkle" /> Usar ejemplo
+          </button>
+          <span>Completa los datos descriptivos de prueba. Agrega una fotografía para registrar.</span>
+          {confirmarEjemplo && (
+            <div className="shelter-pets__example-confirm" role="group" aria-label="Confirmar datos de ejemplo">
+              <p>El ejemplo reemplazará los datos descriptivos de la mascota. ¿Quieres continuar?</p>
+              <div className="actions">
+                <button type="button" className="secondary" onClick={() => setConfirmarEjemplo(false)}>Cancelar</button>
+                <button type="button" onClick={aplicarEjemplo}>Reemplazar datos</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <form
         className="pet-edit-form shelter-form"
         id="registrar-mascota"

@@ -20,6 +20,12 @@ const placeholders: Record<string, string> = {
   espaciosDisponiblesMascota: 'Ej. Patio, sala, terraza...', motivoAdopcion: 'Cuéntanos tu motivo para adoptar...',
   planCuidado: 'Ej. Paseos, alimentación, limpieza y visitas veterinarias.',
 };
+const ejemplos: readonly RespuestasAdopcion[] = [
+  { nombreCompleto: 'Ana Pérez Torres', dni: '12345678', direccionHogar: 'Av. Los Pinos 123, Lima', telefonoContacto: '987 654 321' },
+  { tipoPropiedadVivienda: 'Propia', espaciosDisponiblesMascota: 'Sala y patio seguro' },
+  { tieneAlergias: false, vivesConPersonasEspeciales: false },
+  { motivoAdopcion: 'Quiero ofrecer un hogar estable y cariñoso a una mascota.', planCuidado: 'Organizaré su alimentación, paseos, limpieza y visitas veterinarias.', haCuidadoMascotasAntes: false },
+];
 
 export default function FormularioAdopcion({ catalogo, albergue, iniciales, enviando, error, onEnviar, onDirty }: {
   catalogo: string; albergue: string; iniciales: RespuestasAdopcion; enviando: boolean; error: string;
@@ -31,6 +37,7 @@ export default function FormularioAdopcion({ catalogo, albergue, iniciales, envi
   const [errores, setErrores] = useState<Record<string, string>>({});
   const heading = useRef<HTMLHeadingElement>(null);
   const [navegado, setNavegado] = useState(false);
+  const [confirmarEjemplo, setConfirmarEjemplo] = useState(false);
   const seccion = seccionesFormularioAdopcion[paso];
 
   useEffect(() => { if (navegado) heading.current?.focus({ preventScroll: true }); }, [paso, navegado]);
@@ -56,7 +63,27 @@ export default function FormularioAdopcion({ catalogo, albergue, iniciales, envi
     }
     return true;
   }
-  function ir(indice: number) { setNavegado(true); setErrores({}); setPaso(indice); }
+  function aplicarEjemplo() {
+    const ejemplo = ejemplos[paso];
+    if (!ejemplo) return;
+    setRespuestas(actuales => {
+      const nuevas = { ...actuales };
+      for (const campo of seccion.campos) delete nuevas[campo.nombre];
+      return { ...nuevas, ...ejemplo };
+    });
+    setErrores({});
+    setConfirmarEjemplo(false);
+    onDirty();
+  }
+  function solicitarEjemplo() {
+    const hayRespuestas = seccion.campos.some(campo => {
+      const valor = respuestas[campo.nombre];
+      return typeof valor === 'boolean' || (typeof valor === 'string' && valor.trim() !== '');
+    });
+    if (hayRespuestas) setConfirmarEjemplo(true);
+    else aplicarEjemplo();
+  }
+  function ir(indice: number) { setNavegado(true); setErrores({}); setConfirmarEjemplo(false); setPaso(indice); }
   function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (enviando || !validar(paso)) return;
@@ -97,8 +124,13 @@ export default function FormularioAdopcion({ catalogo, albergue, iniciales, envi
         <span className="adoption-form__section-icon"><PetlyIcon name={iconos[paso]} /></span>
         <div><h2 ref={heading} tabIndex={-1}>{seccion.titulo}</h2><p>{descripciones[paso]}</p></div>
         {paso === 2 && <span className="adoption-form__heading-paw"><PetlyIcon name="paw" /></span>}
+        {import.meta.env.DEV && paso < ejemplos.length && <button type="button" className="adoption-form__example" onClick={solicitarEjemplo}><PetlyIcon name="sparkle" /> Usar ejemplo</button>}
         <span className="adoption-form__step-badge">Paso {paso + 1} de 5</span>
       </div>
+      {confirmarEjemplo && <div className="adoption-form__example-confirm" role="group" aria-label="Confirmar datos de ejemplo">
+        <p>Este ejemplo reemplazará las respuestas de este paso. ¿Quieres continuar?</p>
+        <div><button type="button" className="secondary" onClick={() => setConfirmarEjemplo(false)}>Cancelar</button><button type="button" onClick={aplicarEjemplo}>Reemplazar respuestas</button></div>
+      </div>}
       <div className="adoption-fields">
         {seccion.campos.filter(campo => !campo.cuando || campo.cuando(respuestas)).map(campo => {
           const valor = respuestas[campo.nombre];

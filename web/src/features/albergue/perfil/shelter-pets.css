@@ -28,6 +28,38 @@
   margin-top: 1.2rem;
 }
 
+.shelter-pets__example {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  margin-top: 1rem;
+  color: #42675c;
+  font-size: .9rem;
+}
+
+.shelter-pets__example .shelter-pets__example-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 36px;
+  padding: .4rem .9rem;
+  border: 1px solid #9bd6b9;
+  border-radius: 999px;
+  background: #def6e9;
+  color: #006b48;
+}
+
+.shelter-pets__example-confirm {
+  flex-basis: 100%;
+  padding: .8rem 1rem;
+  border: 1px solid #cce6d8;
+  border-radius: .8rem;
+  background: #f3fbf6;
+}
+
+.shelter-pets__example-confirm p { margin: 0 0 .6rem; }
+
 .shelter-pets__grid {
   display: grid;
   grid-template-columns: repeat(
