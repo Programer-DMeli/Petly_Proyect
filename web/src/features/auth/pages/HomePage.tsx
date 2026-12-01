@@ -150,7 +150,7 @@ function PetCarousel({ pets }: { pets: FeaturedPet[] }) {
             <CarouselArrow onClick={() => step(1)} />
           </div>
         )}
-        <AdoptLink className="welcome-carousel__adopt" petId={pets[active].id}>
+        <AdoptLink className="welcome-carousel__adopt">
           Adoptar
         </AdoptLink>
       </div>

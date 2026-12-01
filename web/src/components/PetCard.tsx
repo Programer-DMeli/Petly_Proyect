@@ -54,14 +54,6 @@ export default function PetCard({ pet }: { pet: Pet }) {
             )}
           </div>
         )}
-        <Link
-          className="button pet-card__link"
-          to={`/adoptante/catalogo/${pet.id}`}
-          aria-label={`Ver detalle de ${pet.nombre}`}
-        >
-          <span>Ver detalle</span>
-          <span aria-hidden="true">↗</span>
-        </Link>
         <SolicitarAdopcion mascota={pet} className="button secondary pet-card__link" />
       </div>
     </article>

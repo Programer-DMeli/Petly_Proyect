@@ -1,9 +1,7 @@
 import AyudaParaAdoptar from '../components/AyudaParaAdoptar';
 import CatalogoResultados from '../components/CatalogoResultados';
-import FichaCompletaMascota from '../components/FichaCompletaMascota';
-import { FavoriteHeart } from '../../../../components/FavoritesProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Feedback from '../../../../components/Feedback';
 import PetlyIcon from '../../../../components/PetlyIcon';
 import { spring, errorMessage } from '../../../../services/http';
@@ -51,6 +49,11 @@ function catalogPath(filters: Filters, page = 1, grid = false) {
   if (grid) params.set('vista', 'todos');
   const query = params.toString();
   return '/adoptante/catalogo' + (query ? '?' + query : '');
+}
+
+function shouldFocusResults(state: unknown) {
+  return typeof state === 'object' && state !== null && 'focusResults' in state
+    && state.focusResults === true;
 }
 
 export default function CatalogoPage() {
@@ -124,7 +127,7 @@ export default function CatalogoPage() {
   }
   useEffect(() => setDraft(filters), [filters]);
   useEffect(() => {
-    if (target && location.state?.focusResults) {
+    if (target && shouldFocusResults(location.state)) {
       const section = document.getElementById(target);
       section?.focus({ preventScroll: true });
       section?.scrollIntoView({ block: 'start' });
@@ -314,47 +317,6 @@ export default function CatalogoPage() {
         </aside>
       </div>
       <AyudaParaAdoptar mascotas={helpItems} />
-    </section>
-  );
-}
-export function DetallePage() {
-  const { id } = useParams();
-  const [pet, setPet] = useState<Pet | null>(null);
-  const [error, setError] = useState('');
-  const load = useCallback(
-    async (signal?: AbortSignal) => {
-      setError('');
-      setPet(null);
-      try {
-        const detalle = await spring<Pet>('/api/catalogo/' + String(id), { signal });
-        if (!signal?.aborted) setPet(detalle);
-      } catch (e) {
-        if (!signal?.aborted) setError(errorMessage(e));
-      }
-    },
-    [id]
-  );
-  useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
-  return (
-    <section className="card">
-      <Link to={`/adoptante/catalogo${lastCatalogQuery}`}>Volver al catálogo</Link>
-      <Feedback error={error} />
-      {pet ? (
-        <>
-          <div className="detail-title">
-            <h1>{pet.nombre}</h1>
-            <FavoriteHeart pet={pet} />
-          </div>
-          <FichaCompletaMascota mascota={pet} />
-        </>
-      ) : (
-        <button onClick={() => void load()}>Cargar detalle</button>
-      )}
     </section>
   );
 }
