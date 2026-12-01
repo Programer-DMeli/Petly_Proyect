@@ -1,5 +1,6 @@
 package com.petly_app.ui.catalogo
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,12 +47,15 @@ fun DetalleMascotaScreen(
     onConsejos: () -> Unit = {},
     onAuthorizeShelter: (suspend (Long) -> Unit)? = null,
     onSolicitudEnviada: () -> Unit = {},
-    onContactShelter: ((Long) -> Unit)? = null
+    onContactShelter: ((Long) -> Unit)? = null,
+    iniciarSolicitud: Boolean = false,
+    solicitudesCargadas: Boolean = true
 ) {
     val favorites by FavoritosManager.favorites.collectAsStateWithLifecycle()
     val favoritoError by FavoritosManager.error.collectAsStateWithLifecycle()
     val submittedRequests by SolicitudAdopcionManager.submitted.collectAsStateWithLifecycle()
-    var showSolicitudForm by remember { mutableStateOf(false) }
+    var showSolicitudForm by rememberSaveable { mutableStateOf(false) }
+    var aperturaPendiente by rememberSaveable { mutableStateOf(iniciarSolicitud) }
 
     val isSolicitudEnviada = remember(state.mascota, submittedRequests) {
         state.mascota != null && (
@@ -60,8 +65,16 @@ fun DetalleMascotaScreen(
     }
 
     val mascotaActualizada = state.mascota
+    val disponible = mascotaActualizada?.estado.equals("Disponible", ignoreCase = true)
 
+    LaunchedEffect(mascotaActualizada, solicitudesCargadas, isSolicitudEnviada) {
+        if (aperturaPendiente && mascotaActualizada != null && solicitudesCargadas) {
+            aperturaPendiente = false
+            showSolicitudForm = disponible || isSolicitudEnviada
+        }
+    }
     if (showSolicitudForm && state.mascota != null) {
+        BackHandler(enabled = iniciarSolicitud) { showSolicitudForm = false }
         SolicitudAdopcionScreen(
             mascotaId = state.mascota.id,
             mascotaNombre = state.mascota.nombre,
@@ -213,7 +226,7 @@ fun DetalleMascotaScreen(
 
                     if (isSolicitudEnviada) TextButton(onClick = { showSolicitudForm = true }) { Text("Consultar solicitud y fotos del hogar") }
                     // 6. BARRA ACCIÓN INFERIOR
-                    if (mascota.estado.equals("Disponible", true) || isSolicitudEnviada) BottomActionBar(
+                    if (disponible || isSolicitudEnviada) BottomActionBar(
                         nombreMascota = mascota.nombre,
                         solicitudEnviada = isSolicitudEnviada,
                         onAdoptClick = { showSolicitudForm = true }

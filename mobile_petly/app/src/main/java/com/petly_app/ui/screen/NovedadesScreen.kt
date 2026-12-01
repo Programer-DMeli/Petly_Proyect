@@ -1,5 +1,6 @@
 package com.petly_app.ui.screen
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,22 +17,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.petly_app.R
 
 data class NovedadItem(
     val id: Long,
     val titulo: String,
     val fecha: String,
     val descripcion: String,
-    val imagenUrl: String
+    val imagenUrl: String? = null,
+    @field:DrawableRes val imagenRes: Int? = null,
+    val descripcionImagen: String = titulo
 )
 
 private val novedadesDemo = listOf(
     NovedadItem(
         id = 1,
-        titulo = "Jornada de adopción en Guadalajara",
+        titulo = "Adopción responsable en Lima",
         fecha = "15 de Octubre, 2024",
-        descripcion = "Acompáñanos este fin de semana en el Parque Metropolitano para conocer a más de 30 mascotas que buscan un hogar amoroso.",
-        imagenUrl = "https://images.unsplash.com/photo-1548767797-d8c844163c4c?q=80&w=1000"
+        descripcion = "Conoce perros en adopción en Lima. En Petly puedes consultar los requisitos y contactar al albergue para saber cómo iniciar el proceso.",
+        imagenRes = R.drawable.novedades_adopcion_lima,
+        descripcionImagen = "Perro de pelaje marrón sobre un fondo azul"
     ),
     NovedadItem(
         id = 2,
@@ -88,8 +93,8 @@ fun NovedadesScreen(onOpenNotifications: () -> Unit = {}, unreadNotifications: I
                                 .clip(RoundedCornerShape(16.dp))
                         ) {
                             AsyncImage(
-                                model = novedad.imagenUrl,
-                                contentDescription = novedad.titulo,
+                                model = novedad.imagenRes ?: novedad.imagenUrl,
+                                contentDescription = novedad.descripcionImagen,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )

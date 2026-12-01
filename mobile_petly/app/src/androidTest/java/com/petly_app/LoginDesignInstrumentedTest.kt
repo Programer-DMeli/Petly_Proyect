@@ -21,11 +21,12 @@ class LoginDesignInstrumentedTest {
         compose.setContent { LoginScreen(AuthUiState(), { email, password -> submitted = email to password }, {}, {}) }
         compose.onNodeWithTag("login_submit").assertIsNotEnabled()
         compose.onNodeWithTag("login_email").performScrollTo().performTextInput("persona@example.test")
-        compose.onNodeWithTag("login_password").performScrollTo().performTextInput("secreto123")
+        compose.onNodeWithTag("login_email").performImeAction()
+        compose.onNodeWithTag("login_password").assertIsFocused().performTextInput("secreto123")
         compose.onNodeWithContentDescription("Mostrar contraseña").performScrollTo().performClick()
         compose.onNodeWithTag("login_password").assertTextContains("secreto123")
         compose.onNodeWithContentDescription("Ocultar contraseña").performClick()
-        compose.onNodeWithTag("login_submit").performScrollTo().performClick()
+        compose.onNodeWithTag("login_password").performImeAction()
         compose.runOnIdle { assertEquals("persona@example.test" to "secreto123", submitted) }
     }
 
@@ -49,8 +50,8 @@ class LoginDesignInstrumentedTest {
         var registrations = 0
         var recoveries = 0
         compose.setContent { LoginScreen(AuthUiState(), { _, _ -> }, { registrations++ }, {}, onRecovery = { recoveries++ }) }
-        compose.onNodeWithText("Regístrate").performScrollTo().performClick()
-        compose.onNodeWithText("¿Olvidaste tu contraseña?").performScrollTo().performClick()
+        compose.onNodeWithText("Crear cuenta").performScrollTo().performClick()
+        compose.onNodeWithText("Recuperar contraseña").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(1, registrations)
             assertEquals(1, recoveries)

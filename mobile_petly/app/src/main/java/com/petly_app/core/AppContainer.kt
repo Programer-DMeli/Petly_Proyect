@@ -29,6 +29,7 @@ class AppContainer(context: Context) {
     )
     private val privateApi = ApiClient.authenticatedApi(session)
     val healthRepository = HealthRepository(publicApi.create(HealthApi::class.java))
+    val mascotasDestacadasApi = publicApi.create(MascotasDestacadasApi::class.java)
     val authRepository = AuthRepository(publicApi.create(AuthApi::class.java), session)
     val chatRepository: ChatRepository = RemoteChatRepository(privateApi.create(ChatApi::class.java))
     val usuarioRepository = UsuarioRepository(privateApi.create(UsuarioApi::class.java), session)

@@ -28,6 +28,7 @@ class AccesoBloqueoInstrumentedTest {
         val email = "lock-android-${java.util.UUID.randomUUID()}@example.test"
         val password = java.util.UUID.randomUUID().toString()
         runBlocking { container.authRepository.register(email, password) }
+        compose.onNodeWithText("Iniciar sesión").performClick()
         compose.onNodeWithTag("login_email").performTextInput("nombre@gmail")
         compose.onNodeWithTag("login_password").performTextInput("x")
         compose.onNodeWithTag("login_submit").performScrollTo().performClick()
@@ -63,6 +64,7 @@ class AccesoBloqueoInstrumentedTest {
             }
         }
         assertTrue("La cuota debe aplicarse en Spring", limited)
+        compose.onNodeWithText("Iniciar sesión").performClick()
         compose.onNodeWithTag("login_email").performTextInput(email)
         compose.onNodeWithTag("login_password").performTextInput("x")
         compose.onNodeWithTag("login_submit").performScrollTo().performClick()

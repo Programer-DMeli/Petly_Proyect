@@ -12,13 +12,19 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 @Composable
-fun MascotaPhoto(url: String?, nombre: String, modifier: Modifier = Modifier) {
+fun MascotaPhoto(
+    url: String?,
+    nombre: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+    feedbackAlignment: Alignment = Alignment.Center
+) {
     var failed by remember(url) { mutableStateOf(false) }
     var loaded by remember(url) { mutableStateOf(false) }
-    Box(modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = feedbackAlignment) {
         if (!url.isNullOrBlank() && !failed) {
             AsyncImage(model = url, contentDescription = "Fotografía de $nombre",
-                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale, modifier = Modifier.fillMaxSize(),
                 onSuccess = { loaded = true }, onError = { failed = true })
             if (!loaded) Text("Cargando fotografía…", modifier = Modifier.padding(12.dp))
         } else Text("Fotografía no disponible", modifier = Modifier.padding(12.dp))

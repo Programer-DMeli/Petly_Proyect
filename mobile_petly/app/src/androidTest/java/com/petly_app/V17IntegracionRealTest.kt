@@ -58,6 +58,7 @@ class V17IntegracionRealTest {
         }
         val mensajesAlbergue = ApiClient.authenticatedAdminApi(sessionAlbergue).create(MensajeriaApi::class.java)
         try {
+            ui.onNodeWithText("Iniciar sesión").performClick()
             ui.onNodeWithTag("login_email").performTextInput(adoptante.getString("correo"))
             ui.onNodeWithTag("login_password").performTextInput(adoptante.getString("password"))
             ui.onNodeWithTag("login_submit").performClick()

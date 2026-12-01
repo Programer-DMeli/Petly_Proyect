@@ -70,6 +70,15 @@ internal object AccessIcons {
             curveTo(9f, 8f, 15f, 8f, 15f, 12f); close()
         }
     }.build()
+    val EyeOff = ImageVector.Builder("VisibilityOff", 24.dp, 24.dp, 24f, 24f).apply {
+        path(fill = null, stroke = line, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round) {
+            moveTo(3f, 3f); lineTo(21f, 21f)
+            moveTo(9f, 6.5f); curveTo(14f, 5f, 19f, 7f, 22f, 12f)
+            curveTo(21f, 13.5f, 20f, 14.5f, 18.5f, 15.5f)
+            moveTo(15f, 17f); curveTo(10f, 19f, 5f, 16f, 2f, 12f)
+            curveTo(3f, 10.5f, 4f, 9.5f, 5.5f, 8.5f)
+        }
+    }.build()
     val Arrow = ImageVector.Builder("ArrowForward", 24.dp, 24.dp, 24f, 24f).apply {
         path(fill = null, stroke = line, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round) {

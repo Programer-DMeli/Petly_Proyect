@@ -32,6 +32,8 @@ import com.petly_app.core.AppContainer
 import com.petly_app.core.session.SessionRestore
 import com.petly_app.ui.asistente.ChatViewModel
 import com.petly_app.ui.auth.*
+import com.petly_app.ui.bienvenida.BienvenidaScreen
+import com.petly_app.ui.bienvenida.BienvenidaViewModel
 import com.petly_app.ui.catalogo.*
 import com.petly_app.ui.mensajes.ContadorMensajesNoLeidos
 import com.petly_app.ui.mensajes.MensajesScreen
@@ -47,11 +49,12 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 private object Routes {
+    const val WELCOME = "bienvenida"
     const val LOGIN = "login"
     const val REGISTER = "register"
     const val CATALOG = "catalogo"
     const val PROFILE = "perfil"
-    const val DETAIL = "mascota/{id}"
+    const val DETAIL = "mascota/{id}?adopcion={adopcion}"
     const val SHELTER_CHAT = "mensajes/albergue/{albergueId}"
     const val NOTIFICATIONS = "notificaciones"
 }
@@ -68,6 +71,8 @@ fun PetlyNavHost(
     val authenticated by container.session.authenticated.collectAsStateWithLifecycle()
     val restore by container.session.restoreState.collectAsStateWithLifecycle()
     val notice by container.session.notice.collectAsStateWithLifecycle()
+    var adopcionPendiente by rememberSaveable { mutableStateOf<Long?>(null) }
+    var volverAlAcceso by rememberSaveable { mutableStateOf(false) }
     val restoreScope = rememberCoroutineScope()
     LaunchedEffect(container, resetToken) {
         if (resetToken == null) container.session.restore()
@@ -88,6 +93,7 @@ fun PetlyNavHost(
     var preview by rememberSaveable { mutableStateOf(false) }
     // La vista de prueba no crea tokens, no inicia una sesión real y solo existe en debug.
     val isPreview = BuildConfig.DEBUG && preview
+    var solicitudesCargadas by remember(authenticated, isPreview) { mutableStateOf(false) }
     LaunchedEffect(authenticated, isPreview) {
         com.petly_app.data.repository.FavoritosManager.clear()
         com.petly_app.data.repository.SolicitudAdopcionManager.clear()
@@ -100,6 +106,7 @@ fun PetlyNavHost(
             com.petly_app.data.repository.SolicitudAdopcionManager.resolver = container.resolver
             launch { com.petly_app.data.repository.FavoritosManager.cargar() }
             runCatching { com.petly_app.data.repository.SolicitudAdopcionManager.cargar() }
+            solicitudesCargadas = true
         }
     }
     key(authenticated, isPreview, resetToken) {
@@ -131,6 +138,15 @@ fun PetlyNavHost(
             }
         }
         val currentEntry by nav.currentBackStackEntryAsState()
+        LaunchedEffect(privateGraph, currentEntry) {
+            if (privateGraph && currentEntry != null) {
+                volverAlAcceso = false
+                if (!isPreview) adopcionPendiente?.let { id ->
+                    nav.navigate("mascota/$id?adopcion=true") { launchSingleTop = true }
+                    adopcionPendiente = null
+                }
+            }
+        }
         val bandejaVisible = currentEntry?.destination?.route == Routes.NOTIFICATIONS
         LaunchedEffect(privateGraph, isPreview, lifecycle, bandejaVisible, notificationUpdates) {
             if (privateGraph && !isPreview) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -143,8 +159,35 @@ fun PetlyNavHost(
                 onPushHandled()
             }
         }
-        NavHost(navController = nav, startDestination = if (privateGraph) Routes.CATALOG else if (resetToken != null) "recuperacion" else Routes.LOGIN) {
+        NavHost(navController = nav, startDestination = if (privateGraph) Routes.CATALOG else if (resetToken != null) "recuperacion" else Routes.WELCOME) {
             if (!privateGraph) {
+                composable(Routes.WELCOME) {
+                    LaunchedEffect(Unit) {
+                        if (volverAlAcceso) {
+                            volverAlAcceso = false
+                            nav.navigate(Routes.LOGIN) { launchSingleTop = true }
+                        } else {
+                            adopcionPendiente = null
+                        }
+                    }
+                    val factory = remember(container) {
+                        viewModelFactory { initializer { BienvenidaViewModel(container.mascotasDestacadasApi) } }
+                    }
+                    val vm: BienvenidaViewModel = viewModel(factory = factory)
+                    val estado by vm.estado.collectAsStateWithLifecycle()
+                    BienvenidaScreen(
+                        estado = estado,
+                        onAdoptar = { id ->
+                            adopcionPendiente = id
+                            nav.navigate(Routes.LOGIN) { launchSingleTop = true }
+                        },
+                        onAcceso = {
+                            adopcionPendiente = null
+                            nav.navigate(Routes.LOGIN) { launchSingleTop = true }
+                        },
+                        onReintentar = vm::cargar
+                    )
+                }
                 composable(Routes.LOGIN) {
                     val factory = remember(container) {
                         viewModelFactory { initializer { AuthViewModel(container.authRepository, container.healthRepository) } }
@@ -155,14 +198,23 @@ fun PetlyNavHost(
                         onRegister = { vm.clearFormState(); nav.navigate(Routes.REGISTER) { launchSingleTop = true } },
                         onCheckConnection = vm::checkConnection,
                         onRecovery = { nav.navigate("recuperacion") },
-                        onPreview = if (BuildConfig.DEBUG) ({ container.resetPreview(); preview = true }) else null)
+                        onPreview = if (BuildConfig.DEBUG) ({
+                            adopcionPendiente = null
+                            container.resetPreview()
+                            preview = true
+                        }) else null)
                 }
                 composable("recuperacion") {
                     val factory = remember(container) { viewModelFactory { initializer { RecuperacionViewModel(container.recuperacion) } } }
                     val vm: RecuperacionViewModel = viewModel(factory = factory)
                     val state by vm.state.collectAsStateWithLifecycle()
                     RecuperacionScreen(state, resetToken, vm::request, vm::confirm, onBack = {
-                        if(resetToken != null) onResetHandled() else nav.popBackStack()
+                        if (resetToken != null) {
+                            volverAlAcceso = !authenticated
+                            onResetHandled()
+                        } else {
+                            nav.popBackStack()
+                        }
                     })
                 }
                 composable(Routes.REGISTER) {
@@ -383,7 +435,10 @@ fun PetlyNavHost(
                         }
                     }
                 }
-                composable(Routes.DETAIL, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                composable(Routes.DETAIL, arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("adopcion") { type = NavType.BoolType; defaultValue = false }
+                )) { entry ->
                     val id = requireNotNull(entry.arguments).getLong("id")
                     val factory = remember(container, isPreview, id) {
                         viewModelFactory { initializer { DetalleMascotaViewModel(container.catalogo(isPreview), id) } }
@@ -398,6 +453,8 @@ fun PetlyNavHost(
                             nav.navigate("mensajes/albergue/$shelterId") { launchSingleTop = true }
                         },
                         onAuthorizeShelter = if (isPreview) null else container.autorizaciones::allow,
+                        iniciarSolicitud = entry.arguments?.getBoolean("adopcion") == true,
+                        solicitudesCargadas = solicitudesCargadas,
                         onSolicitudEnviada = {
                             selectedTab = PetlyTab.PERFIL
                             nav.popBackStack(Routes.CATALOG, inclusive = false)
