@@ -200,6 +200,11 @@
 .adoption-form__field { min-width: 0; }
 .adoption-form__field > label, .adoption-form__radio-group legend { display: block; margin-bottom: .4rem; color: #103f35; font-weight: 700; }
 .adoption-form__field input:not([type=radio]), .adoption-form__field select, .adoption-form__field textarea { width: 100%; }
+.app--workspace .adoption-form__field :is(input:not([type=radio]), select, textarea):focus {
+  outline: none;
+  border-color: #086a4d;
+  box-shadow: inset 0 0 0 1px #086a4d;
+}
 .adoption-form__field textarea { min-height: 5.5rem; resize: vertical; }
 .adoption-form__radio-group { margin: 0; padding: 0; border: 0; }
 .adoption-form__radio-options { display: flex; gap: .75rem; }

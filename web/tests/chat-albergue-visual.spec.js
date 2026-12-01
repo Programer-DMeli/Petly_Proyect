@@ -1,0 +1,42 @@
+import { test, expect } from '@playwright/test';
+
+test('chat del albergue: filtros y reporte', async ({ page }) => {
+  const base = '/api/mensajeria/conversaciones/';
+  const user = { id: '7', correo: 'albergue@example.test', rol: 'ALBERGUE' };
+  const chat = { id: 42, solicitud_id: 26, mascota_id: 8, mascota: 'Nube', nombre_contacto: 'Adoptante', no_leidos: 0, promedio_respuesta_horas: 6.1, bloqueada: false, bloqueada_por_mi: false, puede_enviar: true, ultimo_mensaje: null };
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    const send = json => route.fulfill({ json });
+    if (path === '/api/auth/refresh') return send({ token: 'prueba', expiresIn: 3600, user });
+    if (path === '/api/auth/me') return send(user);
+    if (path === '/api/mensajeria/bienvenida/') return send({ texto: 'Hola, estamos atentos a tus consultas.' });
+    if (path === base) return send([chat]);
+    if (path === base + '42/') return send({ conversacion: chat, mensajes: [{ id: 1, propio: false, texto: 'Hola, ¿podemos coordinar el recojo de Nube?', creado_en: '2026-11-30T10:00:00Z', adjuntos: [] }] });
+    if (path === base + '42/mensajes/') return send({ mensajes: [], leidos_hasta_id: null });
+    if (path === '/api/catalogo/8') return send({ fotografiaUrl: '/images/acceso/gato.webp' });
+    return send([]);
+  });
+  await page.setViewportSize({ width: 1672, height: 941 });
+  await page.goto('/albergue/mensajes/42');
+  await expect(page.getByRole('heading', { name: 'Mensajes', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Mensaje de bienvenida' })).toHaveValue('Hola, estamos atentos a tus consultas.');
+  await page.getByRole('button', { name: 'Vista previa' }).click();
+  await expect(page.locator('.shelter-welcome__preview').getByText('Hola, estamos atentos a tus consultas.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Opciones de conversación' }).click();
+  await expect(page.getByRole('button', { name: 'Bloquear', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ver información' })).toHaveCount(0);
+  await page.screenshot({ path: '../test-results/chat-albergue-menu.png' });
+  await page.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  const block = page.getByRole('dialog', { name: 'Bloquear conversación' });
+  await expect(block).toBeVisible();
+  await block.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(block).not.toBeVisible();
+  await page.getByRole('button', { name: 'Opciones de conversación' }).click();
+  await page.getByRole('button', { name: 'Reportar conversación' }).click();
+  await expect(page.getByRole('dialog', { name: 'Reportar conversación' })).toBeVisible();
+  const report = page.getByRole('dialog', { name: 'Reportar conversación' });
+  await expect(report.getByRole('button', { name: 'Enviar reporte' })).toBeDisabled();
+  await report.getByLabel('Motivo del reporte').selectOption('ACOSO');
+  await expect(report.getByRole('button', { name: 'Enviar reporte' })).toBeEnabled();
+  await page.screenshot({ path: '../test-results/chat-albergue-visual.png' });
+});

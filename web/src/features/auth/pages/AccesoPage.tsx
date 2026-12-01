@@ -82,20 +82,13 @@ export default function AccesoPage({ register = false }: { register?: boolean })
           { method: 'POST', body: json({ correo: normalizedEmail, password }) },
           false
         );
-        if (altaAlbergue) {
-          const destino = { altaAlbergue: true };
-          try {
-            const { identity } = await iniciarSesion();
-            await navigate(accessDestination(identity.rol, destino), { replace: true });
-          } catch {
-            // La cuenta ya existe. Permite iniciar sesión sin repetir el registro.
-            await navigate('/acceso', { replace: true, state: destino });
-          }
-          return;
+        try {
+          const { identity } = await iniciarSesion();
+          await navigate(altaAlbergue ? accessDestination(identity.rol, { altaAlbergue: true }) : '/adoptante', { replace: true });
+        } catch {
+          await navigate('/acceso', { replace: true, state: { altaAlbergue, registroCreado: true } });
         }
-        setSuccess('Cuenta creada. Ya puedes iniciar sesión.');
-        setPassword('');
-        setConfirm('');
+        return;
       } else {
         const { identity } = await iniciarSesion();
         await navigate(accessDestination(identity.rol, accessState), { replace: true });
@@ -152,7 +145,7 @@ export default function AccesoPage({ register = false }: { register?: boolean })
         <h2 id={`${formId}-heading`}>Inicia sesión</h2>
       )}
       <Feedback error={error || (register || notice === avisoAccesoAlbergue ? '' : notice)}
-        success={success || (!register && !error && notice === avisoAccesoAlbergue ? notice : '')} />
+        success={success || (!register && !error && typeof accessState === 'object' && accessState !== null && 'registroCreado' in accessState && accessState.registroCreado === true ? 'Cuenta creada. Inicia sesión para continuar.' : '') || (!register && !error && notice === avisoAccesoAlbergue ? notice : '')} />
       {remaining > 0 && (
         <p role="status" className="feedback error">
           {rateRemaining > 0 ? 'Límite de peticiones alcanzado' : 'Cuenta bloqueada temporalmente'}.

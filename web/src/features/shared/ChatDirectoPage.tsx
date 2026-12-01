@@ -5,6 +5,7 @@ import Feedback from '../../components/Feedback';
 import { ApiError, django, downloadDjango, errorMessage, json, mediaUrl, spring } from '../../services/http';
 import { ConfirmarMensajesNoLeidosContext } from '../../services/mensajesNoLeidos';
 import './chat-directo-adoptante.css';
+import './chat-directo-albergue.css';
 
 type Message = { id: number; remitente_id: number; propio: boolean; texto: string; creado_en: string; bienvenida_automatica: boolean; leido: boolean; adjuntos: { id: number; nombre_original: string; descarga: string }[] };
 type Conversation = { id: number; solicitud_id: number | null; mascota_id: number | null; mascota: string; nombre_contacto: string; albergue_nombre?: string; albergue_id?: number | null; no_leidos: number; promedio_respuesta_horas: number | null; ultimo_mensaje: Message | null; bloqueada: boolean; bloqueada_por_mi: boolean; puede_enviar: boolean };
@@ -34,6 +35,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [listLoaded, setListLoaded] = useState(false);
   const [conversationSearch, setConversationSearch] = useState('');
+  const [shelterFilter, setShelterFilter] = useState<'todas' | 'no-leidas' | 'solicitudes'>('todas');
   const [thread, setThread] = useState<Thread | null>(null);
   const threadRef = useRef<Thread | null>(null);
   const activeConversationRef = useRef<number | null>(id ? Number(id) : null);
@@ -47,6 +49,8 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   const insertarSalto = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [welcome, setWelcome] = useState('');
+  const [welcomePreview, setWelcomePreview] = useState(false);
+  const [welcomeSaving, setWelcomeSaving] = useState(false);
   const [reason, setReason] = useState('ACOSO');
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
@@ -73,7 +77,6 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   const shelter = role === 'ALBERGUE';
 
   useEffect(() => {
-    if (shelter) return;
     for (const item of conversations) {
       const petId = item.mascota_id;
       if (!petId || photoRequests.current.has(petId)) continue;
@@ -340,7 +343,6 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
 
   async function moderate(action: 'bloquear' | 'desbloquear' | 'reportar') {
     if (!id || moderating) return;
-    if (action === 'bloquear' && shelter && !window.confirm('¿Bloquear a esta persona? Ya no podrá enviarte nuevos mensajes.')) return;
     setModerating(true);
     setError(''); setSuccess('');
     try {
@@ -359,8 +361,11 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   }
 
   async function saveWelcome() {
-    try { await django('/api/mensajeria/bienvenida/', { method: 'PUT', body: json({ texto: welcome }) }); setSuccess('Mensaje de bienvenida guardado. Se enviará una vez al abrir nuevas conversaciones.'); }
+    if (welcomeSaving) return;
+    setWelcomeSaving(true); setError(''); setSuccess('');
+    try { await django('/api/mensajeria/bienvenida/', { method: 'PUT', body: json({ texto: welcome }) }); setSuccess(welcome.trim() ? 'Mensaje de bienvenida guardado. Se enviará una vez al abrir nuevas conversaciones.' : 'Mensaje de bienvenida desactivado.'); }
     catch (e) { setError(errorMessage(e)); }
+    finally { setWelcomeSaving(false); }
   }
 
   async function downloadAttachment(url: string, filename: string) {
@@ -394,12 +399,11 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
   }
   const normalizeSearch = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-PE');
   const query = normalizeSearch(conversationSearch.trim());
-  const visibleConversations = shelter || !query ? conversations : conversations.filter(item =>
-    normalizeSearch(`${item.nombre_contacto} ${item.mascota} ${item.solicitud_id ?? ''}`).includes(query));
+  const visibleConversations = conversations.filter(item => (!query || normalizeSearch(`${item.nombre_contacto} ${item.mascota} ${item.solicitud_id ?? ''}`).includes(query)) && (!shelter || shelterFilter === 'todas' || (shelterFilter === 'no-leidas' ? item.no_leidos > 0 : item.solicitud_id != null)));
 
   return (
     <section className={shelter ? 'card chat-directo-panel--shelter' : 'card adopter-chat'}>
-      {shelter ? <h1>Mensajes</h1> : <header className="adopter-chat__heading">
+      {shelter ? <header className="shelter-chat-heading"><span><PetlyIcon name="message" /></span><div><h1>Mensajes</h1><p>Gestiona tus conversaciones con los adoptantes.</p></div><div className="shelter-chat-heading__decoration" aria-hidden="true"><PetlyIcon name="paw" /><img src="/images/mensajes-albergue-mascotas.png" alt="" /><PetlyIcon name="paw" /><PetlyIcon name="paw" /><PetlyIcon name="paw" /></div></header> : <header className="adopter-chat__heading">
         <span><PetlyIcon name="message" /></span>
         <div>
           <h1>Mensajes</h1>
@@ -407,28 +411,17 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
         </div>
       </header>}
       <Feedback error={error || threadError || listError} success={success} />
-      {shelter && (
-        <details className="card shelter-form-panel chat-directo-welcome">
-          <summary className="shelter-inline-title">
-            <PetlyIcon name="message" /> Mensaje de bienvenida automática
-          </summary>
-          <label>
-            Texto que recibirán los adoptantes al abrir el chat
-            <textarea maxLength={1000} value={welcome} onChange={e => setWelcome(e.target.value)} />
-          </label>
-          <button type="button" onClick={() => void saveWelcome()}>Guardar bienvenida</button>
-        </details>
-      )}
       <div className="chat-directo-layout">
         <nav aria-label="Conversaciones" className="chat-directo-list">
-          {shelter && <h2><PetlyIcon name="message" /> Conversaciones</h2>}
-          {!shelter && <div className="adopter-chat__search">
+          {shelter && <h2><PetlyIcon name="message" /> Conversaciones ({conversations.length})</h2>}
+          <div className="adopter-chat__search">
             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" />
             </svg>
             <input type="search" aria-label="Buscar conversación" placeholder="Buscar conversación…"
               value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} />
-          </div>}
+          </div>
+          {shelter && <div className="shelter-chat-filters" aria-label="Filtrar conversaciones"><button type="button" aria-pressed={shelterFilter === 'todas'} onClick={() => setShelterFilter('todas')}>Todas ({conversations.length})</button><button type="button" aria-pressed={shelterFilter === 'no-leidas'} onClick={() => setShelterFilter('no-leidas')}>No leídas ({conversations.filter(item => item.no_leidos > 0).length})</button><button type="button" aria-pressed={shelterFilter === 'solicitudes'} onClick={() => setShelterFilter('solicitudes')}>Solicitudes</button></div>}
           {visibleConversations.map(item => {
             const preview = item.ultimo_mensaje?.texto || item.ultimo_mensaje?.adjuntos[0]?.nombre_original || 'Sin mensajes';
             return (
@@ -436,13 +429,13 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                 activeConversationRef.current = item.id;
                 void navigate(`${rutaMensajes}/${item.id}`);
               }}>
-                {!shelter && avatar(item)}
+                {avatar(item)}
                 <strong>{item.nombre_contacto}</strong>
                 <span className="chat-directo-list__context">
                   {item.mascota}{item.solicitud_id != null && ` · Solicitud #${item.solicitud_id}`}
                 </span>
                 <small className="chat-directo-list__preview">{preview}</small>
-                {!shelter && item.ultimo_mensaje && <time className="adopter-chat__list-time" dateTime={item.ultimo_mensaje.creado_en}>{new Date(item.ultimo_mensaje.creado_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</time>}
+                {item.ultimo_mensaje && <time className="adopter-chat__list-time" dateTime={item.ultimo_mensaje.creado_en}>{new Date(item.ultimo_mensaje.creado_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</time>}
                 {!shelter && item.no_leidos > 0 && <span className="adopter-chat__unread" aria-label={`${item.no_leidos} sin leer`}>{item.no_leidos > 99 ? '99+' : item.no_leidos}</span>}
                 {shelter && item.no_leidos > 0 && (
                   <span className="chat-directo-list__unread">
@@ -453,7 +446,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
               </button>
             );
           })}
-          {shelter && conversations.length === 0 && <p>Aún no hay conversaciones. Abre una desde una solicitud de adopción.</p>}
+          {shelter && visibleConversations.length === 0 && <p role="status">{listError ? 'No se pudieron cargar las conversaciones.' : !listLoaded ? 'Cargando conversaciones…' : conversations.length ? 'No encontramos conversaciones con estos filtros.' : 'Aún no hay conversaciones.'}</p>}
           {!shelter && visibleConversations.length === 0 && (
             listError ? <p className="adopter-chat__list-status">No se pudieron cargar las conversaciones.</p>
               : !listLoaded ? <p className="adopter-chat__list-status" role="status">Cargando conversaciones…</p>
@@ -472,16 +465,15 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
           {thread && String(thread.conversacion.id) === id ? (
             <>
               <header className="chat-directo-thread__heading">
-                {shelter && <PetlyIcon name="message" />}
-                {!shelter && avatar(thread.conversacion)}
+                {avatar(thread.conversacion)}
                 <div>
                   <h2>
-                    {thread.conversacion.nombre_contacto}{shelter && ` · ${thread.conversacion.mascota}`}
-                    {shelter && thread.conversacion.solicitud_id != null && ` · Solicitud #${thread.conversacion.solicitud_id}`}
+                    {thread.conversacion.nombre_contacto}
                   </h2>
-                  {!shelter && <p>{thread.conversacion.mascota}{thread.conversacion.solicitud_id != null && ` · Solicitud #${thread.conversacion.solicitud_id}`}</p>}
+                  <p>{thread.conversacion.mascota || 'Consulta general'}{thread.conversacion.solicitud_id != null && ` · Solicitud #${thread.conversacion.solicitud_id}`}</p>
                   {(shelter || thread.conversacion.promedio_respuesta_horas != null) && <p>Tiempo promedio de respuesta: {thread.conversacion.promedio_respuesta_horas == null ? 'sin datos' : `${thread.conversacion.promedio_respuesta_horas} h`}</p>}
                 </div>
+                {shelter && <div className="shelter-chat-menu" ref={menuRef}><button ref={menuButtonRef} type="button" aria-label="Opciones de conversación" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="12" cy="5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="19" r="1.7" /></svg></button>{menuOpen && <div className="shelter-chat-menu__popup"><button className="shelter-chat-menu__report" type="button" onClick={() => { setMenuOpen(false); setError(''); setReason(''); setReportOpen(true); }}><PetlyIcon name="flag" /> Reportar conversación</button><button className="shelter-chat-menu__block" type="button" disabled={moderating} onClick={() => { setMenuOpen(false); setError(''); if (thread.conversacion.bloqueada_por_mi) void moderate('desbloquear'); else setBlockOpen(true); }}><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></svg>{thread.conversacion.bloqueada_por_mi ? 'Desbloquear' : 'Bloquear'}</button></div>}</div>}
                 {!shelter && <div className="adopter-chat__header-actions" ref={menuRef}>
                   <button type="button" aria-label="Información de la conversación" aria-expanded={infoOpen} onClick={() => { setInfoOpen(value => !value); setMenuOpen(false); }}><PetlyIcon name="info" /></button>
                   <button ref={menuButtonRef} type="button" aria-label="Opciones de conversación" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>•••</button>
@@ -527,12 +519,12 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                 ))}
               </div>
               <form key={id} className="chat-directo-compose" onSubmit={e => void send(e)}>
-                <label htmlFor="chat-directo-draft" className={shelter ? 'shelter-inline-title' : 'visually-hidden'}>
-                  {shelter && <PetlyIcon name="message" />}Mensaje
+                <label htmlFor="chat-directo-draft" className="visually-hidden">
+                  Mensaje
                 </label>
                 {!shelter && file && <div className="adopter-chat__file"><PetlyIcon name="file" /><span><strong>{file.name}</strong><small>{(file.size / 1024).toFixed(1)} KB</small></span><button type="button" aria-label="Quitar archivo" onClick={() => { setFile(null); setFileError(''); }}>×</button></div>}
                 {!shelter && fileError && <p className="adopter-chat__file-error" role="alert">{fileError}</p>}
-                <textarea ref={draftRef} id="chat-directo-draft" maxLength={4000} value={draft} enterKeyHint="send" placeholder={!shelter ? 'Escribe un mensaje…' : undefined}
+                <textarea ref={draftRef} id="chat-directo-draft" maxLength={4000} value={draft} enterKeyHint="send" placeholder="Escribe un mensaje…"
                   onSelect={event => { selectionRef.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd }; }}
                   onChange={event => {
                     const input = event.nativeEvent as InputEvent;
@@ -568,40 +560,30 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                   </div>}
                 </div>}
                 <label className="chat-directo-compose__attachment">
-                  {shelter ? 'Adjunto (JPG, PNG o PDF; máximo 10 MB)' : <><span className="visually-hidden">Adjuntar archivo (JPG, PNG o PDF; máximo 10 MB)</span><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m21 11-8.8 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg></>}
+                  <span className="visually-hidden">Adjuntar archivo (JPG, PNG o PDF; máximo 10 MB)</span><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m21 11-8.8 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,application/pdf"
                     onChange={e => shelter ? setFile(e.target.files?.[0] ?? null) : chooseFile(e.target.files?.[0] ?? null)} disabled={!thread.conversacion.puede_enviar} />
                 </label>
                 {shelter && file && <p className="chat-directo-compose__filename">{file.name}</p>}
-                <button type="submit" aria-label={!shelter ? (busy ? 'Enviando mensaje' : 'Enviar mensaje') : undefined} aria-busy={busy} disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>
-                  {shelter ? (busy ? 'Enviando…' : 'Enviar') : <PetlyIcon name="send" />}
+                <button type="submit" aria-label={busy ? 'Enviando mensaje' : 'Enviar mensaje'} aria-busy={busy} disabled={!thread.conversacion.puede_enviar || busy || (!draft.trim() && !file)}>
+                  <PetlyIcon name="send" />
                 </button>
                 {!shelter && <small className="adopter-chat__attachment-hint">Adjunto (JPG, PNG o PDF; máximo 10 MB)</small>}
               </form>
-              {shelter && <div className="chat-directo-actions">
+              {shelter && reportOpen && <div className="shelter-chat-report" role="dialog" aria-modal="false" aria-labelledby="shelter-report-title"><div className="shelter-chat-report__heading"><PetlyIcon name="flag" /><h2 id="shelter-report-title">Reportar conversación</h2><button type="button" aria-label="Cerrar reporte" onClick={() => setReportOpen(false)}>×</button></div><p>Cuéntanos el motivo del reporte para poder revisarlo.</p><div className="chat-directo-actions">
                 <label>
                   Motivo del reporte
                   <select value={reason} onChange={e => setReason(e.target.value)}>
+                    <option value="" disabled>Selecciona un motivo...</option>
                     <option value="ACOSO">Acoso o amenazas</option>
                     <option value="FRAUDE">Fraude o suplantación</option>
                     <option value="CONTENIDO">Contenido inapropiado</option>
                     <option value="OTRO">Otro motivo</option>
                   </select>
                 </label>
-                <button type="button" className="secondary" onClick={() => void moderate('reportar')}>
-                  Reportar conversación
-                </button>
-                <details key={id}>
-                  <summary>Opciones de conversación</summary>
-                  <button type="button" className={thread.conversacion.bloqueada_por_mi ? 'secondary' : 'danger'}
-                    disabled={moderating} onClick={event => {
-                      event.currentTarget.closest('details')?.removeAttribute('open');
-                      void moderate(thread.conversacion.bloqueada_por_mi ? 'desbloquear' : 'bloquear');
-                    }}>
-                    {thread.conversacion.bloqueada_por_mi ? 'Desbloquear' : 'Bloquear'}
-                  </button>
-                </details>
-              </div>}
+                {error && <Feedback error={error} />}
+                <div className="shelter-chat-report__buttons"><button type="button" className="secondary" onClick={() => setReportOpen(false)}>Cancelar</button><button type="button" disabled={moderating || !reason} onClick={() => void moderate('reportar')}>{moderating ? 'Enviando…' : 'Enviar reporte'}</button></div>
+              </div></div>}
               {!shelter && <dialog ref={reportRef} className="adopter-chat__report" aria-labelledby="report-title"
                 onCancel={event => { event.preventDefault(); if (!moderating) setReportOpen(false); }}
                 onClose={() => { setReportOpen(false); menuButtonRef.current?.focus(); }}>
@@ -615,7 +597,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                 <div className="adopter-chat__report-actions"><button type="button" className="secondary" disabled={moderating} onClick={() => setReportOpen(false)}>Cancelar</button>
                   <button type="button" disabled={moderating} onClick={() => void moderate('reportar')}>{moderating ? 'Enviando…' : 'Enviar reporte'}</button></div>
               </dialog>}
-              {!shelter && <dialog ref={blockRef} className="adopter-chat__report adopter-chat__block" aria-labelledby="block-title" aria-describedby="block-description"
+              <dialog ref={blockRef} className="adopter-chat__report adopter-chat__block" aria-labelledby="block-title" aria-describedby="block-description"
                 onCancel={event => { event.preventDefault(); if (!moderating) setBlockOpen(false); }}
                 onClose={() => { setBlockOpen(false); menuButtonRef.current?.focus(); }}>
                 <div className="adopter-chat__report-heading"><span><PetlyIcon name="shield" /></span><h2 id="block-title">Bloquear conversación</h2><button type="button" aria-label="Cerrar" disabled={moderating} onClick={() => setBlockOpen(false)}>×</button></div>
@@ -623,7 +605,7 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
                 {error && <Feedback error={error} />}
                 <div className="adopter-chat__report-actions"><button type="button" className="secondary" disabled={moderating} onClick={() => setBlockOpen(false)}>Cancelar</button>
                   <button type="button" disabled={moderating} onClick={() => void moderate('bloquear')}>{moderating ? 'Bloqueando…' : 'Bloquear'}</button></div>
-              </dialog>}
+              </dialog>
             </>
           ) : id ? (
             <p role="status">{threadError ? 'Volviendo a intentar cargar la conversación…' : 'Cargando conversación…'}</p>
@@ -636,6 +618,15 @@ export default function ChatDirectoPage({ role }: { role: 'ADOPTANTE' | 'ALBERGU
           )}
         </div>
       </div>
+      {shelter && <section className="shelter-welcome" aria-labelledby="shelter-welcome-title">
+        <header className="shelter-welcome__header"><span className="shelter-welcome__icon"><PetlyIcon name="mail" /></span><div><h2 id="shelter-welcome-title">Mensaje de bienvenida automática</h2><p>Define el mensaje que recibirán los adoptantes al iniciar una conversación.</p></div>
+        </header>
+        <div className="shelter-welcome__content"><div className="shelter-welcome__art"><img src="/images/bienvenida-albergue.png" alt="" /></div><div className="shelter-welcome__editor">
+          <label htmlFor="shelter-welcome-text">Mensaje de bienvenida</label><textarea id="shelter-welcome-text" maxLength={1000} value={welcome} onChange={event => setWelcome(event.target.value)} placeholder="Escribe tu mensaje de bienvenida..." />
+          <div className="shelter-welcome__actions"><button type="button" disabled={welcomeSaving} onClick={() => void saveWelcome()}><PetlyIcon name="save" /> {welcomeSaving ? 'Guardando…' : 'Guardar cambios'}</button><button type="button" className="secondary" aria-expanded={welcomePreview} onClick={() => setWelcomePreview(value => !value)}><PetlyIcon name="image" /> {welcomePreview ? 'Ocultar vista previa' : 'Vista previa'}</button></div>
+          {welcomePreview && <div className="shelter-welcome__preview"><strong>Vista previa</strong><p>{welcome.trim() || 'Escribe un mensaje para verlo aquí.'}</p></div>}
+        </div><aside className="shelter-welcome__tips"><h3><PetlyIcon name="sparkle" /> Consejos</h3><ul><li><PetlyIcon name="check" /> Sé amable y cercano.</li><li><PetlyIcon name="check" /> Indica tu disposición a responder.</li><li><PetlyIcon name="check" /> Puedes mencionar tiempos de respuesta.</li></ul></aside></div>
+      </section>}
     </section>
   );
 }
