@@ -3,12 +3,14 @@ package com.petly_app.ui.screen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -28,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.petly_app.R
+import com.petly_app.data.model.CatalogoFilters
+import com.petly_app.data.model.CatalogoOptions
 import com.petly_app.data.repository.FavoritosManager
 import com.petly_app.ui.auth.AccessIcons
 import com.petly_app.ui.catalogo.FavoritosDialog
@@ -54,6 +59,11 @@ fun HomeScreen(
     notificationsCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
     onNavigateEvents: () -> Unit = onOpenNotifications,
+    catalogFilters: CatalogoFilters = CatalogoFilters(),
+    catalogOptions: CatalogoOptions? = null,
+    onEditCatalogFilters: (CatalogoFilters) -> Unit = {},
+    onApplyCatalogFilters: () -> Unit = {},
+    onClearCatalogFilters: () -> Unit = {},
 ) {
     val favorites by FavoritosManager.favorites.collectAsStateWithLifecycle()
     val favoritesScope = rememberCoroutineScope()
@@ -126,19 +136,16 @@ fun HomeScreen(
             )
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color.White)
-                .clickable { onNavigateCatalog(null) }
-                .padding(horizontal = 16.dp, vertical = 17.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("Encuentra a tu compañero ideal", color = HomeDeepGreen, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Selecciona una mascota para conocer su historia y ver cómo adoptarla.", color = Color(0xFF627B71), fontSize = 14.sp)
-            Text("☷  Filtrar mascotas     ›", color = HomeGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
+        HomeFilterPanel(
+            filters = catalogFilters,
+            options = catalogOptions,
+            onEdit = onEditCatalogFilters,
+            onSearch = {
+                onApplyCatalogFilters()
+                onNavigateCatalog(null)
+            },
+            onClear = onClearCatalogFilters,
+        )
         Spacer(Modifier.height(8.dp))
         }
     }
@@ -365,6 +372,188 @@ private fun HomeResourceCard(
                 Text(emphasis, color = HomeOrange, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             Icon(HomeIcons.ArrowRight, contentDescription = null, tint = HomeGreen, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun HomeFilterPanel(
+    filters: CatalogoFilters,
+    options: CatalogoOptions?,
+    onEdit: (CatalogoFilters) -> Unit,
+    onSearch: () -> Unit,
+    onClear: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(true) }
+    val filterOptions = options ?: CatalogoOptions(
+        especies = listOf("Perro", "Gato"),
+        tamanos = listOf("Pequeño", "Mediano", "Grande"),
+        temperamentos = listOf("Tranquilo", "Activo", "Sociable", "Por evaluar"),
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color.White)
+            .border(1.dp, Color(0xFFD5E6DE), RoundedCornerShape(22.dp))
+            .padding(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("☷", color = HomeGreen, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Filtrar mascotas", color = HomeDeepGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(if (expanded) "⌃" else "⌄", color = HomeDeepGreen, fontSize = 20.sp)
+        }
+
+        if (expanded) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp), color = Color(0xFFD5E6DE))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HomeFilterTextField(
+                    value = filters.search,
+                    label = "Buscar mascota o albergue",
+                    onValueChange = { onEdit(filters.copy(search = it)) },
+                )
+                HomeFilterDropdown(
+                    label = "Especie",
+                    options = filterOptions.especies,
+                    selected = filters.especie,
+                    onSelect = { onEdit(filters.copy(especie = it)) },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeFilterDropdown(
+                        label = "Tamaño",
+                        options = filterOptions.tamanos,
+                        selected = filters.tamano,
+                        onSelect = { onEdit(filters.copy(tamano = it)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    HomeFilterDropdown(
+                        label = "Temperamento",
+                        options = filterOptions.temperamentos,
+                        selected = filters.temperamento,
+                        onSelect = { onEdit(filters.copy(temperamento = it)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeFilterTextField(
+                        value = filters.edadMinimaMeses,
+                        label = "Edad mínima (meses)",
+                        keyboardType = KeyboardType.Number,
+                        onValueChange = { onEdit(filters.copy(edadMinimaMeses = it.filter(Char::isDigit).take(3))) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    HomeFilterTextField(
+                        value = filters.edadMaximaMeses,
+                        label = "Edad máxima (meses)",
+                        keyboardType = KeyboardType.Number,
+                        onValueChange = { onEdit(filters.copy(edadMaximaMeses = it.filter(Char::isDigit).take(3))) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                filters.ageError()?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onClear,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, HomeGreen),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text("Limpiar", color = HomeGreen, maxLines = 1)
+                    }
+                    Button(
+                        onClick = onSearch,
+                        enabled = filters.ageError() == null,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = HomeGreen),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    ) {
+                        Text("Buscar", maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFilterTextField(
+    value: String,
+    label: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 12.sp, maxLines = 1) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        shape = RoundedCornerShape(13.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White,
+            focusedBorderColor = HomeGreen,
+            unfocusedBorderColor = Color(0xFFD4E4DB),
+            focusedLabelColor = HomeGreen,
+            unfocusedLabelColor = Color(0xFF526C61),
+        ),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeFilterDropdown(
+    label: String,
+    options: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier,
+    ) {
+        OutlinedTextField(
+            value = selected ?: "Todos",
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label, fontSize = 12.sp, maxLines = 1) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            shape = RoundedCornerShape(13.dp),
+            textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                focusedBorderColor = HomeGreen,
+                unfocusedBorderColor = Color(0xFFD4E4DB),
+            ),
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (listOf<String?>(null) + options).forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option ?: "Todos") },
+                    onClick = {
+                        expanded = false
+                        if (option != selected) onSelect(option)
+                    },
+                )
+            }
         }
     }
 }

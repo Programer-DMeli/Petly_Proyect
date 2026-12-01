@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.petly_app.ui.asistente.*
 import com.petly_app.data.model.CatalogoFilters
+import com.petly_app.data.model.CatalogoOptions
 import com.petly_app.data.model.PerfilDraft
 import com.petly_app.ui.catalogo.CatalogoScreen
 import com.petly_app.ui.catalogo.CatalogoUiState
@@ -105,6 +106,11 @@ fun MainAppScreen(
                         notificationsCount = notificacionesState.noLeidas,
                         onOpenNotifications = { onSelectTab(PetlyTab.NOVEDADES) },
                         onNavigateEvents = { onSelectTab(PetlyTab.NOVEDADES) },
+                        catalogFilters = catalogoState.filters,
+                        catalogOptions = catalogoState.options,
+                        onEditCatalogFilters = onEditFilters,
+                        onApplyCatalogFilters = onApplyFilters,
+                        onClearCatalogFilters = onClearFilters,
                     )
                 }
                 PetlyTab.CATALOGO -> {
