@@ -2,22 +2,7 @@ import type { ReactNode } from 'react';
 import PrivateDjangoImage from '../../components/PrivateDjangoImage';
 import './seguimiento.css';
 
-import { fecha, modalidad, type Seguimiento } from './cronogramaDatos';
-
-const entregas = {
-  PENDIENTE: 'Entrega pendiente',
-  VENCIDA: 'Entrega vencida',
-  ENVIADA: 'Reporte enviado',
-  FUERA_DE_PLAZO: 'Recibido fuera de plazo',
-  CANCELADA: 'Entrega cancelada',
-  SIN_ENTREGA: 'Cerrado sin entrega',
-};
-const actividades: Record<string, string> = { PROGRAMADO: 'Programada', REALIZADO: 'Realizada', CANCELADO: 'Cancelada' };
-
-export function etiquetaSeguimiento(row: Seguimiento, adoptante = false) {
-  return row.estado_entrega === 'FUERA_DE_PLAZO' && adoptante ? 'Enviado fuera de plazo'
-    : row.estado_entrega ? entregas[row.estado_entrega] : actividades[row.estado] ?? row.estado;
-}
+import { entregas, etiquetaSeguimiento, fecha, modalidad, type Seguimiento } from './cronogramaDatos';
 
 export function Hito({ row, children, adoptante = false, summary }: {
   row: Seguimiento; children?: ReactNode; adoptante?: boolean; summary?: ReactNode;

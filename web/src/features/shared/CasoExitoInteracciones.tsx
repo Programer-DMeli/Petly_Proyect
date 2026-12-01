@@ -74,8 +74,7 @@ export default function CasoExitoInteracciones({ casoId }: { casoId: number }) {
     }
   };
 
-  const publicarComentario = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const publicarComentario = async () => {
     if (!autenticado || procesando || !comentario.trim()) return;
     setProcesando(true);
     setError('');
@@ -94,6 +93,11 @@ export default function CasoExitoInteracciones({ casoId }: { casoId: number }) {
     } finally {
       setProcesando(false);
     }
+  };
+
+  const enviarComentario = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void publicarComentario();
   };
 
   return <section className="case-interactions" aria-label="Interacciones de la historia">
@@ -129,7 +133,7 @@ export default function CasoExitoInteracciones({ casoId }: { casoId: number }) {
         </article>)}
       </div>}
 
-      {autenticado ? <form className="case-interactions__form" onSubmit={publicarComentario}>
+      {autenticado ? <form className="case-interactions__form" onSubmit={enviarComentario}>
         <label className="visually-hidden" htmlFor={`comentario-caso-${casoId}`}>Escribe un comentario</label>
         <textarea
           id={`comentario-caso-${casoId}`}
