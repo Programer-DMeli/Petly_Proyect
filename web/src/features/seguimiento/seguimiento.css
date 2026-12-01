@@ -111,3 +111,20 @@
   outline: 2px solid var(--petly-focus);
   outline-offset: 3px;
 }
+
+.seguimiento-completados {
+  margin-block-start: 1.5rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--petly-border);
+  border-radius: 1.5rem;
+  background: linear-gradient(145deg, var(--petly-secondary), var(--petly-surface));
+}
+
+.seguimiento-completados h3 {
+  margin-block-start: 0;
+  color: var(--petly-primary-dark);
+}
+
+.seguimiento-completados > :last-child {
+  margin-block-end: 0;
+}

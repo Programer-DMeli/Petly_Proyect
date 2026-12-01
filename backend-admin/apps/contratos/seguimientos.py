@@ -344,6 +344,24 @@ class SeguimientoPostAdopcionViewSet(viewsets.ModelViewSet):
         SolicitudAdopcion.objects.select_for_update().get(pk=self.get_object().solicitud_id)
         return super().update(request, *args, **kwargs)
 
+    @action(detail=True, methods=["post"], url_path="completar")
+    @transaction.atomic
+    def completar(self, request, pk=None):
+        solicitud = SolicitudAdopcion.objects.select_for_update().get(pk=self.get_object().solicitud_id)
+        seguimiento = self.get_object()
+        estados = SeguimientoPostAdopcion.Estado
+        if seguimiento.estado == estados.REALIZADO:
+            return Response(self.get_serializer(seguimiento).data)
+        if expediente_cerrado(solicitud) or seguimiento.estado != estados.PROGRAMADO:
+            return Response({"detail": "Solo se pueden completar actividades programadas de un expediente abierto."},
+                            status=status.HTTP_409_CONFLICT)
+        if seguimiento.requiere_reporte and not hasattr(seguimiento, "reporte_bienestar"):
+            return Response({"detail": "El adoptante debe enviar el reporte antes de completar la actividad."},
+                            status=status.HTTP_409_CONFLICT)
+        seguimiento.estado = estados.REALIZADO
+        seguimiento.save(update_fields=["estado", "actualizado_en"])
+        return Response(self.get_serializer(seguimiento).data)
+
     @action(detail=True, methods=["post"], url_path="evaluar-expediente")
     @transaction.atomic
     def evaluar_expediente(self, request, pk=None):

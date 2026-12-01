@@ -120,6 +120,8 @@ function Detalle({ expediente, busy, ejecutar }: { expediente: Expediente; busy:
   const [editing, setEditing] = useState<Seguimiento | null>(null);
   const { cronograma, evaluacion } = expediente;
   const abierto = !evaluacion?.cerrado_en;
+  const completados = cronograma.filter(row => row.estado === 'REALIZADO');
+  const actividadesRestantes = cronograma.filter(row => row.estado !== 'REALIZADO');
   const reportes = cronograma.filter(row => row.reporte_bienestar);
   const vencidas = vencimientos(expediente);
   const alertasPorEmitir = abierto ? vencidas.filter(row => !row.alerta_incumplimiento?.emitida_en) : [];
@@ -130,6 +132,17 @@ function Detalle({ expediente, busy, ejecutar }: { expediente: Expediente; busy:
     if (!window.confirm('¿Cancelar esta actividad del cronograma?')) return;
     if (await ejecutar(() => django(`${actividades}${row.id}/`, { method: 'DELETE' }), 'Actividad cancelada.')) {
       setEditing(null);
+    }
+  }
+
+  async function completar(row: Seguimiento) {
+    if (!window.confirm('¿Confirmas que esta actividad se completó?')) return;
+    if (await ejecutar(
+      () => django(`${actividades}${row.id}/completar/`, { method: 'POST' }),
+      'Actividad guardada en Seguimientos completados.',
+    )) {
+      setEditing(actual => actual?.id === row.id ? null : actual);
+      document.getElementById('seguimientos-completados')?.focus();
     }
   }
 
@@ -153,9 +166,14 @@ function Detalle({ expediente, busy, ejecutar }: { expediente: Expediente; busy:
       <h3>Cronograma</h3>
       {abierto && <Programar key={editing?.id ?? 'nueva'} expedienteId={expediente.id} editing={editing} busy={busy}
         ejecutar={ejecutar} limpiar={() => setEditing(null)} />}
-      {cronograma.length === 0 ? <p>Este expediente aún no tiene actividades programadas.</p> :
-        <ol className="seguimiento-cronograma">{cronograma.map(row => <Hito row={row} key={row.id}>
+      {actividadesRestantes.length === 0 ? <p>No hay actividades pendientes o canceladas en este expediente.</p> :
+        <ol className="seguimiento-cronograma">{actividadesRestantes.map(row => <Hito row={row} key={row.id}>
           <div className="actions">
+            {abierto && row.estado === 'PROGRAMADO' && <button type="button"
+              disabled={busy || Boolean(row.estado_entrega && !row.reporte_bienestar)}
+              onClick={() => void completar(row)}>Marcar como completada</button>}
+            {abierto && row.estado === 'PROGRAMADO' && row.estado_entrega && !row.reporte_bienestar &&
+              <span>Disponible al recibir el reporte del adoptante.</span>}
             {abierto && row.estado === 'PROGRAMADO' && !row.reporte_bienestar && <>
               {!row.alerta_incumplimiento?.emitida_en && <button type="button" className="secondary"
                 disabled={busy} onClick={() => setEditing(row)}>Editar</button>}
@@ -170,11 +188,17 @@ function Detalle({ expediente, busy, ejecutar }: { expediente: Expediente; busy:
                 }
               }}>Emitir alerta roja de incumplimiento</button>}
           </div>
-          {row.asesorias_veterinarias.map(asesoria => <div key={asesoria.id}>
-            <strong>Asesoría veterinaria solicitada · {fecha(asesoria.creado_en)}</strong>
-            <p className="seguimiento-texto">{asesoria.problema}</p>
-          </div>)}
+          <AsesoriasSeguimiento row={row} />
         </Hito>)}</ol>}
+      <section className="seguimiento-completados" aria-labelledby="seguimientos-completados">
+        <h3 id="seguimientos-completados" tabIndex={-1}>Seguimientos completados</h3>
+        {completados.length === 0 ? <p>Aún no hay actividades completadas en este expediente.</p> :
+          <ol className="seguimiento-cronograma">
+            {completados.map(row => <Hito row={row} key={row.id}>
+              <AsesoriasSeguimiento row={row} />
+            </Hito>)}
+          </ol>}
+      </section>
     </>}
     {seccion === 'Reportes' && <section>
       <h3>Reportes recibidos</h3>
@@ -189,6 +213,13 @@ function Detalle({ expediente, busy, ejecutar }: { expediente: Expediente; busy:
     {seccion === 'Evaluación y cierre' && <Evaluar expediente={expediente} primerReporte={reportes[0]}
       busy={busy} ejecutar={ejecutar} />}
   </section>;
+}
+
+function AsesoriasSeguimiento({ row }: { row: Seguimiento }) {
+  return <>{row.asesorias_veterinarias.map(asesoria => <div key={asesoria.id}>
+    <strong>Asesoría veterinaria solicitada · {fecha(asesoria.creado_en)}</strong>
+    <p className="seguimiento-texto">{asesoria.problema}</p>
+  </div>)}</>;
 }
 
 function Programar({ expedienteId, editing, busy, ejecutar, limpiar }: {
