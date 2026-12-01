@@ -386,8 +386,6 @@ private fun HomeWaveTitle() {
 @Composable
 private fun SpeciesPromoCard(image: Int, description: String, onClick: () -> Unit) {
     val artwork = painterResource(image)
-    val imageAspectRatio = (artwork.intrinsicSize.width / artwork.intrinsicSize.height)
-        .takeIf { it.isFinite() && it > 0f } ?: 1.06f
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -399,7 +397,7 @@ private fun SpeciesPromoCard(image: Int, description: String, onClick: () -> Uni
             painter = artwork,
             contentDescription = description,
             contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxWidth().aspectRatio(imageAspectRatio),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1.17f),
         )
     }
 }
